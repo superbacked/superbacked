@@ -35,7 +35,6 @@ import { BlockUsage } from "@/src/utilities/core/block"
 interface SecretTextareaProps extends TextareaProps {
   blockUsage: BlockUsage
   blockset?: boolean
-  onPopoverChange?: (opened: boolean) => void
 }
 
 interface Extraction {
@@ -84,7 +83,6 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
     onBlur,
     onChange,
     onFocus,
-    onPopoverChange,
     ...otherProps
   } = props
   const usagePercentage = useMemo(() => {
@@ -286,13 +284,7 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
     textChildren.push(value.substring(startIndex).replace(/\n$/, "\n\n"))
   }
   return (
-    <Popover
-      onExitTransitionEnd={() => onPopoverChange?.(false)}
-      onOpen={() => onPopoverChange?.(true)}
-      opened={popoverOpened}
-      width={"440px"}
-      withArrow
-    >
+    <Popover opened={popoverOpened} width={"440px"} withArrow>
       <Popover.Dropdown>
         <Text fw="bold" size="sm" ta="center" variant="signatureGradient">
           {t(

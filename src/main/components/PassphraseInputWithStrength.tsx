@@ -85,7 +85,6 @@ interface PassphraseInputWithStrengthProps extends TextareaProps {
   // attack times and the gate together (see
   // src/shared/utilities/zxcvbn.ts). Omitted, the creation default applies
   kdfProfile?: KdfProfile
-  onPopoverChange?: (opened: boolean) => void
   // Called at every decision point (blur and submit) while the passphrase
   // is weak and not allowed — the enclosing form hosts the disclaimer (see
   // src/main/components/WeakPassphraseDisclaimerModal.tsx) and records
@@ -118,7 +117,6 @@ export const PassphraseInputWithStrength = forwardRef<
     generatePassphrase,
     kdfProfile,
     onChange,
-    onPopoverChange,
     onWeakPassphrasePrompt,
     onWeakPassphraseReset,
     weakPassphraseAllowedFor,
@@ -197,13 +195,7 @@ export const PassphraseInputWithStrength = forwardRef<
       ? t("components.passphraseInputWithStrength.weakPassphraseAllowed")
       : undefined
   return (
-    <Popover
-      onOpen={() => onPopoverChange?.(true)}
-      onExitTransitionEnd={() => onPopoverChange?.(false)}
-      opened={popoverOpened}
-      width={"440px"}
-      withArrow
-    >
+    <Popover opened={popoverOpened} width={"440px"} withArrow>
       <Popover.Dropdown>
         <Text fw="bold" size="sm" ta="center" variant="signatureGradient">
           {t("components.passphraseInputWithStrength.passphraseStrength")}

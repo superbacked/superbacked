@@ -310,36 +310,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     null
   )
   const [qrs, setQrs] = useState<Qr[]>(initialQrs)
-  // The following refs are a temporary patch to help users avoid unintended button clicks (should be fixed using proper UI)
-  const openedPopoversRef = useRef(0)
-  const blockedClicksRef = useRef(0)
   type FormValues = {
     secrets: SecretFormValues[]
     backupType: BackupType
     label: string
   }
-  const handlePopoverChange = useCallback((opened: boolean) => {
-    blockedClicksRef.current = 0
-    if (opened) {
-      openedPopoversRef.current++
-    } else {
-      openedPopoversRef.current = Math.max(0, openedPopoversRef.current - 1)
-    }
-  }, [])
-  const shouldIgnoreClick = useCallback(() => {
-    if (openedPopoversRef.current > 0) {
-      blockedClicksRef.current++
-      if (blockedClicksRef.current >= 2) {
-        // Reset counter after two blocked clicks as a failsafe if event handlers are inconsistent
-        openedPopoversRef.current = 0
-        blockedClicksRef.current = 0
-        return false
-      }
-      return true
-    }
-    blockedClicksRef.current = 0
-    return false
-  }, [])
   const getBlockUsage = useCallback(
     (backupType: BackupType, secretsData: SecretsState): BlockUsage => {
       return window.api.invokeSync.getBlockUsage(
@@ -1005,7 +980,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           onBlur={() => {
             void window.api.invoke.disableModes(["insert"])
           }}
-          onPopoverChange={handlePopoverChange}
           {...form.getInputProps(`secrets.${secretIndex}.secret`, {
             withFocus: false,
           })}
@@ -1016,16 +990,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             <Group align="center" gap="xs">
               <Text size="xs">{t("routes.create.detachedArchive")}</Text>
               <Popover
-                onOpen={() => {
-                  handlePopoverChange(true)
-                }}
                 onChange={(opened) => {
                   if (!opened) {
                     closeDetachedArchivePopover()
                   }
-                }}
-                onExitTransitionEnd={() => {
-                  handlePopoverChange(false)
                 }}
                 opened={detachedArchivePopoverOpened}
                 width={"440px"}
@@ -1086,7 +1054,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             form.setFieldValue(`secrets.${secretIndex}.passphrase`, passphrase)
             return passphrase
           }}
-          onPopoverChange={handlePopoverChange}
           onWeakPassphrasePrompt={() => {
             setWeakPassphraseDisclaimerOpened(true)
           }}
@@ -1163,7 +1130,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               blockUsage.remainingSpace <= 40
             }
             onClick={() => {
-              if (shouldIgnoreClick()) return
               const validation = form.validate()
               if (validation.hasErrors === false) {
                 if (isPrimarySecret) {
@@ -1181,7 +1147,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           {isPrimarySecret ? null : (
             <Menu.Item
               onClick={() => {
-                if (shouldIgnoreClick()) return
                 form.removeListItem("secrets", secretIndex)
                 setSecretIndex(secretIndex - 1)
               }}
@@ -1225,9 +1190,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             mode="detached"
             handleFiles={(handledFiles) => {
               updateSecretsState(form.values, { [secretIndex]: handledFiles })
-              if (handledFiles.length === 0) {
-                handlePopoverChange(false)
-              }
             }}
           />
           <form
@@ -1256,7 +1218,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 disabled={isCreating}
                 loading={isCreating}
                 onClick={() => {
-                  if (shouldIgnoreClick()) return
                   void handleCreate()
                 }}
                 size="sm"
