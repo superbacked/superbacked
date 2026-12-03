@@ -9,7 +9,7 @@ import {
   createDecryptionStream,
   createEncryptionStream,
   createManifest,
-  createTarExtractStream,
+  createTarExtractor,
   createTarStream,
   generateIv,
 } from "@/src/utilities/core/archive"
@@ -217,8 +217,7 @@ export const restoreStandaloneArchive = async (
     authenticationTagBuffer
   )
 
-  const { extractor, getExtractedFiles } =
-    await createTarExtractStream(outputDir)
+  const { extractor, getExtractedFiles } = await createTarExtractor(outputDir)
 
   // Stream: read file (excluding prefix and tag) → decrypt → extract tar
   try {
@@ -233,10 +232,9 @@ export const restoreStandaloneArchive = async (
   } catch (error) {
     // GCM only checks the tag at end of stream, so a wrong passphrase streams
     // garbage plaintext into the tar extractor, which rejects it at the first
-    // 512-byte header with a parser internal (“invalid base256 encoding”) —
-    // long before the tag check. Genuine I/O failures (ENOSPC, EACCES) carry
-    // a syscall; anything else is the parser or decipher rejecting
-    // garbage.
+    // 512-byte header (its checksum fails) — long before the tag check.
+    // Genuine I/O failures (ENOSPC, EACCES) carry a syscall; anything else
+    // is the parser or decipher rejecting garbage.
     if (error instanceof Error && "syscall" in error) {
       throw error
     }

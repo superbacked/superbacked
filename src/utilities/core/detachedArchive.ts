@@ -10,7 +10,7 @@ import {
   createEncryptionStream,
   createHmacStream,
   createManifest,
-  createTarExtractStream,
+  createTarExtractor,
   createTarStream,
   generateIv,
 } from "@/src/utilities/core/archive"
@@ -222,8 +222,7 @@ export const restoreDetachedArchive = async (
     authenticationTagBuffer
   )
 
-  const { extractor, getExtractedFiles } =
-    await createTarExtractStream(outputDir)
+  const { extractor, getExtractedFiles } = await createTarExtractor(outputDir)
 
   // Stream: read file (excluding prefix/tag/hmac) → hmac → decrypt →
   // extract tar

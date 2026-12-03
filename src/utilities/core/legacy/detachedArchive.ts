@@ -7,7 +7,7 @@ import {
   RestoredFilePath,
   createDecryptionStream,
   createHmacStream,
-  createTarExtractStream,
+  createTarExtractor,
 } from "@/src/utilities/core/archive"
 import { hkdf } from "@/src/utilities/crypto/primitives"
 
@@ -109,8 +109,7 @@ export const restoreLegacyDetachedArchive = async (
     authenticationTagBuffer
   )
 
-  const { extractor, getExtractedFiles } =
-    await createTarExtractStream(outputDir)
+  const { extractor, getExtractedFiles } = await createTarExtractor(outputDir)
 
   // Stream: read file (excluding iv/tag/hmac) → hmac → decrypt →
   // extract tar
