@@ -1,9 +1,11 @@
 import styled from "@emotion/styled"
 import {
+  Anchor,
   Box,
   Button,
   Group,
   Mark,
+  Modal,
   NumberInput,
   Popover,
   RingProgress,
@@ -14,7 +16,6 @@ import {
   useMantineTheme,
 } from "@mantine/core"
 import { FileWithPath } from "@mantine/dropzone"
-import { useDisclosure, useTimeout } from "@mantine/hooks"
 import { notifications } from "@mantine/notifications"
 import { IconQrcode } from "@tabler/icons-react"
 import {
@@ -40,8 +41,8 @@ import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
 import { copySecretText } from "@/src/main/utilities/clipboard"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import {
-  Bip39MnemonicResult,
   Bip39PassphraseResult,
+  Result,
   TotpUriResult,
   YubiKeyChallengeResponseSecretResult,
   extract,
@@ -65,74 +66,110 @@ const Container = styled.div`
   z-index: 0;
 `
 
-interface SmartPopoverProps {
-  // A function receives close, letting dropdown buttons dismiss the
-  // popover before acting (for example before opening a modal)
-  dropdown: ReactNode | ((controls: { close: () => void }) => ReactNode)
-  // Interactive dropdowns accept the pointer and stay open while
-  // hovered, so buttons inside are clickable — closing is delayed just
-  // long enough to cross the gap between target and dropdown
-  interactive?: boolean
-  target: ReactNode
+interface SmartMarkProps {
+  children: ReactNode
+  // Type of the highlighted value (the applet modal’s title), shown on
+  // hover so users know what was recognised before opening it
+  label: string
+  onOpen: () => void
 }
 
-const SmartPopover: FunctionComponent<SmartPopoverProps> = (props) => {
+// A highlighted value of the secret that opens its applet modal — a
+// button in everything but element (a button cannot wrap across lines
+// like the text it highlights), so it takes focus and opens on Enter or
+// Space as well as on click. Hovering names the type and says more is a
+// click away — restoring is rare, so the hint never grows stale. The
+// popover shares the surface and title treatment of the
+// passphrase-strength and block-capacity popovers and ignores the
+// pointer (nothing in it is interactive). It follows hover only, as
+// focus returns to the highlight when the modal closes and would leave
+// the popover stuck open
+const SmartMark: FunctionComponent<SmartMarkProps> = (props) => {
+  const { t } = useTranslation()
   const theme = useMantineTheme()
-  const [opened, { close, open }] = useDisclosure(false)
-  const { clear: cancelClose, start: scheduleClose } = useTimeout(close, 120)
-  const openAndStay = () => {
-    cancelClose()
-    open()
-  }
-  const closeNow = () => {
-    cancelClose()
-    close()
-  }
-  const leave = () => {
-    if (props.interactive === true) {
-      scheduleClose()
-    } else {
-      close()
-    }
+  const [hovered, setHovered] = useState(false)
+  const open = () => {
+    // The modal’s overlay covers the highlight without the pointer
+    // leaving it, so the popover closes here
+    setHovered(false)
+    props.onOpen()
   }
   return (
-    // No width — the dropdown fits its content; every applet bounds its
-    // own width (the word grid wraps into fixed columns, fingerprint and
-    // token lines are short)
-    <Popover opened={opened} position="bottom" withArrow>
+    <Popover opened={hovered} position="bottom" withArrow>
       <Popover.Target>
         <Mark
-          onMouseEnter={openAndStay}
-          onMouseLeave={leave}
+          onClick={() => {
+            // The secret is selectable (selections can be shown as QR
+            // code) — a click that ends a selection drag inside the
+            // highlight is not a request to open the applet
+            const selection = document.getSelection()
+            if (selection !== null && selection.toString() !== "") {
+              return
+            }
+            open()
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault()
+              open()
+            }
+          }}
+          onMouseEnter={() => {
+            setHovered(true)
+          }}
+          onMouseLeave={() => {
+            setHovered(false)
+          }}
+          role="button"
           sx={{
             backgroundColor: rgba(theme.colors.pink[8], 0.35),
+            // A highlight wrapped over several lines leaves a gap
+            // between its lines (the line box is taller than the text),
+            // where the pointer would leave the highlight and close the
+            // popover. Vertical padding — which never moves lines of an
+            // inline element — extends the hover and click area across
+            // the gap, while the background stays clipped to the text
+            backgroundClip: "content-box",
+            paddingBlock: 3,
             // Layout-neutral rounding — wrapped highlights round only
-            // their true start and end (box-decoration-break: slice)
-            borderRadius: "var(--mantine-radius-sm)",
+            // their true start and end (box-decoration-break: slice).
+            // The vertical radius grows by the padding, as the clipped
+            // background’s corners shrink by it
+            borderRadius:
+              "var(--mantine-radius-sm) / calc(var(--mantine-radius-sm) + 3px)",
             color: "var(--mantine-color-gradient-0)",
-            cursor: "default",
+            cursor: "pointer",
             overflowWrap: "anywhere",
             whiteSpace: "pre-wrap",
             transition: "background-color 100ms ease",
             "&:hover": {
               backgroundColor: rgba(theme.colors.pink[8], 0.7),
             },
+            // The focus ring follows the padded box, which would leave
+            // it looser above and below than at the sides — the padding
+            // only serves the pointer, so it steps aside (and the
+            // radius with it) while the keyboard holds focus
+            "&:focus-visible": {
+              borderRadius: "var(--mantine-radius-sm)",
+              outline: "2px solid var(--mantine-primary-color-filled)",
+              outlineOffset: 2,
+              paddingBlock: 0,
+            },
           }}
+          tabIndex={0}
         >
-          {props.target}
+          {props.children}
         </Mark>
       </Popover.Target>
-      <Popover.Dropdown
-        onMouseEnter={props.interactive === true ? openAndStay : undefined}
-        onMouseLeave={props.interactive === true ? leave : undefined}
-        sx={{
-          pointerEvents: props.interactive === true ? "auto" : "none",
-        }}
-      >
-        <Text size="sm" span ta="center">
-          {typeof props.dropdown === "function"
-            ? props.dropdown({ close: closeNow })
-            : props.dropdown}
+      <Popover.Dropdown sx={{ pointerEvents: "none" }}>
+        <Text fw="bold" size="sm" ta="center" variant="signatureGradient">
+          {props.label}
+        </Text>
+        {/* A breath between type and hint — two lines of different
+            sizes read as one block when stacked flush */}
+        <Space h="xs" />
+        <Text c="dimmed" size="xs" ta="center">
+          {t("routes.restore.clickForOptions")}
         </Text>
       </Popover.Dropdown>
     </Popover>
@@ -140,7 +177,7 @@ const SmartPopover: FunctionComponent<SmartPopoverProps> = (props) => {
 }
 
 // Both applet grids share the same rhythm — xs between columns, tight
-// rows — so the popovers read as one family
+// rows — so the applets read as one family
 const appletGridGap = {
   columnGap: "var(--mantine-spacing-xs)",
   rowGap: "2px",
@@ -152,10 +189,12 @@ interface MnemonicWordGridProps {
 
 // Six columns per row, so 12- and 24-word mnemonics form clean 2- and
 // 4-row grids. Numbers align down each column, and equal fixed-width
-// columns (13ch fits the longest wordlist words after their numbers)
-// keep every slot in place as words change — toggling between the
-// BIP39 and BIP85 views or iterating the child index never shifts the
-// grid
+// columns keep every slot in place as words change — toggling between
+// the BIP39 and BIP85 views or iterating the child index never shifts
+// the grid. 12ch is the exact fit (3ch number, a space and the eight
+// letters of the longest wordlist words) and what lets six columns fit
+// a modal in the narrowest window — 800px, less the modal’s side
+// offsets and padding, leaves 680px
 const MnemonicWordGrid: FunctionComponent<MnemonicWordGridProps> = (props) => {
   const nodes: ReactNode[] = []
   for (const [index, word] of props.words.entries()) {
@@ -187,8 +226,11 @@ const MnemonicWordGrid: FunctionComponent<MnemonicWordGridProps> = (props) => {
       sx={{
         ...appletGridGap,
         display: "grid",
-        gridTemplateColumns: "repeat(6, 13ch)",
-        justifyContent: "center",
+        gridTemplateColumns: "repeat(6, 12ch)",
+        // Safe — should the grid ever outgrow its container, it
+        // overflows to the right only instead of spilling out of both
+        // sides, where the left part cannot be scrolled to
+        justifyContent: "safe center",
       }}
     >
       {nodes}
@@ -196,26 +238,105 @@ const MnemonicWordGrid: FunctionComponent<MnemonicWordGridProps> = (props) => {
   )
 }
 
+interface MnemonicFingerprintProps {
+  // Null while no mnemonic is available (for example a cleared BIP85
+  // index) — the row keeps its place and shows an ellipsis
+  mnemonic: null | string
+}
+
+// The fingerprint of the wallet the mnemonic unlocks on its own (empty
+// BIP39 passphrase) — same label and value treatment as the passphrase
+// applet, centered under the word grid. The computed value is stored
+// with the mnemonic it belongs to, so a stale fingerprint never shows
+// against a newer mnemonic while the next one computes
+const MnemonicFingerprint: FunctionComponent<MnemonicFingerprintProps> = (
+  props
+) => {
+  const { t } = useTranslation()
+  const [computed, setComputed] = useState<null | {
+    fingerprint: string
+    mnemonic: string
+  }>(null)
+  useEffect(() => {
+    const mnemonic = props.mnemonic
+    if (mnemonic === null) {
+      return
+    }
+    let cancelled = false
+    const compute = async () => {
+      const fingerprint = await window.api.invoke.computeBip32RootFingerprint(
+        mnemonic,
+        ""
+      )
+      if (cancelled === false) {
+        setComputed({ fingerprint: fingerprint, mnemonic: mnemonic })
+      }
+    }
+    void compute()
+    return () => {
+      cancelled = true
+    }
+  }, [props.mnemonic])
+  return (
+    <Box
+      sx={{
+        ...appletGridGap,
+        display: "grid",
+        gridTemplateColumns: "repeat(2, max-content)",
+        justifyContent: "center",
+      }}
+    >
+      <Text c="dark.4" ta="left">
+        {t("routes.restore.bip32RootFingerprint")}:
+      </Text>
+      {/* Fixed minimum width (eight hexadecimal characters), so the
+          centered row barely moves when the ellipsis gives way to the
+          fingerprint */}
+      <Text sx={{ minWidth: "8ch" }} ta="left">
+        {computed !== null && computed.mnemonic === props.mnemonic
+          ? computed.fingerprint
+          : "…"}
+      </Text>
+    </Box>
+  )
+}
+
+// First and last words — enough to tell the mnemonics of a secret apart
+// wherever one is referred to rather than shown
+const abbreviate = (mnemonic: string) => {
+  const words = mnemonic.split(" ")
+  return `${words[0]}…${words[words.length - 1]}`
+}
+
+type MnemonicView = "mnemonic" | "bip85"
+
 interface Bip39MnemonicAppletProps {
   mnemonic: string
+  // Present when the applet was reached from another one (a mnemonic
+  // preview of the passphrase applet) — the mnemonic view then offers a
+  // way back
+  onBack?: () => void
   onCopy: () => void
   onShowAsQrCode: (value: string) => void
-  words: Bip39MnemonicResult["properties"]["words"]
+  // Owned by the applet modal, whose title follows the view
+  onViewChange: (view: MnemonicView) => void
+  view: MnemonicView
 }
 
 const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
   props
 ) => {
   const { t } = useTranslation()
-  const [view, setView] = useState<"mnemonic" | "bip85">("mnemonic")
+  const view = props.view
   const [childWords, setChildWords] = useState<"12" | "24">("24")
   const [childIndex, setChildIndex] = useState<number | string>(0)
   const [childMnemonic, setChildMnemonic] = useState<null | string>(null)
   // Derives live as inputs change (same compute-and-cancel pattern as
   // the fingerprint applet) — derivation is deterministic and fast, so a
   // Derive button would only add a step. Children derive without a BIP39
-  // passphrase (empty by convention). State resets when the popover
-  // closes (the dropdown unmounts), so derived children never linger
+  // passphrase (empty by convention). Words and index survive a trip to
+  // the mnemonic view and back, and state resets when the modal closes
+  // (its content unmounts), so derived children never linger
   useEffect(() => {
     if (view !== "bip85" || typeof childIndex !== "number") {
       return
@@ -240,12 +361,6 @@ const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
   if (view === "bip85") {
     return (
       <Fragment>
-        {/* Same title treatment and lg gap as the passphrase-strength and
-            block-capacity popovers, so popovers read as one family */}
-        <Text fw="bold" ta="center" variant="signatureGradient">
-          {t("routes.restore.bip85Mnemonic")}
-        </Text>
-        <Space h="lg" />
         {/* Word count and index share a line — dark labels next to their
             controls, centered like the rest of the applet */}
         <Box
@@ -305,8 +420,22 @@ const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
               : childMnemonic.split(" ")
           }
         />
+        <Space h="md" />
+        {/* Fingerprint of the derived child, following words and index */}
+        <MnemonicFingerprint mnemonic={childMnemonic} />
         <Space h="xl" />
-        <Group justify="center">
+        {/* Back navigates while the group acts on the derived child, so
+            it sits left of the group rather than inside it */}
+        <Group gap="xs" justify="center">
+          <Button
+            onClick={() => {
+              props.onViewChange("mnemonic")
+            }}
+            size="xs"
+            variant="default"
+          >
+            {t("common.back")}
+          </Button>
           <Button.Group>
             <Button
               disabled={childMnemonic === null}
@@ -340,15 +469,16 @@ const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
   }
   return (
     <Fragment>
-      {/* Same title treatment and lg gap as the passphrase-strength and
-          block-capacity popovers, so popovers read as one family */}
-      <Text fw="bold" ta="center" variant="signatureGradient">
-        {t("routes.restore.bip39Mnemonic")}
-      </Text>
-      <Space h="lg" />
-      <MnemonicWordGrid words={props.words} />
+      <MnemonicWordGrid words={props.mnemonic.split(" ")} />
+      <Space h="md" />
+      <MnemonicFingerprint mnemonic={props.mnemonic} />
       <Space h="xl" />
-      <Group justify="center">
+      <Group gap="xs" justify="center">
+        {props.onBack !== undefined ? (
+          <Button onClick={props.onBack} size="xs" variant="default">
+            {t("common.back")}
+          </Button>
+        ) : null}
         <Button.Group>
           <Button onClick={props.onCopy} size="xs" variant="default">
             {t("common.copy")}
@@ -358,7 +488,7 @@ const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
               closes the group */}
           <Button
             onClick={() => {
-              setView("bip85")
+              props.onViewChange("bip85")
             }}
             size="xs"
             variant="default"
@@ -385,6 +515,8 @@ interface Bip39PassphraseAppletProps {
   mnemonics: string[]
   onCopy: () => void
   onShowAsQrCode: () => void
+  // Opens the mnemonic applet for a previewed mnemonic
+  onShowMnemonic: (mnemonic: string) => void
   passphrase: Bip39PassphraseResult["properties"]["passphrase"]
 }
 
@@ -420,18 +552,8 @@ const Bip39PassphraseApplet: FunctionComponent<Bip39PassphraseAppletProps> = (
       cancelled = true
     }
   }, [props.mnemonics, props.passphrase])
-  const abbreviate = (mnemonic: string) => {
-    const words = mnemonic.split(" ")
-    return `${words[0]}…${words[words.length - 1]}`
-  }
   return (
     <Fragment>
-      {/* Same title treatment and lg gap as the passphrase-strength and
-          block-capacity popovers, so popovers read as one family */}
-      <Text fw="bold" ta="center" variant="signatureGradient">
-        {t("routes.restore.bip39Passphrase")}
-      </Text>
-      <Space h="lg" />
       {props.mnemonics.map((mnemonic, index) => (
         <Fragment key={mnemonic}>
           {index > 0 ? <Space h="xs" /> : null}
@@ -448,7 +570,20 @@ const Bip39PassphraseApplet: FunctionComponent<Bip39PassphraseAppletProps> = (
             <Text c="dark.4" ta="left">
               {t("routes.restore.bip39Mnemonic")}:
             </Text>
-            <Text ta="left">{abbreviate(mnemonic)}</Text>
+            {/* A link to the mnemonic’s own applet — always underlined,
+                as nothing else marks the preview as clickable */}
+            <Anchor
+              c="inherit"
+              component="button"
+              onClick={() => {
+                props.onShowMnemonic(mnemonic)
+              }}
+              ta="left"
+              type="button"
+              underline="always"
+            >
+              {abbreviate(mnemonic)}
+            </Anchor>
             <Text c="dark.4" ta="left">
               {t("routes.restore.bip32RootFingerprint")}:
             </Text>
@@ -535,12 +670,6 @@ const YubiKeyChallengeResponseSecretApplet: FunctionComponent<
   }
   return (
     <Fragment>
-      {/* Same title treatment and lg gap as the passphrase-strength and
-          block-capacity popovers, so popovers read as one family */}
-      <Text fw="bold" ta="center" variant="signatureGradient">
-        {t("routes.restore.yubikeyChallengeResponseSecret")}
-      </Text>
-      <Space h="lg" />
       <Group justify="center">
         <Button.Group>
           <Button onClick={props.onCopy} size="xs" variant="default">
@@ -633,12 +762,6 @@ const TotpApplet: FunctionComponent<TotpAppletProps> = (props) => {
   }, [props.secret])
   return (
     <Fragment>
-      {/* Same title treatment and lg gap as the passphrase-strength and
-          block-capacity popovers, so popovers read as one family */}
-      <Text fw="bold" ta="center" variant="signatureGradient">
-        {t("routes.restore.totp")}
-      </Text>
-      <Space h="lg" />
       <Box
         sx={{
           ...appletGridGap,
@@ -698,6 +821,183 @@ const TotpApplet: FunctionComponent<TotpAppletProps> = (props) => {
   )
 }
 
+// What a highlight is called — on hover and as the title of its applet
+// modal
+const appletTitles: Record<Result["type"], TranslationKey> = {
+  bip39Mnemonic: "routes.restore.bip39Mnemonic",
+  bip39Passphrase: "routes.restore.bip39Passphrase",
+  totpUri: "routes.restore.totpUri",
+  yubikeyChallengeResponseSecret:
+    "routes.restore.yubikeyChallengeResponseSecret",
+}
+
+// A highlight as opened — its extraction result and every BIP39 mnemonic
+// of the secret, which the passphrase applet pairs the passphrase with
+interface Applet {
+  mnemonics: string[]
+  result: Result
+}
+
+interface AppletModalProps {
+  // Kept after closing, so content stays stable while the modal fades
+  // out
+  applet: null | Applet
+  onClose: () => void
+  onProvision: (
+    secret: YubiKeyChallengeResponseSecretResult["properties"]["secret"]
+  ) => void
+  opened: boolean
+}
+
+// One modal for every highlighted value, with views for what belongs to
+// the value (the applet, the BIP85 view of a mnemonic, a mnemonic linked
+// from the passphrase applet), each with a way back. The QR code of
+// whatever value an applet hands over is a modal of its own over this
+// one — a view would resize the modal around the QR code and back.
+// Titles are nouns naming the value inspected and no button is primary
+// (unlike action modals, whose title is verb + object) — nothing here is
+// submitted. The BIP85 view is the exception: its title is the action
+// and names the parent mnemonic, which is no longer on screen there, so
+// a derived child stays tied to the mnemonic it comes from
+const AppletModal: FunctionComponent<AppletModalProps> = (props) => {
+  const { t } = useTranslation()
+  const [mnemonicView, setMnemonicView] = useState<MnemonicView>("mnemonic")
+  // Closing only flips showQrCodeModal — the value survives so the QR
+  // code stays stable while its modal fades out (same pattern as
+  // SelectionAsQrCode)
+  const [qrCodeValue, setQrCodeValue] = useState<null | string>(null)
+  const [showQrCodeModal, setShowQrCodeModal] = useState(false)
+  const showQrCode = (value: string) => {
+    setQrCodeValue(value)
+    setShowQrCodeModal(true)
+  }
+  // Mnemonic reached from a preview of the passphrase applet, shown in
+  // place of that applet until Back returns to it
+  const [linkedMnemonic, setLinkedMnemonic] = useState<null | string>(null)
+  // Views reset when the modal opens rather than when it closes, which
+  // would swap views while it fades out — adjusted while rendering
+  // rather than in an effect (React’s pattern for state that follows
+  // props)
+  const [wasOpened, setWasOpened] = useState(props.opened)
+  if (props.opened !== wasOpened) {
+    setWasOpened(props.opened)
+    if (props.opened === true) {
+      setLinkedMnemonic(null)
+      setMnemonicView("mnemonic")
+      setShowQrCodeModal(false)
+    }
+  }
+  const result = props.applet === null ? null : props.applet.result
+  // The mnemonic on show, if any — the highlighted one or the one linked
+  // from the passphrase applet
+  const mnemonic =
+    result !== null && result.type === "bip39Mnemonic"
+      ? result.string
+      : linkedMnemonic
+  let title: null | string = null
+  if (mnemonic !== null) {
+    title =
+      mnemonicView === "bip85"
+        ? t("routes.restore.deriveBip85MnemonicFrom", {
+            mnemonic: abbreviate(mnemonic),
+          })
+        : t(appletTitles.bip39Mnemonic)
+  } else if (result !== null) {
+    title = t(appletTitles[result.type])
+  }
+  return (
+    <Fragment>
+      <Modal
+        centered
+        // Every open modal hears Escape — while the QR code shows, it
+        // alone closes
+        closeOnEscape={showQrCodeModal === false}
+        onClose={props.onClose}
+        opened={props.opened}
+        // Sized by its content — every applet bounds its own width (the
+        // word grid wraps into fixed columns, fingerprint and token
+        // lines are short)
+        size="auto"
+        title={title}
+      >
+        <Text component="div" size="sm">
+          {props.applet !== null &&
+          result !== null &&
+          result.type === "bip39Passphrase" ? (
+            // Hidden rather than unmounted while a linked mnemonic
+            // shows, so fingerprints are not recomputed on the way back
+            <Box sx={{ display: linkedMnemonic === null ? undefined : "none" }}>
+              <Bip39PassphraseApplet
+                mnemonics={props.applet.mnemonics}
+                onCopy={async () => {
+                  await copySecretText(result.properties.passphrase)
+                }}
+                onShowAsQrCode={() => {
+                  showQrCode(result.properties.passphrase)
+                }}
+                onShowMnemonic={setLinkedMnemonic}
+                passphrase={result.properties.passphrase}
+              />
+            </Box>
+          ) : null}
+          {mnemonic !== null ? (
+            <Bip39MnemonicApplet
+              mnemonic={mnemonic}
+              onBack={
+                linkedMnemonic === null
+                  ? undefined
+                  : () => {
+                      setLinkedMnemonic(null)
+                    }
+              }
+              onCopy={async () => {
+                await copySecretText(mnemonic)
+              }}
+              onShowAsQrCode={showQrCode}
+              onViewChange={setMnemonicView}
+              view={mnemonicView}
+            />
+          ) : null}
+          {result !== null && result.type === "totpUri" ? (
+            <TotpApplet
+              // The full otpauth URI (see TotpApplet)
+              onShowAsQrCode={() => {
+                showQrCode(result.string)
+              }}
+              secret={result.properties.secret}
+            />
+          ) : null}
+          {result !== null &&
+          result.type === "yubikeyChallengeResponseSecret" ? (
+            <YubiKeyChallengeResponseSecretApplet
+              onCopy={async () => {
+                await copySecretText(result.properties.secret)
+              }}
+              onProvision={() => {
+                props.onProvision(result.properties.secret)
+              }}
+              onShowAsQrCode={() => {
+                showQrCode(result.properties.secret)
+              }}
+              secret={result.properties.secret}
+            />
+          ) : null}
+        </Text>
+      </Modal>
+      {/* After the applet modal, so it stacks above it */}
+      <QrCodeModal
+        onClose={() => setShowQrCodeModal(false)}
+        opened={
+          props.opened === true &&
+          showQrCodeModal === true &&
+          qrCodeValue !== null
+        }
+        value={qrCodeValue ?? ""}
+      />
+    </Fragment>
+  )
+}
+
 export type HandlePayload = (
   payload: Payload | LegacyPayload
 ) => Promise<boolean>
@@ -725,11 +1025,11 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   const [showScanNextBlockBadge, setShowScanNextBlockBadge] = useState(false)
   const [secret, setSecret] = useState<null | string>(null)
   const [showSecret, setShowSecret] = useState(false)
-  // Closing only flips showQrCodeModal — the value survives so the QR
+  // Closing only flips showAppletModal — the applet survives so content
   // stays stable while the modal fades out (same pattern as
   // SelectionAsQrCode)
-  const [qrCodeValue, setQrCodeValue] = useState<null | string>(null)
-  const [showQrCodeModal, setShowQrCodeModal] = useState(false)
+  const [applet, setApplet] = useState<null | Applet>(null)
+  const [showAppletModal, setShowAppletModal] = useState(false)
   // Present when the restored block pairs with a detached archive — held
   // opaquely and handed back verbatim (see src/handlers/detachedArchive.ts)
   const [detachedArchive, setDetachedArchive] =
@@ -859,101 +1159,32 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           } else {
             for (const result of results) {
               lineNodes.push(line.substring(startIndex, result.start))
-              if (result.type === "bip39Mnemonic") {
-                lineNodes.push(
-                  <SmartPopover
-                    key={`line-node-${lineNodes.length}`}
-                    dropdown={(controls) => (
-                      <Bip39MnemonicApplet
-                        mnemonic={result.string}
-                        onCopy={async () => {
-                          await copySecretText(result.string)
-                        }}
-                        onShowAsQrCode={(value) => {
-                          controls.close()
-                          setQrCodeValue(value)
-                          setShowQrCodeModal(true)
-                        }}
-                        words={result.properties.words}
-                      />
-                    )}
-                    interactive
-                    target={line.substring(result.start, result.end)}
-                  />
-                )
-              } else if (result.type === "bip39Passphrase") {
-                lineNodes.push(
-                  <SmartPopover
-                    key={`line-node-${lineNodes.length}`}
-                    dropdown={(controls) => (
-                      <Bip39PassphraseApplet
-                        mnemonics={bip39Mnemonics}
-                        onCopy={async () => {
-                          await copySecretText(result.properties.passphrase)
-                        }}
-                        onShowAsQrCode={() => {
-                          controls.close()
-                          setQrCodeValue(result.properties.passphrase)
-                          setShowQrCodeModal(true)
-                        }}
-                        passphrase={result.properties.passphrase}
-                      />
-                    )}
-                    interactive
-                    target={line.substring(result.start, result.end)}
-                  />
-                )
-              } else if (result.type === "totpUri") {
-                lineNodes.push(
-                  <SmartPopover
-                    key={`line-node-${lineNodes.length}`}
-                    dropdown={(controls) => (
-                      <TotpApplet
-                        onShowAsQrCode={() => {
-                          controls.close()
-                          setQrCodeValue(result.string)
-                          setShowQrCodeModal(true)
-                        }}
-                        secret={result.properties.secret}
-                      />
-                    )}
-                    interactive
-                    target={line.substring(result.start, result.end)}
-                  />
-                )
-              } else if (result.type === "yubikeyChallengeResponseSecret") {
-                lineNodes.push(
-                  <SmartPopover
-                    key={`line-node-${lineNodes.length}`}
-                    dropdown={(controls) => (
-                      <YubiKeyChallengeResponseSecretApplet
-                        onCopy={async () => {
-                          await copySecretText(result.properties.secret)
-                        }}
-                        onProvision={() => {
-                          controls.close()
-                          void navigate("/provision-yubikey", {
-                            state: { yubikeySecret: result.properties.secret },
-                          })
-                        }}
-                        onShowAsQrCode={() => {
-                          controls.close()
-                          setQrCodeValue(result.properties.secret)
-                          setShowQrCodeModal(true)
-                        }}
-                        secret={result.properties.secret}
-                      />
-                    )}
-                    interactive
-                    target={line.substring(result.start, result.end)}
-                  />
-                )
-              }
+              lineNodes.push(
+                <SmartMark
+                  key={`line-node-${lineNodes.length}`}
+                  label={t(appletTitles[result.type])}
+                  onOpen={() => {
+                    setApplet({ mnemonics: bip39Mnemonics, result: result })
+                    setShowAppletModal(true)
+                  }}
+                >
+                  {line.substring(result.start, result.end)}
+                </SmartMark>
+              )
               startIndex = result.end
             }
             lineNodes.push(line.substring(startIndex))
           }
-          nodes.push(<Text key={`node-${nodes.length}`}>{lineNodes}</Text>)
+          // Same line height as the secret input of the create view
+          // (see src/main/components/SecretTextareaWithUsage.tsx) —
+          // lines would otherwise inherit the tighter one that comes
+          // with size sm, and wrapped highlights would sit closer
+          // together than they did when the secret was typed
+          nodes.push(
+            <Text key={`node-${nodes.length}`} lh="md">
+              {lineNodes}
+            </Text>
+          )
         }
       }
       return (
@@ -989,10 +1220,16 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               </Button>
             </Button.Group>
           </Container>
-          <QrCodeModal
-            onClose={() => setShowQrCodeModal(false)}
-            opened={showQrCodeModal === true && qrCodeValue !== null}
-            value={qrCodeValue ?? ""}
+          <AppletModal
+            applet={applet}
+            onClose={() => setShowAppletModal(false)}
+            onProvision={(yubikeySecret) => {
+              setShowAppletModal(false)
+              void navigate("/provision-yubikey", {
+                state: { yubikeySecret: yubikeySecret },
+              })
+            }}
+            opened={showAppletModal === true && applet !== null}
           />
         </Fragment>
       )

@@ -393,8 +393,28 @@ const App = () => {
                 content: {
                   backgroundColor: "var(--mantine-color-dark-7)",
                 },
+                // The header is sticky and opaque, so it paints over
+                // anything reaching above the body — including the focus
+                // ring (2px offset + 2px outline) of a control on the
+                // body’s first line, as a body under a header has no top
+                // padding. Four pixels move from the header’s bottom to
+                // the body’s top, clearing the ring without changing the
+                // distance between title and content (min-height drops
+                // from Mantine’s 60px by the same amount, so headers it
+                // governs shrink as well). Capped by the modal’s own
+                // padding, so zero-padding modals (the scanner in
+                // src/main/routes/Create.tsx) keep content flush
                 header: {
                   backgroundColor: "var(--mantine-color-dark-7)",
+                  minHeight: 56,
+                  paddingBottom:
+                    "calc(max(var(--mb-padding, var(--mantine-spacing-md)), 4px) - 4px)",
+                },
+                body: {
+                  "&:not(:only-child)": {
+                    paddingTop:
+                      "min(var(--mb-padding, var(--mantine-spacing-md)), 4px)",
+                  },
                 },
                 title: {
                   fontWeight: "bold",

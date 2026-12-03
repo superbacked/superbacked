@@ -183,6 +183,9 @@
       "unlockBlock": "Unlock block",
       "unlock": "Unlock"
     },
+    "qrCodeModal": {
+      "clickOrPressEscToClose": "Click or press Esc to close"
+    },
     "restoreStandaloneArchiveModal": {
       "restoreStandaloneArchive": "Restore standalone archive",
       "restore": "Restore",
@@ -369,12 +372,13 @@
       "bip32RootFingerprint": "BIP32 root fingerprint",
       "bip39Mnemonic": "BIP39 mnemonic",
       "bip39Passphrase": "BIP39 passphrase",
-      "bip85Mnemonic": "BIP85 mnemonic",
       "blockRequiresNewerVersion": "Block requires a newer version of Superbacked",
+      "clickForOptions": "Click for options",
       "couldNotRestoreDetachedArchive": "Could not restore detached archive",
       "couldNotUnlockBlock": "Could not unlock block",
       "couldNotUnlockBlockYubiKey": "Could not unlock block — wrong passphrase, YubiKey or slot",
       "deriveBip85Mnemonic": "Derive BIP85 mnemonic",
+      "deriveBip85MnemonicFrom": "Derive BIP85 mnemonic from {{mnemonic}}",
       "detachedArchiveRequiresNewerVersion": "Detached archive requires a newer version of Superbacked",
       "detachedArchiveRestored": "Detached archive restored",
       "dragAndDropArchiveToRestore": "Drag and drop {{filename}} to restore archive",
@@ -390,7 +394,7 @@
       "showAsQrCode": "Show as QR code",
       "showSecret": "Show secret",
       "token": "Token",
-      "totp": "TOTP",
+      "totpUri": "TOTP URI",
       "verify": "Verify",
       "words": "Words",
       "yubikeyChallengeResponseSecret": "YubiKey challenge-response secret"

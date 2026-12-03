@@ -183,6 +183,9 @@
       "unlockBlock": "Déverrouiller le bloc",
       "unlock": "Déverrouiller"
     },
+    "qrCodeModal": {
+      "clickOrPressEscToClose": "Cliquer ou appuyer sur Échap pour fermer"
+    },
     "restoreStandaloneArchiveModal": {
       "restoreStandaloneArchive": "Restaurer une archive autonome",
       "restore": "Restaurer",
@@ -371,12 +374,13 @@
       "bip32RootFingerprint": "Empreinte racine BIP32",
       "bip39Mnemonic": "Mnémonique BIP39",
       "bip39Passphrase": "Phrase de passe BIP39",
-      "bip85Mnemonic": "Mnémonique BIP85",
       "blockRequiresNewerVersion": "Le bloc nécessite une version plus récente de Superbacked",
+      "clickForOptions": "Cliquer pour afficher les options",
       "couldNotRestoreDetachedArchive": "Impossible de restaurer l’archive détachée",
       "couldNotUnlockBlock": "Impossible de déverrouiller le bloc",
       "couldNotUnlockBlockYubiKey": "Impossible de déverrouiller le bloc — phrase de passe, YubiKey ou slot erroné",
       "deriveBip85Mnemonic": "Dériver la mnémonique BIP85",
+      "deriveBip85MnemonicFrom": "Dériver la mnémonique BIP85 à partir de {{mnemonic}}",
       "detachedArchiveRequiresNewerVersion": "L’archive détachée nécessite une version plus récente de Superbacked",
       "detachedArchiveRestored": "Archive détachée restaurée",
       "dragAndDropArchiveToRestore": "Glisser-déposer {{filename}} pour restaurer l’archive",
@@ -392,7 +396,7 @@
       "showAsQrCode": "Afficher en code QR",
       "showSecret": "Afficher le secret",
       "token": "Jeton",
-      "totp": "TOTP",
+      "totpUri": "URI TOTP",
       "verify": "Vérifier",
       "words": "Mots",
       "yubikeyChallengeResponseSecret": "Secret défi-réponse YubiKey"
