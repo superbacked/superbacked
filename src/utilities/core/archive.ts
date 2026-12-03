@@ -135,6 +135,15 @@ export const createTarStream = (filePaths: string[]) => {
   )
 }
 
+// tar writes each file in place, under its own name, replacing what the
+// folder holds by that name — so a restoration that fails or is stopped
+// leaves the file it was writing cut short, with nothing to tell it
+// from a whole one, and whatever it replaced is gone. Accepted as an
+// edge case rather than worked around (extracting elsewhere and moving
+// into place): a failed or stopped restore is reported as one, and its
+// output is to be deleted (see the restoration sections of
+// docs/technical-documentation/detached-archive.md and
+// standalone-archive.md)
 /**
  * Create tar extractor, the last stage of a restore pipeline
  * @param outputDir directory to extract files to

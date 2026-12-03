@@ -1,27 +1,31 @@
 import styled from "@emotion/styled"
-import { Anchor, Box, Button, Space, Switch, Text } from "@mantine/core"
+import { Anchor, Button, FocusTrap, Space, Switch, Text } from "@mantine/core"
 import { useForm } from "@mantine/form"
-import { Fragment, FunctionComponent, useState } from "react"
+import { Fragment, FunctionComponent } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import Frame from "@/src/main/components/Frame"
 import Overlay from "@/src/main/components/Overlay"
+import {
+  acceptLaunchTerms,
+  useCover,
+  useLaunchTermsAccepted,
+} from "@/src/main/utilities/cover"
+import { layers } from "@/src/main/utilities/layers"
 
-const Container = styled.div`
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  width: 100vw;
-  height: 100vh;
-  padding: 40px;
-  z-index: 400;
+// The shared frame, raised above the overlay that covers the route
+// behind it
+const Container = styled(Frame)`
+  z-index: ${layers.launchDisclaimer};
 `
 
 const Disclaimer: FunctionComponent = () => {
   const { t } = useTranslation()
-  const [show, setShow] = useState(true)
+  const show = useLaunchTermsAccepted() === false
+  // The views behind the terms are inert while they show, and the menu
+  // and drops wait for them to be accepted (see
+  // src/main/utilities/cover.ts)
+  useCover(show)
   const form = useForm({
     initialValues: {
       accept: false,
@@ -29,9 +33,13 @@ const Disclaimer: FunctionComponent = () => {
   })
   return show === true ? (
     <Fragment>
-      <Overlay zIndex={300} />
-      <Container>
-        <Box px="xl">
+      <Overlay zIndex={layers.launchDisclaimerOverlay} />
+      {/* Tab stays among the terms’ own controls. Focus starts on nothing
+          visible, so no control shows a focus ring before a key is
+          pressed */}
+      <FocusTrap active>
+        <Container>
+          <FocusTrap.InitialFocus />
           <Text>
             <Trans
               i18nKey="components.disclaimer.superbackedOsRecommendation"
@@ -39,7 +47,8 @@ const Disclaimer: FunctionComponent = () => {
                 anchor: (
                   <Anchor
                     c="inherit"
-                    style={{ cursor: "pointer" }}
+                    component="button"
+                    type="button"
                     onClick={() => {
                       void window.api.invoke.openExternalUrl(
                         "https://superbacked.com/superbacked-os"
@@ -74,15 +83,13 @@ const Disclaimer: FunctionComponent = () => {
               fullWidth
               size="sm"
               variant="signatureGradient"
-              onClick={() => {
-                setShow(false)
-              }}
+              onClick={acceptLaunchTerms}
             >
               {t("components.disclaimer.useSuperbacked")}
             </Button>
           </form>
-        </Box>
-      </Container>
+        </Container>
+      </FocusTrap>
     </Fragment>
   ) : null
 }

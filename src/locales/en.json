@@ -8,7 +8,6 @@
     },
     "file": {
       "file": "File",
-      "home": "Home",
       "create": "Create",
       "restore": "Restore",
       "duplicate": "Duplicate",
@@ -35,7 +34,8 @@
     "view": {
       "view": "View",
       "chooseLanguage": "Choose app language",
-      "showSelectionAsQrCode": "Show selection as QR code",
+      "enableConcealedSecrets": "Enable concealed secrets",
+      "disableConcealedSecrets": "Disable concealed secrets",
       "reload": "Reload",
       "toggleDeveloperTools": "Toggle developer tools"
     }
@@ -59,10 +59,13 @@
       "paranoidMode": "Enable paranoid mode",
       "paranoidModeDescription": "Restoring requires paranoid mode, at least 1 GiB of free memory and several seconds per attempt."
     },
-    "addSecretDisclaimerModal": {
-      "add": "Add",
-      "addSecret": "Add secret",
-      "description": "Additional secrets use separate passphrases and are concealed in unused block space."
+    "concealedSecrets": {
+      "enableConcealedSecrets": "Enable concealed secrets",
+      "enableConcealedSecretsDescription": "Concealed secrets use separate passphrases and are hidden in unused block space.",
+      "enable": "Enable",
+      "disableConcealedSecrets": "Disable concealed secrets",
+      "disableConcealedSecretsDescription": "Concealed secrets will be lost.",
+      "disable": "Disable"
     },
     "createStandaloneArchiveModal": {
       "createStandaloneArchive": "Create standalone archive",
@@ -121,11 +124,8 @@
     "errorModal": {
       "headsUp": "Heads-up"
     },
-    "featureDescriptionModal": {
-      "learnMore": "Learn more",
-      "detachedArchiveBlockDescription": "Detached archives encrypt files and folders using master keys embedded in blocks and are restored using blocks, passphrases and optional YubiKeys.",
-      "detachedArchiveBlocksetDescription": "Detached archives encrypt files and folders using master keys embedded in blocksets and are restored using a threshold of blocks and passphrases.",
-      "standaloneArchiveDescription": "Standalone archives encrypt files and folders using passphrases and optional YubiKeys and are restored without blocks."
+    "fileList": {
+      "removeFile": "Remove file"
     },
     "fileManager": {
       "addToBlock": "Add to block",
@@ -133,24 +133,31 @@
       "addFiles": "Add files",
       "createStandaloneArchive": "Create standalone archive…",
       "addToStandaloneArchive": "Add to standalone archive",
-      "showFiles_one": "Show file",
-      "showFiles_other": "Show files",
-      "dragAndDropFiles": "Drag and drop files",
+      "showFilesAndFolders": "Show files and folders",
+      "dropOrChooseFilesOrFolders": "Drop or <choose>choose</choose> <file>files</file> or <folder>folders</folder>",
+      "discardArchive": "Discard archive",
+      "discardArchiveDescription": "Standalone archive has not been created.",
       "couldNotHandleDroppedFiles": "Could not handle dropped files",
+      "replaceArchive": "Replace archive",
+      "replaceArchiveDescription": "{{name}} already exists in this folder.",
+      "replace": "Replace",
       "couldNotCreateStandaloneArchive": "Could not create standalone archive",
       "couldNotRestoreStandaloneArchive": "Could not restore standalone archive",
       "archiveRequiresNewerVersion": "Archive requires a newer version of Superbacked",
       "wrongPassphraseOrCorruptedArchive": "Wrong passphrase or corrupted archive",
       "wrongPassphraseYubiKeyOrCorruptedArchive": "Wrong passphrase, wrong YubiKey or slot or corrupted archive",
       "standaloneArchiveCreated": "Standalone archive created",
-      "standaloneArchiveRestored": "Standalone archive restored"
+      "standaloneArchiveRestored": "Standalone archive restored",
+      "createStandaloneArchiveDescription": "Standalone archives encrypt files and folders using passphrases and optional YubiKeys and are restored without blocks.",
+      "continue": "Continue"
     },
-    "navigationMenu": {
-      "menu": "Menu"
+    "menuEvents": {
+      "discard": "Discard"
     },
     "passphraseInputWithStrength": {
       "passphraseStrength": "Passphrase strength",
       "estimatedAttackTime": "Estimated attack time",
+      "generatePassphrase": "Generate passphrase",
       "entropy": "{{bits, number}} bits",
       "entropyEstimate": "~{{bits, number}} bits",
       "attackTimeScenarioMillion": "<bold>{{slow}}</bold> with a million-dollar attack budget",
@@ -221,11 +228,14 @@
       "found_one": "found",
       "found_other": "found"
     },
+    "startScreenButton": {
+      "startScreen": "Start screen"
+    },
     "weakPassphraseDisclaimerModal": {
       "weakPassphrase": "Weak passphrase",
-      "weakPassphraseWarning": "Weak passphrase is easier to brute-force — do not use this passphrase to protect high-stakes secret.",
+      "weakPassphraseWarning": "Passphrase is easier to brute-force — do not use it to protect high-stakes secret.",
       "useWeakPassphrase": "Use weak passphrase",
-      "edit": "Edit"
+      "change": "Change"
     }
   },
   "handlers": {
@@ -251,12 +261,16 @@
   "common": {
     "back": "Back",
     "cancel": "Cancel",
+    "close": "Close",
     "copiedToClipboard_one": "Copied to clipboard, clearing in {{count}} second…",
     "copiedToClipboard_other": "Copied to clipboard, clearing in {{count}} seconds…",
     "copy": "Copy",
     "done": "Done",
     "next": "Next",
     "show": "Show",
+    "stop": "Stop",
+    "stopRestore": "Stop restore",
+    "stopRestoreDescription": "Archive has not been fully restored — files restored so far will not be deleted.",
     "passphrase": "Passphrase",
     "passphraseRequired": "Passphrase required",
     "passphraseTooWeak": "Passphrase too weak",
@@ -280,11 +294,12 @@
   "routes": {
     "create": {
       "secret": "Secret",
+      "secretNumbered": "Secret {{number}}",
       "typeSecret": "Type secret…",
       "secretRequired": "Secret required",
       "secretTooLong": "Secret too long",
       "detachedArchive": "Detached archive",
-      "dragAndDropFileToProvisionDetachedArchive": "Drag and drop file to provision detached archive",
+      "dropOrChooseFileOrFolderToProvisionDetachedArchive": "Drop or <choose>choose</choose> <file>file</file> or <folder>folder</folder> to provision detached archive",
       "passphraseUsed": "Passphrase used",
       "passphraseTooSimilar": "Passphrase too similar",
       "label": "Label (optional)",
@@ -293,6 +308,12 @@
       "backupType": "Backup type",
       "selectBackupType": "Select backup type…",
       "backupTypeRequired": "Backup type required",
+      "discardBackup": "Discard backup",
+      "discardBackupDescription": "Backup has not been created.",
+      "discardBlock": "Discard block",
+      "discardBlockDescription": "Block has not been printed or saved.",
+      "discardBlockset": "Discard blockset",
+      "discardBlocksetDescription": "Blockset has not been printed or saved.",
       "singleBlock": "Single block",
       "singleBlockDescription": "Block and passphrase required to restore secret",
       "2of3": "Blockset (2-of-3 threshold)",
@@ -303,7 +324,6 @@
       "4of7Description": "4 of 7 blocks of blockset and passphrase required to restore secret",
       "addSecret": "Add secret",
       "removeSecret": "Remove secret",
-      "secretActions": "Secret actions",
       "createBlock": "Create block",
       "createBlockAndDetachedArchive_one": "Create block and detached archive",
       "createBlockAndDetachedArchive_other": "Create block and detached archives",
@@ -316,7 +336,15 @@
       "couldNotCreateBlockset": "Could not create blockset",
       "detachedArchiveCreated_one": "Detached archive created",
       "detachedArchiveCreated_other": "Detached archives created",
+      "provisionDetachedArchive": "Provision detached archive",
+      "provisionDetachedArchiveBlockDescription": "Detached archives encrypt files and folders using master keys embedded in blocks and are restored using blocks, passphrases and optional YubiKeys.",
+      "provisionDetachedArchiveBlocksetDescription": "Detached archives encrypt files and folders using master keys embedded in blocksets and are restored using a threshold of blocks and passphrases.",
+      "provision": "Provision",
+      "removeSecretDescription": "Secret, passphrase and files entered for this secret will be lost.",
+      "remove": "Remove",
       "print": "Print",
+      "printBlock": "Print block",
+      "printBlockset": "Print blockset",
       "pleaseConnectPrinter": "Please connect printer",
       "printerCommunicationFailed": "Could not communicate with printer (it may be waking from sleep), please try again",
       "printerDoesNotSupportPaperSize": "This printer does not support the selected paper size",
@@ -340,15 +368,11 @@
       "blocksetSaved": "Blockset saved"
     },
     "duplicate": { "couldNotDuplicateBlock": "Could not duplicate block" },
-    "home": {
-      "createDescription": "Back up secret as block or blockset",
-      "restoreDescription": "Restore secret from block or blockset",
-      "duplicateDescription": "Copy block without decrypting secret",
-      "provisionYubiKeyDescription": "Program challenge-response secret to YubiKey",
-      "dragAndDropFileToCreateOrRestoreStandaloneArchive": "Drag and drop file to create or restore standalone archive"
-    },
     "provisionYubiKey": {
       "challengeResponseSecretInvalid": "Challenge-response secret must be 40 hexadecimal characters",
+      "generateSecret": "Generate secret",
+      "discardSecret": "Discard secret",
+      "discardSecretDescription": "Challenge-response secret will be lost unless backed up.",
       "couldNotProvisionYubiKey": "Could not provision YubiKey",
       "enableOtpInterface": "Enable OTP interface",
       "enableOtpInterfaceDescription": "YubiKey detected but OTP interface is disabled — enabling it restarts YubiKey",
@@ -381,16 +405,16 @@
       "deriveBip85MnemonicFrom": "Derive BIP85 mnemonic from {{mnemonic}}",
       "detachedArchiveRequiresNewerVersion": "Detached archive requires a newer version of Superbacked",
       "detachedArchiveRestored": "Detached archive restored",
-      "dragAndDropArchiveToRestore": "Drag and drop {{filename}} to restore archive",
+      "dropOrChooseArchiveToRestore": "Drop or <file>choose</file> {{filename}} to restore archive",
       "index": "Index",
       "notProvisionedOnYubiKey": "Not provisioned on connected YubiKey",
       "provision": "Provision",
       "provisionedInSlot": "Provisioned in slot {{slot}}",
       "restoringDetachedArchive": "Restoring detached archive",
-      "scanOrDragAndDropBlock": "Scan or drag and drop block",
-      "scanOrDragAndDropNextBlock": "Scan or drag and drop next block",
-      "scanOrDragAndDropBlockOrPressEscToCancel": "Scan or drag and drop block or press Esc to cancel",
-      "scanOrDragAndDropNextBlockOrPressEscToCancel": "Scan or drag and drop next block or press Esc to cancel",
+      "scanDropOrChooseBlock": "Scan, drop or <file>choose</file> block",
+      "scanDropOrChooseNextBlock": "Scan, drop or <file>choose</file> next block",
+      "scanDropOrChooseBlockOrPressEscToCancel": "Scan, drop or <file>choose</file> block or press Esc to cancel",
+      "scanDropOrChooseNextBlockOrPressEscToCancel": "Scan, drop or <file>choose</file> next block or press Esc to cancel",
       "showAsQrCode": "Show as QR code",
       "showSecret": "Show secret",
       "token": "Token",
@@ -398,6 +422,13 @@
       "verify": "Verify",
       "words": "Words",
       "yubikeyChallengeResponseSecret": "YubiKey challenge-response secret"
+    },
+    "startScreen": {
+      "createDescription": "Back up secret as block or blockset",
+      "restoreDescription": "Restore secret from block or blockset",
+      "duplicateDescription": "Copy block without decrypting secret",
+      "provisionYubiKeyDescription": "Program challenge-response secret to YubiKey",
+      "dropOrChooseFileOrFolderToCreateOrRestoreStandaloneArchive": "Drop or <choose>choose</choose> <file>file</file> or <folder>folder</folder> to create or restore standalone archive"
     }
   }
 }

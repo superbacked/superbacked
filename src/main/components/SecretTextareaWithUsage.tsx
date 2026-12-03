@@ -93,15 +93,9 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
   }, [blockUsage])
   const memoizedExtractions = useMemo(() => {
     const { start, end } = currentSelection
-    // Two passes, as in the restore view: mnemonics gate passphrase
-    // extraction, so a recognized passphrase is highlighted before
-    // printing exactly when restoration will highlight it
-    const preliminary = extract(otherProps.value as string)
-    const results = preliminary.some(
-      (result) => result.type === "bip39Mnemonic"
-    )
-      ? extract(otherProps.value as string, true)
-      : preliminary
+    // The same extraction as the restore view, so what is highlighted
+    // before printing is exactly what restoration will highlight
+    const results = extract(otherProps.value as string)
     const extractions: Extraction[] = []
     for (const result of results) {
       let selected = false

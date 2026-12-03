@@ -1,5 +1,11 @@
-import { unlink } from "fs/promises"
+import { lstat } from "fs/promises"
+import { join } from "path"
 
+import {
+  beginArchiveFile,
+  endArchiveFile,
+  removeArchiveFile,
+} from "@/src/utilities/archiveFiles"
 import { decodeBlockContent } from "@/src/utilities/core/block"
 import {
   Manifest,
@@ -75,37 +81,136 @@ export type CreateDetachedArchiveResult =
       success: true
     }
 
+// Write one detached archive — an archive already at the path is never
+// written over (the name comes from the master key, so one that is
+// there is this very archive), and a failed or stopped write removes
+// its file before it throws (see src/utilities/archiveFiles.ts)
+const writeDetachedArchive = async (
+  filePaths: string[],
+  archivePath: string,
+  blockContent: string,
+  signal?: AbortSignal
+): Promise<Manifest> => {
+  const masterKey = extractMasterKey(blockContent)
+  if (masterKey === null) {
+    throw new Error("Master key not found")
+  }
+  const keys = deriveDetachedArchiveKeys(masterKey)
+  signal?.throwIfAborted()
+  const exists = await lstat(archivePath).then(
+    () => true,
+    () => false
+  )
+  if (exists === true) {
+    throw new Error("Archive already exists")
+  }
+  beginArchiveFile(archivePath)
+  try {
+    return await createDetachedArchiveUtility(
+      filePaths,
+      archivePath,
+      keys.encryptionKey,
+      keys.hmacKey,
+      Buffer.from(blockContent, "utf-8"),
+      signal
+    )
+  } catch (error) {
+    await removeArchiveFile(archivePath)
+    throw error
+  } finally {
+    endArchiveFile(archivePath)
+  }
+}
+
 /**
  * Create detached archive
  * @param filePaths array of absolute file paths to encrypt
- * @param archivePath path where detached archive will be written
+ * @param archivePath path where detached archive will be written —
+ * creation fails when a file already exists there
  * @param blockContent block content string carrying the master key
+ * @param signal stops the write when aborted, which fails like any
+ * other error
  * @returns result with manifest or error
  */
 export async function createDetachedArchive(
   filePaths: string[],
   archivePath: string,
-  blockContent: string
+  blockContent: string,
+  signal?: AbortSignal
 ): Promise<CreateDetachedArchiveResult> {
   try {
-    const masterKey = extractMasterKey(blockContent)
-    if (masterKey === null) {
-      throw new Error("Master key not found")
-    }
-    const keys = deriveDetachedArchiveKeys(masterKey)
-    const manifest = await createDetachedArchiveUtility(
+    const manifest = await writeDetachedArchive(
       filePaths,
       archivePath,
-      keys.encryptionKey,
-      keys.hmacKey,
-      Buffer.from(blockContent, "utf-8")
+      blockContent,
+      signal
     )
     return {
       manifest,
       success: true,
     }
   } catch (error) {
-    await unlink(archivePath).catch(() => {})
+    return {
+      error:
+        error instanceof Error ? error.message : "Could not create archive",
+      success: false,
+    }
+  }
+}
+
+// What one detached archive is created from — the handler names the
+// file itself, from the master key the block content carries
+export interface DetachedArchiveSource {
+  blockContent: string
+  filePaths: string[]
+}
+
+export type CreateDetachedArchivesResult =
+  { error: string; success: false } | { success: true }
+
+/**
+ * Create the detached archives of a block or blockset, all or nothing —
+ * an archive is restorable only with the block it is paired with, and
+ * the blocks are shown only once every archive is written, so a run
+ * that fails or is stopped leaves none behind
+ * @param archives block content and absolute file paths of each archive
+ * @param outputDir directory where detached archives will be written
+ * @param signal stops the run when aborted
+ * @returns result, with error of the archive that failed
+ */
+export async function createDetachedArchives(
+  archives: DetachedArchiveSource[],
+  outputDir: string,
+  signal?: AbortSignal
+): Promise<CreateDetachedArchivesResult> {
+  // The archives this run wrote — one that was there before it is not
+  // among them, so it is never removed
+  const archivePaths: string[] = []
+  try {
+    for (const archive of archives) {
+      const described = describeDetachedArchive(archive.blockContent, false)
+      if (described === null) {
+        throw new Error("Master key not found")
+      }
+      const archivePath = join(outputDir, `${described.filename}.superbacked`)
+      await writeDetachedArchive(
+        archive.filePaths,
+        archivePath,
+        archive.blockContent,
+        signal
+      )
+      archivePaths.push(archivePath)
+    }
+    // A run stopped as its last archive finished is stopped all the
+    // same — whoever stopped it no longer expects the archives
+    signal?.throwIfAborted()
+    return { success: true }
+  } catch (error) {
+    // The archive that failed has removed its own file — the ones
+    // written before it go too
+    await Promise.all(
+      archivePaths.map((archivePath) => removeArchiveFile(archivePath))
+    )
     return {
       error:
         error instanceof Error ? error.message : "Could not create archive",
@@ -130,12 +235,15 @@ export type RestoreDetachedArchiveResult =
  * @param filePath path to encrypted archive
  * @param outputDir directory where files will be extracted
  * @param blockContent decrypted block content carrying the master key
+ * @param signal stops the extraction when aborted, which fails like any
+ * other error — what was extracted stays
  * @returns result with extracted file paths or error
  */
 export async function restoreDetachedArchive(
   filePath: string,
   outputDir: string,
-  blockContent: string
+  blockContent: string,
+  signal?: AbortSignal
 ): Promise<RestoreDetachedArchiveResult> {
   try {
     const masterKey = extractMasterKey(blockContent)
@@ -164,7 +272,8 @@ export async function restoreDetachedArchive(
         outputDir,
         keys.encryptionKey,
         keys.hmacKey,
-        blockContentBuffer
+        blockContentBuffer,
+        signal
       )
     } else {
       const legacyKeys = deriveLegacyDetachedArchiveKeys(masterKey)
@@ -173,7 +282,8 @@ export async function restoreDetachedArchive(
         outputDir,
         legacyKeys.encryptionKey,
         legacyKeys.hmacKey,
-        blockContentBuffer
+        blockContentBuffer,
+        signal
       )
     }
     return {

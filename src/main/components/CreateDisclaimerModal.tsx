@@ -1,7 +1,8 @@
-import { Button, Group, Modal, Space, Text } from "@mantine/core"
+import { Button, Group, Space, Text } from "@mantine/core"
 import { FunctionComponent } from "react"
 import { useTranslation } from "react-i18next"
 
+import Modal from "@/src/main/components/Modal"
 import { TranslationKey } from "@/src/shared/types/i18n"
 
 interface CreateDisclaimerModalProps {
@@ -72,6 +73,7 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
   return (
     <Modal
       centered
+      layer="decision"
       onClose={props.onClose}
       opened={props.opened}
       size="sm"
@@ -80,11 +82,6 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
           ? "components.createDisclaimerModal.createBlock"
           : "components.createDisclaimerModal.createBlockset"
       )}
-      styles={{
-        title: {
-          fontWeight: "bold",
-        },
-      }}
     >
       <Text size="sm">
         {t(descriptionKey, {
@@ -97,7 +94,11 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
       </Text>
       <Space h="xl" />
       <Group justify="flex-end">
-        <Button onClick={props.onConfirm} variant="signatureGradient">
+        <Button
+          data-autofocus
+          onClick={props.onConfirm}
+          variant="signatureGradient"
+        >
           {t("components.createDisclaimerModal.create")}
         </Button>
       </Group>

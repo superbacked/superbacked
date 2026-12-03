@@ -69,6 +69,8 @@ export const deriveLegacyDetachedArchiveKeys = (
  * @param key 32-byte AES-256 decryption key
  * @param hmacKey 32-byte HMAC key (should be derived separately from decryption key)
  * @param blockContent block content bytes for HMAC verification
+ * @param signal stops the extraction when aborted — the promise rejects
+ * and what was extracted stays
  * @returns array of restored file paths
  */
 export const restoreLegacyDetachedArchive = async (
@@ -76,8 +78,10 @@ export const restoreLegacyDetachedArchive = async (
   outputDir: string,
   key: Buffer,
   hmacKey: Buffer,
-  blockContent: Buffer
+  blockContent: Buffer,
+  signal?: AbortSignal
 ): Promise<RestoredFilePath[]> => {
+  signal?.throwIfAborted()
   const stats = await stat(filePath)
   const fileSize = stats.size
 
@@ -117,7 +121,8 @@ export const restoreLegacyDetachedArchive = async (
     createReadStream(filePath, { start: 12, end: fileSize - 49 }),
     hmacTransform,
     decipher,
-    extractor
+    extractor,
+    { signal: signal }
   )
 
   // Finalize HMAC with tag and verify

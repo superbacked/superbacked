@@ -5,7 +5,6 @@ import {
   Button,
   Group,
   Mark,
-  Modal,
   NumberInput,
   Popover,
   RingProgress,
@@ -32,13 +31,21 @@ import { useNavigate } from "react-router"
 import { LegacyPayload, Payload } from "@/src/handlers/create"
 import { DetachedArchive } from "@/src/handlers/detachedArchive"
 import ActionBadge from "@/src/main/components/ActionBadge"
+import ChooseHint from "@/src/main/components/ChooseHint"
 import Dropzone from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
+import Frame from "@/src/main/components/Frame"
 import Loading from "@/src/main/components/Loading"
+import {
+  useLeavePrompt,
+  useMenuTrigger,
+} from "@/src/main/components/MenuEvents"
+import Modal from "@/src/main/components/Modal"
 import PassphraseModal from "@/src/main/components/PassphraseModal"
 import QrCodeModal from "@/src/main/components/QrCodeModal"
 import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
 import { copySecretText } from "@/src/main/utilities/clipboard"
+import { useFocusOnChange } from "@/src/main/utilities/focus"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import {
   Bip39PassphraseResult,
@@ -47,23 +54,19 @@ import {
   YubiKeyChallengeResponseSecretResult,
   extract,
 } from "@/src/main/utilities/regexp"
+import { startScreenPath } from "@/src/main/utilities/routes"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import { yubikeyErrorMessage } from "@/src/shared/utilities/yubikeyErrorMessage"
 import type { Slot } from "@/src/utilities/yubikey/otp"
 
-const Container = styled.div`
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
+// The shared frame, with content sized by itself and centered rather
+// than stretched (results are not forms), growing past the window when a
+// result is taller than it and selectable so results can be copied
+const Container = styled(Frame)`
   align-items: center;
-  flex-direction: column;
-  justify-content: center;
-  width: 100vw;
+  height: auto;
   min-height: 100vh;
-  padding: 40px;
   user-select: text;
-  z-index: 0;
 `
 
 interface SmartMarkProps {
@@ -438,6 +441,7 @@ const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
           </Button>
           <Button.Group>
             <Button
+              data-autofocus
               disabled={childMnemonic === null}
               onClick={async () => {
                 if (childMnemonic !== null) {
@@ -480,7 +484,12 @@ const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
           </Button>
         ) : null}
         <Button.Group>
-          <Button onClick={props.onCopy} size="xs" variant="default">
+          <Button
+            data-autofocus
+            onClick={props.onCopy}
+            size="xs"
+            variant="default"
+          >
             {t("common.copy")}
           </Button>
           {/* Between copy and QR like verify on the YubiKey applet —
@@ -593,10 +602,17 @@ const Bip39PassphraseApplet: FunctionComponent<Bip39PassphraseAppletProps> = (
           </Box>
         </Fragment>
       ))}
-      <Space h="xl" />
+      {/* A passphrase kept apart from its mnemonic has no fingerprint
+          to show, only its actions */}
+      {props.mnemonics.length > 0 ? <Space h="xl" /> : null}
       <Group justify="center">
         <Button.Group>
-          <Button onClick={props.onCopy} size="xs" variant="default">
+          <Button
+            data-autofocus
+            onClick={props.onCopy}
+            size="xs"
+            variant="default"
+          >
             {t("common.copy")}
           </Button>
           <Button
@@ -672,7 +688,12 @@ const YubiKeyChallengeResponseSecretApplet: FunctionComponent<
     <Fragment>
       <Group justify="center">
         <Button.Group>
-          <Button onClick={props.onCopy} size="xs" variant="default">
+          <Button
+            data-autofocus
+            onClick={props.onCopy}
+            size="xs"
+            variant="default"
+          >
             {t("common.copy")}
           </Button>
           <Button onClick={props.onProvision} size="xs" variant="default">
@@ -799,6 +820,7 @@ const TotpApplet: FunctionComponent<TotpAppletProps> = (props) => {
               otpauth URI (what phone authenticators scan to enroll),
               never the short-lived token */}
           <Button
+            data-autofocus
             onClick={async () => {
               await copySecretText(token)
             }}
@@ -863,8 +885,7 @@ const AppletModal: FunctionComponent<AppletModalProps> = (props) => {
   const { t } = useTranslation()
   const [mnemonicView, setMnemonicView] = useState<MnemonicView>("mnemonic")
   // Closing only flips showQrCodeModal — the value survives so the QR
-  // code stays stable while its modal fades out (same pattern as
-  // SelectionAsQrCode)
+  // code stays stable while its modal fades out
   const [qrCodeValue, setQrCodeValue] = useState<null | string>(null)
   const [showQrCodeModal, setShowQrCodeModal] = useState(false)
   const showQrCode = (value: string) => {
@@ -874,6 +895,13 @@ const AppletModal: FunctionComponent<AppletModalProps> = (props) => {
   // Mnemonic reached from a preview of the passphrase applet, shown in
   // place of that applet until Back returns to it
   const [linkedMnemonic, setLinkedMnemonic] = useState<null | string>(null)
+  // The modal swaps what it shows (a mnemonic, its derived child, the
+  // mnemonic linked from a passphrase), and its focus follows — to the
+  // new view’s first action, as the button that led there is gone (see
+  // src/main/utilities/focus.ts)
+  const modalRef = useFocusOnChange<HTMLDivElement>(
+    `${mnemonicView}:${linkedMnemonic !== null}`
+  )
   // Views reset when the modal opens rather than when it closes, which
   // would swap views while it fades out — adjusted while rendering
   // rather than in an effect (React’s pattern for state that follows
@@ -909,11 +937,10 @@ const AppletModal: FunctionComponent<AppletModalProps> = (props) => {
     <Fragment>
       <Modal
         centered
-        // Every open modal hears Escape — while the QR code shows, it
-        // alone closes
-        closeOnEscape={showQrCodeModal === false}
+        layer="task"
         onClose={props.onClose}
         opened={props.opened}
+        ref={modalRef}
         // Sized by its content — every applet bounds its own width (the
         // word grid wraps into fixed columns, fingerprint and token
         // lines are short)
@@ -984,7 +1011,8 @@ const AppletModal: FunctionComponent<AppletModalProps> = (props) => {
           ) : null}
         </Text>
       </Modal>
-      {/* After the applet modal, so it stacks above it */}
+      {/* A viewer, so it shows above the applet modal (see
+          src/main/utilities/layers.ts) */}
       <QrCodeModal
         onClose={() => setShowQrCodeModal(false)}
         opened={
@@ -1009,8 +1037,30 @@ interface RestoreProps {
 
 const Restore: FunctionComponent<RestoreProps> = (props) => {
   const navigate = useNavigate()
+  // Done leaves through the trigger, like every control that leaves a
+  // view — a restore under way is asked about first
+  const trigger = useMenuTrigger()
   const { t } = useTranslation()
   const scannerRef = useRef<ScannerRef>(null)
+  // The scanner’s hint, whose “choose” opens the system’s dialog for a
+  // block saved as a file — the keyboard’s way to what is otherwise
+  // dropped (see src/main/components/ChooseHint.tsx)
+  const scanHint = (
+    key:
+      | "routes.restore.scanDropOrChooseBlock"
+      | "routes.restore.scanDropOrChooseBlockOrPressEscToCancel"
+      | "routes.restore.scanDropOrChooseNextBlock"
+      | "routes.restore.scanDropOrChooseNextBlockOrPressEscToCancel"
+  ) => {
+    return (
+      <ChooseHint
+        i18nKey={key}
+        onChooseFile={() => {
+          void scannerRef.current?.chooseFile()
+        }}
+      />
+    )
+  }
   const passphraseRef = useRef<string>("")
   // Slot for YubiKey-protected blocks — persists alongside the passphrase
   // so scanning further blocks reuses it without re-prompting
@@ -1025,9 +1075,15 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   const [showScanNextBlockBadge, setShowScanNextBlockBadge] = useState(false)
   const [secret, setSecret] = useState<null | string>(null)
   const [showSecret, setShowSecret] = useState(false)
+  // Focus follows what the view shows: the result takes it from the
+  // scanner it replaces, and the secret from the button that showed it
+  // — each time the control that had the focus is gone (see
+  // src/main/utilities/focus.ts)
+  const viewRef = useFocusOnChange<HTMLDivElement>(
+    `${secret !== null}:${showSecret}`
+  )
   // Closing only flips showAppletModal — the applet survives so content
-  // stays stable while the modal fades out (same pattern as
-  // SelectionAsQrCode)
+  // stays stable while the modal fades out
   const [applet, setApplet] = useState<null | Applet>(null)
   const [showAppletModal, setShowAppletModal] = useState(false)
   // Present when the restored block pairs with a detached archive — held
@@ -1036,6 +1092,25 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     useState<null | DetachedArchive>(null)
   const [isRestoringDetachedArchive, setIsRestoringDetachedArchive] =
     useState(false)
+  // A detached archive being restored when the view is left is stopped
+  // by the main process — what it extracted stays (see
+  // src/utilities/ipc/senderRun.ts)
+  // The ref lets a restoration that was waiting on the folder dialog
+  // when the view was left see that it was, and start nothing
+  const leftRef = useRef(false)
+  useEffect(() => {
+    leftRef.current = false
+    return () => {
+      leftRef.current = true
+      void window.api.invoke.cancelArchiveRun()
+    }
+  }, [])
+  useLeavePrompt(
+    isRestoringDetachedArchive,
+    "common.stopRestore",
+    "common.stopRestoreDescription",
+    "common.stop"
+  )
   const [error, setError] = useState<null | ErrorState<
     | "routes.restore.couldNotRestoreDetachedArchive"
     | "routes.restore.detachedArchiveRequiresNewerVersion"
@@ -1052,8 +1127,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     } else if (scannedCodesRef.current.has(code) === true) {
       // Code already computed
       notifications.show({
-        id: "scanOrDragAndDropNextBlock",
-        message: t("routes.restore.scanOrDragAndDropNextBlock"),
+        id: "scanOrDropNextBlock",
+        message: scanHint("routes.restore.scanDropOrChooseNextBlock"),
       })
       scannerRef.current?.clear()
       if (scannerRef.current?.isUsingCamera()) {
@@ -1095,8 +1170,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         result.error.match(/shares did not combine to a valid secret/i)
       ) {
         notifications.show({
-          id: "scanOrDragAndDropNextBlock",
-          message: t("routes.restore.scanOrDragAndDropNextBlock"),
+          id: "scanOrDropNextBlock",
+          message: scanHint("routes.restore.scanDropOrChooseNextBlock"),
         })
         scannerRef.current?.clear()
         if (scannerRef.current?.isUsingCamera()) {
@@ -1119,7 +1194,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         setShowPassphraseModal(true)
       }
     } else if (result.success === true) {
-      notifications.hide("scanOrDragAndDropNextBlock")
+      notifications.hide("scanOrDropNextBlock")
 
       scannerRef.current?.stop()
       scannedCodesRef.current.clear()
@@ -1134,11 +1209,13 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   if (secret) {
     if (showSecret === true) {
       const nodes: ReactNode[] = []
-      // Mnemonics gate passphrase extraction and feed the fingerprint
-      // applet — collected over the whole secret, as the mnemonic
-      // usually sits on another line than the passphrase, and deduped so
-      // a repeated mnemonic yields one fingerprint section (which also
-      // makes the mnemonic a safe React key)
+      // Mnemonics feed the passphrase applet, which shows the
+      // fingerprint each gives with the passphrase — collected over the
+      // whole secret wherever they sit, as the mnemonic is usually on
+      // another line than the passphrase and may come after it, and
+      // deduped so a repeated mnemonic yields one fingerprint section
+      // (which also makes the mnemonic a safe React key). A secret that
+      // holds none shows the passphrase on its own
       const bip39Mnemonics = Array.from(
         new Set(
           extract(secret)
@@ -1152,7 +1229,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           nodes.push(<Space key={`node-${nodes.length}`} h="lg" />)
         } else {
           const lineNodes: ReactNode[] = []
-          const results = extract(line, bip39Mnemonics.length > 0)
+          const results = extract(line)
           let startIndex = 0
           if (results.length === 0) {
             lineNodes.push(line)
@@ -1189,7 +1266,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       }
       return (
         <Fragment>
-          <Container>
+          <Container ref={viewRef}>
             <Text
               size="sm"
               sx={{
@@ -1213,7 +1290,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               <Button
                 variant="default"
                 onClick={() => {
-                  void navigate("/")
+                  trigger(startScreenPath)
                 }}
               >
                 {t("common.done")}
@@ -1234,6 +1311,61 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         </Fragment>
       )
     } else {
+      // Restore the detached archive from a file, dropped or chosen
+      // alike — only the archive the block points at is taken, and one
+      // restoration at a time, as a second would stop the first (see
+      // src/utilities/ipc/senderRun.ts)
+      const restoreArchive = async (name: string, filePath: string) => {
+        if (
+          detachedArchive === null ||
+          isRestoringDetachedArchive === true ||
+          name.replace(/\.superbacked$/, "") !== detachedArchive.filename
+        ) {
+          return
+        }
+        const saveDialogReturnValue = await window.api.invoke.chooseDirectory(
+          t(
+            "handlers.restoreDetachedArchive.chooseWhereToRestoreDetachedArchive"
+          )
+        )
+        if (saveDialogReturnValue.canceled || leftRef.current === true) {
+          return
+        }
+        const outputDir = saveDialogReturnValue.filePath
+        if (!outputDir) {
+          return
+        }
+        setIsRestoringDetachedArchive(true)
+        try {
+          const result = await window.api.invoke.restoreDetachedArchive(
+            filePath,
+            outputDir,
+            detachedArchive.blockContent
+          )
+          if (result.success === false && result.error) {
+            setError({
+              message:
+                result.unsupportedVersion === true
+                  ? "routes.restore.detachedArchiveRequiresNewerVersion"
+                  : "routes.restore.couldNotRestoreDetachedArchive",
+            })
+          } else if (result.success) {
+            showNotificationWithButton({
+              message: t("routes.restore.detachedArchiveRestored"),
+              buttonLabel: t("common.show"),
+              buttonOnClick: () => {
+                void window.api.invoke.openPath(outputDir)
+              },
+            })
+          }
+        } catch {
+          setError({
+            message: "routes.restore.couldNotRestoreDetachedArchive",
+          })
+        } finally {
+          setIsRestoringDetachedArchive(false)
+        }
+      }
       return (
         <Fragment>
           {detachedArchive ? (
@@ -1242,68 +1374,34 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
                 onDrop={async (files: FileWithPath[]) => {
                   const file = files[0]
                   if (file) {
-                    const filename = file.name.replace(/\.superbacked$/, "")
-                    if (filename === detachedArchive.filename) {
-                      const filePath = window.api.getPathForFile(file)
-                      const saveDialogReturnValue =
-                        await window.api.invoke.chooseDirectory(
-                          t(
-                            "handlers.restoreDetachedArchive.chooseWhereToRestoreDetachedArchive"
-                          )
-                        )
-                      if (saveDialogReturnValue.canceled) {
-                        return
-                      }
-                      const outputDir = saveDialogReturnValue.filePath
-                      if (!outputDir) {
-                        return
-                      }
-                      setIsRestoringDetachedArchive(true)
-                      try {
-                        const result =
-                          await window.api.invoke.restoreDetachedArchive(
-                            filePath,
-                            outputDir,
-                            detachedArchive.blockContent
-                          )
-                        if (result.success === false && result.error) {
-                          setError({
-                            message:
-                              result.unsupportedVersion === true
-                                ? "routes.restore.detachedArchiveRequiresNewerVersion"
-                                : "routes.restore.couldNotRestoreDetachedArchive",
-                          })
-                        } else if (result.success) {
-                          showNotificationWithButton({
-                            message: t(
-                              "routes.restore.detachedArchiveRestored"
-                            ),
-                            buttonLabel: t("common.show"),
-                            buttonOnClick: () => {
-                              void window.api.invoke.openPath(outputDir)
-                            },
-                          })
-                        }
-                      } catch {
-                        setError({
-                          message:
-                            "routes.restore.couldNotRestoreDetachedArchive",
-                        })
-                      } finally {
-                        setIsRestoringDetachedArchive(false)
-                      }
-                    }
+                    await restoreArchive(
+                      file.name,
+                      window.api.getPathForFile(file)
+                    )
                   }
                 }}
               />
+              {/* The keyboard’s way to the same: the system’s dialog,
+                  whose answer is taken like a drop (see
+                  src/main/components/ChooseHint.tsx) */}
               <ActionBadge color="dark">
-                {t("routes.restore.dragAndDropArchiveToRestore", {
-                  filename: `${detachedArchive.filename}.superbacked`,
-                })}
+                <ChooseHint
+                  i18nKey="routes.restore.dropOrChooseArchiveToRestore"
+                  onChooseFile={async () => {
+                    const [file] =
+                      await window.api.invoke.chooseFiles("archive")
+                    if (file !== undefined) {
+                      await restoreArchive(file.name, file.absolutePath)
+                    }
+                  }}
+                  values={{
+                    filename: `${detachedArchive.filename}.superbacked`,
+                  }}
+                />
               </ActionBadge>
             </Fragment>
           ) : null}
-          <Container>
+          <Container ref={viewRef}>
             <Button.Group sx={{ display: "inline-block" }}>
               <Button
                 variant="default"
@@ -1324,7 +1422,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               <Button
                 variant="default"
                 onClick={() => {
-                  void navigate("/")
+                  trigger(startScreenPath)
                 }}
               >
                 {t("common.done")}
@@ -1361,14 +1459,18 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           dropzone={true}
           badge={
             showScanNextBlockBadge === true
-              ? t("routes.restore.scanOrDragAndDropNextBlock")
-              : t("routes.restore.scanOrDragAndDropBlock")
+              ? scanHint("routes.restore.scanDropOrChooseNextBlock")
+              : scanHint("routes.restore.scanDropOrChooseBlock")
           }
           stopOnEscape={true}
           streamingBadge={
             showScanNextBlockBadge === true
-              ? t("routes.restore.scanOrDragAndDropNextBlockOrPressEscToCancel")
-              : t("routes.restore.scanOrDragAndDropBlockOrPressEscToCancel")
+              ? scanHint(
+                  "routes.restore.scanDropOrChooseNextBlockOrPressEscToCancel"
+                )
+              : scanHint(
+                  "routes.restore.scanDropOrChooseBlockOrPressEscToCancel"
+                )
           }
         />
         <PassphraseModal

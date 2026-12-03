@@ -33,18 +33,22 @@ const ActionBadge: FunctionComponent<ActionBadgeProps> = (props) => {
       : FloatingActionBadgeContainer
   return (
     <Container>
+      {/* A sentence, so it is set like one: sentence case at the xs text
+          size rather than Mantine’s tiny capitals, which suit a
+          one-word tag. The lg badge gives the pill the height for it.
+          In the text color, like the hints set as plain text elsewhere
+          — the signature gradient is kept for titles and calls to
+          action. Neither the pill nor its label clips: a hint may hold
+          links (see src/main/components/ChooseHint.tsx), whose focus
+          ring reaches past the line of text */}
       <Badge
+        c="var(--mantine-color-text)"
         color={props.color ?? "dark.7"}
-        size="sm"
-        styles={{
-          label: {
-            backgroundImage: "var(--sb-gradient)",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-            backgroundClip: "text",
-          },
-        }}
+        fz="xs"
+        size="lg"
+        styles={{ label: { overflow: "visible" } }}
         sx={{ overflow: "visible" }}
+        tt="none"
       >
         {props.children}
       </Badge>

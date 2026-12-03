@@ -304,6 +304,9 @@ export const PassphraseInputWithStrength = forwardRef<
           }}
           rightSection={
             <ActionIcon
+              aria-label={t(
+                "components.passphraseInputWithStrength.generatePassphrase"
+              )}
               disabled={otherProps.disabled}
               onMouseDown={(event) => {
                 event.preventDefault()

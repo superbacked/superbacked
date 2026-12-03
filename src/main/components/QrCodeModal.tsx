@@ -1,10 +1,11 @@
 import styled from "@emotion/styled"
-import { Box, Modal, Space } from "@mantine/core"
+import { Box, Space } from "@mantine/core"
 import { FunctionComponent } from "react"
 import { useTranslation } from "react-i18next"
 
 import QrCode from "@/src/block/components/QrCode"
 import ActionBadge from "@/src/main/components/ActionBadge"
+import Modal from "@/src/main/components/Modal"
 
 const size = 330
 
@@ -30,6 +31,7 @@ const QrCodeModal: FunctionComponent<QrCodeModalProps> = (props) => {
   return (
     <Modal
       centered
+      layer="viewer"
       onClose={props.onClose}
       opened={props.opened}
       padding={0}

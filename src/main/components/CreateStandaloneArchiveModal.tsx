@@ -1,4 +1,4 @@
-import { Button, Group, Modal, Space, Text, TextInput } from "@mantine/core"
+import { Button, Group, Space, Text, TextInput } from "@mantine/core"
 import { useForm } from "@mantine/form"
 import {
   Fragment,
@@ -10,12 +10,17 @@ import {
 } from "react"
 import { useTranslation } from "react-i18next"
 
+import Modal from "@/src/main/components/Modal"
 import PassphraseInputWithStrength, {
   PassphraseInputWithStrengthRef,
 } from "@/src/main/components/PassphraseInputWithStrength"
 import WeakPassphraseDisclaimerModal from "@/src/main/components/WeakPassphraseDisclaimerModal"
 import YubiKeyProtection from "@/src/main/components/YubiKeyProtection"
 import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
+import {
+  focusFirstInvalidField,
+  useRestoreFocusAfter,
+} from "@/src/main/utilities/focus"
 import { useActiveKdfProfile } from "@/src/main/utilities/useActiveKdfProfile"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
 import { TranslationKey } from "@/src/shared/types/i18n"
@@ -62,6 +67,11 @@ const CreateStandaloneArchiveModal: FunctionComponent<
   const passphraseInputRef = useRef<PassphraseInputWithStrengthRef>(null)
   const form = useForm({
     initialValues: initialValues(defaultSlot),
+    // The error describes the attempt that raised it — editing the form
+    // starts another, so it goes, like a field’s own error does
+    onValuesChange: () => {
+      props.onReset?.()
+    },
     validate: {
       filename: (value) => {
         if (!value || value === "") {
@@ -88,12 +98,21 @@ const CreateStandaloneArchiveModal: FunctionComponent<
   // derive without any step (see onTouchRequired in
   // src/utilities/yubikey/otp.ts)
   const [touchAwaited, setTouchAwaited] = useState(false)
+  // A failed creation gives the focus back to where it was, or to the
+  // filename field when the touch step took the form’s place meanwhile
+  const formRef = useRef<HTMLFormElement>(null)
+  useRestoreFocusAfter(props.isLoading === true, formRef)
   useEffect(() => {
     return window.api.events.yubikeyTouchRequired(() => {
       setTouchAwaited(true)
     })
   }, [])
   const handleSubmit = useCallback(() => {
+    // Enter in a field submits like the button does, and like the
+    // button does nothing while an archive is being created
+    if (props.isLoading === true) {
+      return
+    }
     const validation = form.validate()
     if (validation.hasErrors === false) {
       // Reset here rather than syncing state in an effect — a stale value
@@ -106,12 +125,21 @@ const CreateStandaloneArchiveModal: FunctionComponent<
       }
       props.onSubmit(form.values)
     } else {
-      // A weak passphrase blocks submission until allowed — the disclaimer
-      // is the decision point, requested here as well as on blur so Enter
-      // (which never blurs the field) reaches it
+      // The caret goes to the first field at fault. A weak passphrase
+      // is not one: it blocks submission until allowed, and the
+      // disclaimer is the decision point — requested here as well as on
+      // blur so Enter (which never blurs the field) reaches it
+      focusFirstInvalidField(
+        validation.errors,
+        ["filename", "passphrase"],
+        (path) => {
+          return form.getInputNode(path)
+        },
+        t("common.passphraseTooWeak")
+      )
       passphraseInputRef.current?.promptWeakPassphrase()
     }
-  }, [form, props, setDefaultSlot])
+  }, [form, props, setDefaultSlot, t])
   // A modal over this modal — accepted until the standalone archive
   // feature moves to a route of its own and the form becomes a page
   const [weakPassphraseDisclaimerOpened, setWeakPassphraseDisclaimerOpened] =
@@ -162,8 +190,16 @@ const CreateStandaloneArchiveModal: FunctionComponent<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i18n.language, activeKdfProfile])
   return (
+    // While the archive is being created the modal stays — closing it
+    // would leave the work running out of sight, and free to be started
+    // a second time. Leaving the view is what stops it (see
+    // src/main/components/FileManager.tsx)
     <Modal
       centered
+      closeButtonProps={{ disabled: props.isLoading }}
+      closeOnClickOutside={props.isLoading === false}
+      closeOnEscape={props.isLoading === false}
+      layer="task"
       onClose={handleClose}
       onExitTransitionEnd={handleExitTransitionEnd}
       opened={props.opened}
@@ -172,7 +208,6 @@ const CreateStandaloneArchiveModal: FunctionComponent<
       )}
       styles={{
         title: {
-          fontWeight: "bold",
           lineHeight: "24px",
         },
       }}
@@ -182,6 +217,7 @@ const CreateStandaloneArchiveModal: FunctionComponent<
       ) : (
         <form
           noValidate
+          ref={formRef}
           onSubmit={(event) => {
             // Wrapped at event time: handleSubmit reaches the passphrase
             // input through a ref, which render must not read

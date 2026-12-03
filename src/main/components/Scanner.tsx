@@ -14,6 +14,7 @@ import { IconDeviceDesktop, IconSettings, IconVideo } from "@tabler/icons-react"
 import decodeQR from "qr/decode.js"
 import {
   Fragment,
+  ReactNode,
   forwardRef,
   useCallback,
   useEffect,
@@ -27,10 +28,13 @@ import { CustomDesktopCapturerSource } from "@/src/handlers/getDesktopCapturerSo
 import ActionBadge from "@/src/main/components/ActionBadge"
 import Dropzone from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
+import { framePadding } from "@/src/main/components/Frame"
 import Loading from "@/src/main/components/Loading"
+import { isModalOpened } from "@/src/main/components/Modal"
 import confirmationSound from "@/src/main/confirmation.wav"
 import { useDebounce } from "@/src/main/utilities/debounce"
 import { fileToImageData } from "@/src/main/utilities/fileToImageData"
+import { focusContent } from "@/src/main/utilities/focus"
 
 const audio = new Audio(confirmationSound)
 
@@ -136,6 +140,7 @@ export interface Code {
 
 export interface ScannerRef {
   beep: () => void
+  chooseFile: () => Promise<void>
   clear: () => void
   start: () => void
   stop: () => void
@@ -148,9 +153,9 @@ type ScannerProps = {
   autoStart?: boolean
   autoStop?: boolean
   dropzone?: boolean
-  badge?: string
+  badge?: ReactNode
   stopOnEscape?: boolean
-  streamingBadge?: string
+  streamingBadge?: ReactNode
 }
 
 class NoDeviceError extends Error {
@@ -580,16 +585,40 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     return isUsingCamera
   }, [isUsingCamera])
 
+  // The keyboard’s way to what is otherwise dropped on the scanner: a
+  // block saved as a file, chosen with the system’s dialog, read by the
+  // main process (see src/handlers/chooseFiles.ts) and decoded here
+  // like a dropped one. Offered by the host’s badge (see
+  // src/main/components/ChooseHint.tsx)
+  const chooseFile = useCallback(async () => {
+    try {
+      const chosenFile = await window.api.invoke.chooseBlockFile()
+      if (chosenFile === null) {
+        return
+      }
+      setIsUsingCamera(false)
+      const imageData = await fileToImageData(
+        new File([new Uint8Array(chosenFile.data)], chosenFile.name, {
+          type: chosenFile.type,
+        })
+      )
+      await compute(imageData, true)
+    } catch {
+      setError({ message: "components.scanner.couldNotHandleFile" })
+    }
+  }, [compute])
+
   useImperativeHandle(
     ref,
     () => ({
       beep,
+      chooseFile,
       clear,
       start,
       stop,
       isUsingCamera: getIsUsingCamera,
     }),
-    [beep, clear, start, stop, getIsUsingCamera]
+    [beep, chooseFile, clear, start, stop, getIsUsingCamera]
   )
 
   useEffect(() => {
@@ -611,7 +640,9 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       return
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      // A modal showing over the scan (one raised from the menu, say)
+      // is what Escape is for then
+      if (event.key === "Escape" && isModalOpened() === false) {
         stop()
         setIsUsingCamera(false)
       }
@@ -639,6 +670,53 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     isUsingCamera === false &&
     imageDataUrl === null
 
+  // Focus follows what the scanner shows: the source settings take it
+  // when they open, and the start button takes it back when they close
+  // or a scan is stopped — the control that had it is gone each time
+  // (see src/main/utilities/focus.ts). Not on arrival: the scanner
+  // takes no focus until asked
+  const settingsRef = useRef<HTMLDivElement>(null)
+  const startButtonRef = useRef<HTMLButtonElement>(null)
+  const shownRef = useRef<null | string>(null)
+  const shown =
+    showSourceSettings === true ? "settings" : isIdle === true ? "idle" : "busy"
+  useEffect(() => {
+    const previous = shownRef.current
+    shownRef.current = shown
+    if (previous === null || previous === shown) {
+      return
+    }
+    if (shown === "settings") {
+      focusContent(settingsRef.current)
+    } else if (shown === "idle") {
+      startButtonRef.current?.focus()
+    }
+  }, [shown])
+
+  // Escape cancels the source settings in the full view, the way it
+  // closes the front modal — unless a modal shows over them, or a
+  // select is open and takes the key to close its dropdown
+  useEffect(() => {
+    if (stopOnEscape === false || showSourceSettings === false) {
+      return
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        isModalOpened() === false &&
+        (event.target instanceof Element &&
+          event.target.getAttribute("data-mantine-stop-propagation") ===
+            "true") === false
+      ) {
+        setShowSourceSettings(false)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [showSourceSettings, stopOnEscape])
+
   if (showSourceSettings === true) {
     const deviceData: ComboboxItem[] = []
     for (const device of devices) {
@@ -657,13 +735,16 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     }
     return (
       <Fragment>
-        <Container>
-          {/* Laid out like every other form — the frame’s width minus
-              the xl side padding (see the create route’s setup step in
-              src/main/routes/Create.tsx), as the frame centers its
-              children and would otherwise shrink the selects to their
-              intrinsic width */}
-          <Box px="xl" w="100%">
+        <Container ref={settingsRef}>
+          {/* Laid out like every other form. The scanner’s container
+              fills its parent edge to edge, the parent’s padding
+              included (it is positioned, as the camera view must reach
+              the window’s edges), so the frame’s inset is given here —
+              the selects then span the width every view’s content does
+              (see src/main/components/Frame.tsx). The width is set
+              explicitly, as the container centers its children and
+              would otherwise shrink the selects to their own width */}
+          <Box px={framePadding} w="100%">
             <Select
               comboboxProps={{ keepMounted: false }}
               data={deviceData}
@@ -767,12 +848,16 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         {isIdle === true ? (
           <Fragment>
             <CenterContainer>
-              {/* The source settings cog beside the action it configures
-                  — the pairing the create button and its secret actions
-                  menu use (see src/main/routes/Create.tsx), the cog
+              {/* The source settings cog beside the action it configures,
                   opening the settings view at once rather than a menu */}
               <Group gap="xs" wrap="nowrap">
-                <Button onClick={start} size="sm" variant="default">
+                <Button
+                  data-autofocus
+                  onClick={start}
+                  ref={startButtonRef}
+                  size="sm"
+                  variant="default"
+                >
                   {t("components.scanner.useCameraOrScreenRecording")}
                 </Button>
                 <ActionIcon

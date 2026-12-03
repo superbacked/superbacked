@@ -1,10 +1,8 @@
-import styled from "@emotion/styled"
 import {
   ActionIcon,
   Anchor,
   Button,
   Group,
-  Modal,
   SegmentedControl,
   Space,
   Text,
@@ -23,8 +21,21 @@ import {
 import { Trans, useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router"
 
+import ConfirmationModal from "@/src/main/components/ConfirmationModal"
+import Frame from "@/src/main/components/Frame"
+import {
+  useLeavePrompt,
+  useMenuTrigger,
+} from "@/src/main/components/MenuEvents"
+import Modal from "@/src/main/components/Modal"
 import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
 import { copySecretText } from "@/src/main/utilities/clipboard"
+import {
+  focusFirstInvalidField,
+  useFocusOnChange,
+  useRestoreFocusAfter,
+} from "@/src/main/utilities/focus"
+import { startScreenPath } from "@/src/main/utilities/routes"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import { yubikeyErrorMessage } from "@/src/shared/utilities/yubikeyErrorMessage"
@@ -40,21 +51,6 @@ import type { Slot } from "@/src/utilities/yubikey/otp"
 // confirmations as the command-line command (see
 // src/cli/provisionYubikey.ts), with a generated secret handed to create
 // mode for its backup or kept for provisioning another YubiKey
-
-// Same frame and width as the create route’s secrets step — every route
-// centers its content vertically in the window
-const Container = styled.div`
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  width: 100vw;
-  height: 100vh;
-  padding: 40px;
-  z-index: 0;
-`
 
 // Irreversible steps confirmed before the hardware work — each pauses
 // the flow until the modal answers
@@ -78,6 +74,7 @@ export type YubiKeySecretHandoff = {
 const ProvisionYubiKey: FunctionComponent = () => {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const trigger = useMenuTrigger()
   const location = useLocation()
   const { defaultSlot, setDefaultSlot } = useDefaultYubiKeySlot()
   const secretInputRef = useRef<HTMLTextAreaElement>(null)
@@ -104,10 +101,16 @@ const ProvisionYubiKey: FunctionComponent = () => {
   const [hostExposureConfirmed, setHostExposureConfirmed] = useState(
     () => restoredSecret !== null || window.api.invokeSync.isSuperbackedOs()
   )
+  const [error, setError] = useState<null | TranslationKey>(null)
   const form = useForm({
     initialValues: {
       secret: restoredSecret ?? "",
       slot: defaultSlot,
+    },
+    // An error describes the attempt that raised it — editing the form
+    // starts another, so it goes, like a field’s own error does
+    onValuesChange: () => {
+      setError(null)
     },
     validate: {
       secret: (value) => {
@@ -120,8 +123,43 @@ const ProvisionYubiKey: FunctionComponent = () => {
   })
   const [isProvisioning, setIsProvisioning] = useState(false)
   const [touchAwaited, setTouchAwaited] = useState(false)
-  const [error, setError] = useState<null | TranslationKey>(null)
   const [result, setResult] = useState<null | Result>(null)
+  // Focus follows what the view shows: the result takes it from the
+  // form it replaces, and provisioning that fails gives it back to
+  // where it was (see src/main/utilities/focus.ts)
+  const frameRef = useFocusOnChange<HTMLDivElement>(String(result !== null))
+  useRestoreFocusAfter(isProvisioning)
+  // The secret the generator gave, if any, and whether it has been taken
+  // out of this view since — a generated secret exists nowhere but here
+  // and on the YubiKey, which cannot give it back
+  const [generatedSecret, setGeneratedSecret] = useState<null | string>(null)
+  const [secretKept, setSecretKept] = useState(false)
+  // Leaving the route asks first while anything is not yet on a YubiKey
+  // (see src/main/components/MenuEvents.tsx) — any change to the form
+  // counts, the slot included. A restored secret is an initial value the
+  // form does not see as a change, so it counts on its own. Once the
+  // YubiKey is provisioned, leaving asks only when the secret would be
+  // lost for good: one generated here that was neither copied nor sent
+  // on to be backed up (a typed or restored secret came from somewhere
+  // that still has it)
+  useLeavePrompt(
+    result === null
+      ? restoredSecret !== null || form.isDirty() === true
+      : result.secret === generatedSecret && secretKept === false,
+    "routes.provisionYubiKey.discardSecret",
+    "routes.provisionYubiKey.discardSecretDescription"
+  )
+  // The flow belongs to this view: once the view is left, nothing more
+  // is sent to the YubiKey. A write already sent cannot be taken back —
+  // the key is then provisioned although the result that says so no
+  // longer shows, which is accepted
+  const leftRef = useRef(false)
+  useEffect(() => {
+    leftRef.current = false
+    return () => {
+      leftRef.current = true
+    }
+  }, [])
   const [confirmation, setConfirmation] = useState<null | Confirmation>(null)
   // A confirmed modal stays open with its button spinning until the
   // hardware takes over — the touch prompt, the result or an error — like
@@ -165,6 +203,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
   )
   const generateSecret = useCallback(() => {
     const secret = window.api.invokeSync.generateYubiKeySecret()
+    setGeneratedSecret(normalizeYubiKeySecret(secret))
     form.setFieldValue("secret", secret)
     form.clearFieldError("secret")
     secretInputRef.current?.focus()
@@ -193,6 +232,9 @@ const ProvisionYubiKey: FunctionComponent = () => {
             if ((await confirm("enableOtpInterface")) === false) {
               return
             }
+            if (leftRef.current === true) {
+              return
+            }
             // The modal keeps spinning through the restart wait
             statusResult = await window.api.invoke.enableYubiKeyOtpInterface()
           }
@@ -213,6 +255,9 @@ const ProvisionYubiKey: FunctionComponent = () => {
           provisioned === true &&
           (await confirm("overwriteSlot")) === false
         ) {
+          return
+        }
+        if (leftRef.current === true) {
           return
         }
         // The app always requires touch. A slot that answers without
@@ -257,7 +302,11 @@ const ProvisionYubiKey: FunctionComponent = () => {
     [closeConfirmation, confirm, setDefaultSlot]
   )
   const submit = useCallback(() => {
-    if (form.validate().hasErrors === true) {
+    const validation = form.validate()
+    if (validation.hasErrors === true) {
+      focusFirstInvalidField(validation.errors, ["secret"], (path) => {
+        return form.getInputNode(path)
+      })
       return
     }
     void provision(
@@ -285,10 +334,11 @@ const ProvisionYubiKey: FunctionComponent = () => {
   const cancel = useCallback(() => {
     void navigate(-1)
   }, [navigate])
-  // Done leaves for the home view
+  // Done leaves for the start screen — through the trigger, like every
+  // control that leaves a view
   const done = useCallback(() => {
-    void navigate("/")
-  }, [navigate])
+    trigger(startScreenPath)
+  }, [trigger])
   // A destructive step makes Cancel the primary button — the action is
   // still one click away, but the safe choice is the obvious one
   const confirmationCopy: Record<
@@ -345,6 +395,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
             <Button
               onClick={async () => {
                 await copySecretText(result.secret)
+                setSecretKept(true)
               }}
               variant="default"
             >
@@ -409,6 +460,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
           required
           rightSection={
             <ActionIcon
+              aria-label={t("routes.provisionYubiKey.generateSecret")}
               disabled={isProvisioning || restoredSecret !== null}
               onMouseDown={(event) => {
                 event.preventDefault()
@@ -462,7 +514,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
     )
   }
   return (
-    <Container>
+    <Frame ref={frameRef}>
       {content}
       {/* Same touch step as the create route — shown while the hardware
           is awaiting touch, dismissed by the touch itself (or its
@@ -471,6 +523,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
         centered
         closeOnClickOutside={false}
         closeOnEscape={false}
+        layer="decision"
         onClose={() => {}}
         opened={touchAwaited === true && isProvisioning === true}
         size="sm"
@@ -478,28 +531,20 @@ const ProvisionYubiKey: FunctionComponent = () => {
       >
         <YubiKeyTouchPrompt />
       </Modal>
-      <Modal
-        centered
-        onClose={cancel}
-        opened={hostExposureConfirmed === false}
-        size="sm"
-        styles={{
-          title: {
-            fontWeight: "bold",
-          },
-        }}
-        title={t("routes.provisionYubiKey.provisionYubiKey")}
-      >
-        <Text size="sm">
-          {/* Same link treatment as the startup disclaimer’s
-              recommendation (see src/main/components/Disclaimer.tsx) */}
+      <ConfirmationModal
+        callToAction="cancel"
+        confirmLabel={t("routes.provisionYubiKey.continue")}
+        description={
+          // Same link treatment as the startup disclaimer’s
+          // recommendation (see src/main/components/Disclaimer.tsx)
           <Trans
             i18nKey="routes.provisionYubiKey.hostExposureWarning"
             components={{
               anchor: (
                 <Anchor
                   c="inherit"
-                  style={{ cursor: "pointer" }}
+                  component="button"
+                  type="button"
                   onClick={() => {
                     void window.api.invoke.openExternalUrl(
                       "https://superbacked.com/superbacked-os"
@@ -510,84 +555,35 @@ const ProvisionYubiKey: FunctionComponent = () => {
               bold: <Text fw="bold" variant="signatureGradient" span />,
             }}
           />
-        </Text>
-        <Space h="xl" />
-        <Group justify="flex-end">
-          <Button
-            onClick={() => {
-              setHostExposureConfirmed(true)
-            }}
-            variant="default"
-          >
-            {t("routes.provisionYubiKey.continue")}
-          </Button>
-          <Button onClick={cancel} variant="signatureGradient">
-            {t("common.cancel")}
-          </Button>
-        </Group>
-      </Modal>
-      <Modal
-        centered
-        closeOnClickOutside={confirmationPending === false}
-        closeOnEscape={confirmationPending === false}
-        onClose={() => answerConfirmation(false)}
+        }
+        layer="decision"
+        onCancel={cancel}
+        onConfirm={() => {
+          setHostExposureConfirmed(true)
+        }}
+        opened={hostExposureConfirmed === false}
+        title={t("routes.provisionYubiKey.provisionYubiKey")}
+      />
+      <ConfirmationModal
+        callToAction={destructiveConfirmation === true ? "cancel" : "confirm"}
+        confirmLabel={
+          confirmation === null ? "" : confirmationCopy[confirmation].action
+        }
+        description={
+          confirmation === null
+            ? ""
+            : confirmationCopy[confirmation].description
+        }
+        layer="decision"
+        onCancel={() => answerConfirmation(false)}
+        onConfirm={() => answerConfirmation(true)}
         opened={confirmation !== null}
-        size="sm"
+        pending={confirmationPending}
         title={
           confirmation === null ? "" : confirmationCopy[confirmation].title
         }
-      >
-        <Text size="sm">
-          {confirmation === null
-            ? ""
-            : confirmationCopy[confirmation].description}
-        </Text>
-        <Space h="xl" />
-        <Group justify="flex-end">
-          {destructiveConfirmation === true ? (
-            <Fragment>
-              <Button
-                disabled={confirmationPending}
-                loading={confirmationPending}
-                onClick={() => answerConfirmation(true)}
-                variant="default"
-              >
-                {confirmation === null
-                  ? ""
-                  : confirmationCopy[confirmation].action}
-              </Button>
-              <Button
-                disabled={confirmationPending}
-                onClick={() => answerConfirmation(false)}
-                variant="signatureGradient"
-              >
-                {t("common.cancel")}
-              </Button>
-            </Fragment>
-          ) : (
-            <Fragment>
-              <Button
-                disabled={confirmationPending}
-                onClick={() => answerConfirmation(false)}
-                variant="default"
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button
-                disabled={confirmationPending}
-                loading={confirmationPending}
-                onClick={() => answerConfirmation(true)}
-                variant="signatureGradient"
-              >
-                {confirmation === null
-                  ? ""
-                  : confirmationCopy[confirmation].action}
-              </Button>
-            </Fragment>
-          )}
-        </Group>
-      </Modal>
-    </Container>
+      />
+    </Frame>
   )
 }
 

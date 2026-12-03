@@ -1,10 +1,15 @@
-import { rename, unlink } from "fs/promises"
+import { lstat, rename } from "fs/promises"
 
 import {
   legacyKdfProfile,
   paranoidKdfProfile,
   standardKdfProfile,
 } from "@/src/shared/kdfProfiles"
+import {
+  beginArchiveFile,
+  endArchiveFile,
+  removeArchiveFile,
+} from "@/src/utilities/archiveFiles"
 import { restoreLegacyStandaloneArchive } from "@/src/utilities/core/legacy/standaloneArchive"
 import {
   AuthenticationError,
@@ -56,6 +61,8 @@ export type CreateStandaloneArchiveResult =
  * @param slot optional YubiKey challenge-response slot (see
  * computeArchiveKeys in src/utilities/core/standaloneArchive.ts)
  * @param onTouchRequired invoked while the YubiKey awaits touch
+ * @param signal stops the write when aborted, which fails like any
+ * other error and leaves nothing behind
  * @returns result with manifest or error
  */
 export async function createStandaloneArchive(
@@ -64,13 +71,25 @@ export async function createStandaloneArchive(
   passphrase: string,
   paranoid: boolean,
   slot?: Slot,
-  onTouchRequired?: () => void
+  onTouchRequired?: () => void,
+  signal?: AbortSignal
 ): Promise<CreateStandaloneArchiveResult> {
   // Write to a temporary path and rename into place on success so a failed
   // creation (disk full, unreadable input file) never destroys an existing
-  // archive at archivePath.
+  // archive at archivePath. A temporary file left behind by a run that
+  // was killed is written over by the next, and a failed or stopped
+  // creation removes its own — once it has claimed the path, so never
+  // the file another run is writing (see src/utilities/archiveFiles.ts)
   const temporaryPath = `${archivePath}.tmp`
+  let writing = false
   try {
+    // A folder or a link standing at the archive’s path cannot be
+    // replaced by it — refused here, before the passphrase is stretched
+    // and the archive written, rather than when it is put in place
+    const existing = await lstat(archivePath).catch(() => null)
+    if (existing !== null && existing.isFile() === false) {
+      throw new Error("Archive path is taken by something that is not a file")
+    }
     const salt = generateSalt()
     const keys = await computeArchiveKeys(
       passphrase,
@@ -78,12 +97,21 @@ export async function createStandaloneArchive(
       paranoid === true ? paranoidKdfProfile : standardKdfProfile,
       slot === undefined ? undefined : { onTouchRequired, slot }
     )
+    // The stretch and the touch cannot be stopped, so a stop that came
+    // in during them takes effect here, before anything is written
+    signal?.throwIfAborted()
+    beginArchiveFile(temporaryPath)
+    writing = true
     const manifest = await createStandaloneArchiveUtility(
       filePaths,
       temporaryPath,
       salt,
-      keys
+      keys,
+      signal
     )
+    // A stop that came in as the write ended is a stop all the same —
+    // nothing is put in place for whoever no longer expects it
+    signal?.throwIfAborted()
     await rename(temporaryPath, archivePath)
     return {
       manifest,
@@ -91,7 +119,9 @@ export async function createStandaloneArchive(
     }
   } catch (caughtError) {
     const error = await refineYubiKeyError(caughtError)
-    await unlink(temporaryPath).catch(() => {})
+    if (writing === true) {
+      await removeArchiveFile(temporaryPath)
+    }
     return {
       error:
         error instanceof Error
@@ -100,7 +130,33 @@ export async function createStandaloneArchive(
       success: false,
       yubikeyErrorCode: error instanceof YubiKeyError ? error.code : undefined,
     }
+  } finally {
+    if (writing === true) {
+      endArchiveFile(temporaryPath)
+    }
   }
+}
+
+/**
+ * Tell whether a standalone archive exists at a path — creation writes
+ * over one that does, so the app asks first (the command line refuses
+ * unless forced, see src/cli/standaloneArchive.ts). Answers for archive
+ * paths only, so the renderer learns nothing about any other path, and
+ * for files only — what else stands at the path cannot be replaced, and
+ * creation refuses it before doing any work
+ * @param archivePath path where standalone archive would be written
+ * @returns `true` when an archive is at the path
+ */
+export const standaloneArchiveExists = async (
+  archivePath: string
+): Promise<boolean> => {
+  if (archivePath.endsWith(".superbacked") === false) {
+    return false
+  }
+  return lstat(archivePath).then(
+    (stats) => stats.isFile(),
+    () => false
+  )
 }
 
 export type RestoreStandaloneArchiveResult =
@@ -126,6 +182,8 @@ export type RestoreStandaloneArchiveResult =
  * @param slot optional YubiKey challenge-response slot (see
  * computeArchiveKeys in src/utilities/core/standaloneArchive.ts)
  * @param onTouchRequired invoked while the YubiKey awaits touch
+ * @param signal stops the extraction when aborted, which fails like any
+ * other error — what was extracted stays
  * @returns result with extracted file paths or error
  */
 export async function restoreStandaloneArchive(
@@ -134,7 +192,8 @@ export async function restoreStandaloneArchive(
   passphrase: string,
   paranoid: boolean,
   slot?: Slot,
-  onTouchRequired?: () => void
+  onTouchRequired?: () => void,
+  signal?: AbortSignal
 ): Promise<RestoreStandaloneArchiveResult> {
   try {
     const salt = await extractSalt(filePath)
@@ -154,6 +213,8 @@ export async function restoreStandaloneArchive(
     let files: null | RestoredFilePath[] = null
     let legacyKey: null | Buffer = null
     for (const profile of profiles) {
+      // A trial cannot be stopped once started, but no further one is
+      signal?.throwIfAborted()
       const keys = await computeArchiveKeys(passphrase, salt, profile, yubikey)
       if (profile === legacyKdfProfile) {
         legacyKey = keys.key
@@ -170,7 +231,8 @@ export async function restoreStandaloneArchive(
       files = await restoreStandaloneArchiveUtility(
         filePath,
         outputDir,
-        keys.key
+        keys.key,
+        signal
       )
       break
     }
@@ -178,7 +240,8 @@ export async function restoreStandaloneArchive(
       files = await restoreLegacyStandaloneArchive(
         filePath,
         outputDir,
-        legacyKey
+        legacyKey,
+        signal
       )
     }
     if (files === null) {

@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "crypto"
+import { once } from "events"
 import { createReadStream, createWriteStream } from "fs"
 import { open, stat } from "fs/promises"
 import { pipeline } from "stream/promises"
@@ -93,6 +94,8 @@ export const deriveProbeKey = (encryptionKey: Buffer): Buffer => {
  * @param key 32-byte encryption key
  * @param hmacKey 32-byte HMAC key (should be derived separately from encryption key)
  * @param blockContent block content bytes for HMAC binding
+ * @param signal stops the write when aborted — the promise rejects and
+ * the partial file is left for the caller to remove
  * @returns manifest containing file names and sizes
  */
 export const createDetachedArchive = async (
@@ -100,14 +103,18 @@ export const createDetachedArchive = async (
   outputPath: string,
   key: Buffer,
   hmacKey: Buffer,
-  blockContent: Buffer
+  blockContent: Buffer,
+  signal?: AbortSignal
 ): Promise<Manifest> => {
+  signal?.throwIfAborted()
   const iv = generateIv()
   const probeBlock = encodeProbeBlock(deriveProbeKey(key), schemeVersion)
   const cipher = createEncryptionStream(key, iv)
-  const output = createWriteStream(outputPath)
 
+  // Before the output is opened, so a path that cannot be read fails
+  // without leaving an open file behind
   const manifest = await createManifest(filePaths)
+  const output = createWriteStream(outputPath)
 
   // Initialize HMAC with block content, probe block and initialization
   // vector — the probe is GCM-authenticated on its own, but binding it
@@ -122,7 +129,21 @@ export const createDetachedArchive = async (
   output.write(iv)
 
   // Stream: tar → encrypt → hmac → write to file
-  await pipeline(createTarStream(filePaths), cipher, hmacTransform, output)
+  try {
+    await pipeline(createTarStream(filePaths), cipher, hmacTransform, output, {
+      signal: signal,
+    })
+  } catch (error) {
+    // The file is released before the caller hears of the failure, so
+    // it can be removed right away (an open file cannot be on Windows)
+    // — destroyed here for a failure that came before the pipeline
+    // took charge of it
+    output.destroy()
+    if (output.closed === false) {
+      await once(output, "close")
+    }
+    throw error
+  }
 
   // Get authentication tag after encryption completes
   const tag = cipher.getAuthTag()
@@ -166,6 +187,8 @@ export const extractProbeBlock = async (filePath: string): Promise<Buffer> => {
  * @param key 32-byte AES-256 decryption key
  * @param hmacKey 32-byte HMAC key (should be derived separately from encryption key)
  * @param blockContent block content bytes for HMAC verification
+ * @param signal stops the extraction when aborted — the promise rejects
+ * and what was extracted stays
  * @returns array of restored file paths
  */
 export const restoreDetachedArchive = async (
@@ -173,8 +196,10 @@ export const restoreDetachedArchive = async (
   outputDir: string,
   key: Buffer,
   hmacKey: Buffer,
-  blockContent: Buffer
+  blockContent: Buffer,
+  signal?: AbortSignal
 ): Promise<RestoredFilePath[]> => {
+  signal?.throwIfAborted()
   const stats = await stat(filePath)
   const fileSize = stats.size
 
@@ -230,7 +255,8 @@ export const restoreDetachedArchive = async (
     createReadStream(filePath, { start: ivOffset + 12, end: fileSize - 49 }),
     hmacTransform,
     decipher,
-    extractor
+    extractor,
+    { signal: signal }
   )
 
   // Finalize HMAC with tag and verify

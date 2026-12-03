@@ -1,4 +1,4 @@
-import { Button, Group, Modal, PasswordInput, Space, Text } from "@mantine/core"
+import { Button, Group, PasswordInput, Space, Text } from "@mantine/core"
 import { useForm } from "@mantine/form"
 import { IconEye, IconEyeOff } from "@tabler/icons-react"
 import {
@@ -6,12 +6,18 @@ import {
   FunctionComponent,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react"
 import { useTranslation } from "react-i18next"
 
+import Modal from "@/src/main/components/Modal"
 import YubiKeyProtection from "@/src/main/components/YubiKeyProtection"
 import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
+import {
+  focusFirstInvalidField,
+  useRestoreFocusAfter,
+} from "@/src/main/utilities/focus"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import { TranslationKey } from "@/src/shared/types/i18n"
@@ -47,6 +53,11 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
   const trapFocus = useTrapFocusOnceWindowFocused(props.opened)
   const form = useForm({
     initialValues: initialValues(defaultSlot),
+    // The error describes the attempt that raised it — editing the form
+    // starts another, so it goes, like a field’s own error does
+    onValuesChange: () => {
+      props.onReset?.()
+    },
     validate: {
       passphrase: (value) => {
         if (!value || value === "") {
@@ -61,6 +72,10 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
   // derive without any step (see onTouchRequired in
   // src/utilities/yubikey/otp.ts)
   const [touchAwaited, setTouchAwaited] = useState(false)
+  // A failed restore puts the caret back in the passphrase field, which
+  // was disabled (or replaced by the touch step) while it ran
+  const formRef = useRef<HTMLFormElement>(null)
+  useRestoreFocusAfter(props.isUnlocking, formRef)
   useEffect(() => {
     return window.api.events.yubikeyTouchRequired(() => {
       setTouchAwaited(true)
@@ -85,6 +100,10 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
       props.onSubmit(form.values.passphrase, {
         slot: form.values.slot,
         yubikey: form.values.yubikey,
+      })
+    } else {
+      focusFirstInvalidField(validation.errors, ["passphrase"], (path) => {
+        return form.getInputNode(path)
       })
     }
   }, [form, props, setDefaultSlot])
@@ -112,24 +131,26 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i18n.language])
   return (
+    // While the archive is being restored the modal stays, like the one
+    // that creates (see
+    // src/main/components/CreateStandaloneArchiveModal.tsx)
     <Modal
       centered
+      closeButtonProps={{ disabled: props.isUnlocking }}
+      closeOnClickOutside={props.isUnlocking === false}
+      closeOnEscape={props.isUnlocking === false}
+      layer="task"
       onClose={handleClose}
       opened={props.opened}
       title={t(
         "components.restoreStandaloneArchiveModal.restoreStandaloneArchive"
       )}
-      styles={{
-        title: {
-          fontWeight: "bold",
-        },
-      }}
       trapFocus={trapFocus}
     >
       {touchAwaited === true && props.isUnlocking === true ? (
         <YubiKeyTouchPrompt />
       ) : (
-        <form noValidate onSubmit={form.onSubmit(handleRestore)}>
+        <form noValidate onSubmit={form.onSubmit(handleRestore)} ref={formRef}>
           <PasswordInput
             data-autofocus
             disabled={props.isUnlocking}

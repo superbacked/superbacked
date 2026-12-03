@@ -25,15 +25,15 @@ Block, blockset and threshold carry the same meaning as in the [block](block.md)
 
 ## Overview
 
-When you drag and drop files and/or folders to a block or blockset, the app provisions a detached archive by:
+When you drag and drop or choose files and/or folders for a block or blockset, the app provisions a detached archive by:
 
 1. Generating a cryptographically secure 256-bit master key
 2. Embedding the master key alongside the secret in the block or blockset
 3. Deriving the detached archive encryption key, HMAC key and filename from the master key — only the filename reaches the renderer (to name the archive); the keys never leave the main process
 
-Then, when you create the block or blockset, the detached archive is created and saved using the `.superbacked` extension.
+Then, when you click “Create”, the app creates the block or blockset.
 
-Finally, the block or blockset is created.
+Finally, the app creates the detached archive and saves it using the `.superbacked` extension. Detached archives are created all or nothing: when one cannot be created or creation is interrupted, the app deletes the ones it saved (see `createDetachedArchives` in [src/handlers/detachedArchive.ts](../../src/handlers/detachedArchive.ts)).
 
 ## Master key generation
 
@@ -126,7 +126,7 @@ Where `message` contains the JSON-encoded block content (the [legacy scheme](leg
 - **Key**: Separate 256-bit HMAC key derived from the master key
 - **Verification**: Constant-time comparison using `crypto.timingSafeEqual`
 
-Verification follows extraction: the GCM tag and the HMAC authenticate whole streams, so restoration streams decrypted content to disk and both verdicts land only after extraction. A tampered archive is always detected and reported, but its content has already been written — delete the output of a failed restore.
+Verification follows extraction: the GCM tag and the HMAC authenticate whole streams, so restoration streams decrypted content to disk and both verdicts land only after extraction. A tampered archive is always detected and reported, but its content has already been written — delete the output of a failed or interrupted restore.
 
 ## Creation workflow
 
@@ -134,21 +134,22 @@ With the app in create mode:
 
 1. Select the backup type and optionally enter a label.
 2. Enter the block or blockset secret and passphrase.
-3. Drag and drop files and/or folders.
-4. Click “Create”.
-5. Choose where to save the detached archive.
-6. The app creates, encrypts and saves the detached archive with its HMAC using the `.superbacked` extension.
+3. Drag and drop or choose files and/or folders.
+4. Click “Provision”.
+5. Click “Create”.
+6. Choose where to save the detached archive.
 7. The app creates the block or blockset.
-8. Print or save the block or blockset.
+8. The app creates, encrypts and saves the detached archive with its HMAC using the `.superbacked` extension.
+9. Print or save the block or blockset.
 
 ## Restoration workflow
 
 With the app in restore mode:
 
-1. Scan or drag and drop one or more blocks.
+1. Scan, drag and drop or choose one or more blocks.
 2. Enter the block or blockset passphrase.
 3. The app derives the archive filename from the embedded master key — through the block era’s chain, as the file must be located by name before it can be probed.
-4. Drag and drop the detached archive with the filename matching the derived filename.
+4. Drag and drop or choose the detached archive with the filename matching the derived filename.
 5. Choose where to save the detached archive content.
 6. The app probes the archive — restoring through the current scheme on a match and falling back to the [legacy scheme](legacy/detached-archive.md) when no probe matches — then decrypts and saves the content.
 7. The app verifies the HMAC binding the detached archive to the block content and reports success only when it matches.

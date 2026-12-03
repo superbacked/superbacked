@@ -35,13 +35,17 @@ const tagLength = 16
  * @param filePath path to encrypted archive
  * @param outputDir directory where files will be extracted
  * @param key 32-byte AES-256 decryption key (the raw stretched key)
+ * @param signal stops the extraction when aborted — the promise rejects
+ * and what was extracted stays
  * @returns array of restored file paths
  */
 export const restoreLegacyStandaloneArchive = async (
   filePath: string,
   outputDir: string,
-  key: Buffer
+  key: Buffer,
+  signal?: AbortSignal
 ): Promise<RestoredFilePath[]> => {
+  signal?.throwIfAborted()
   const stats = await stat(filePath)
   const fileSize = stats.size
 
@@ -73,9 +77,14 @@ export const restoreLegacyStandaloneArchive = async (
         end: fileSize - tagLength - 1,
       }),
       decipher,
-      extractor
+      extractor,
+      { signal: signal }
     )
   } catch (error) {
+    // A stopped extraction is neither of the failures told apart below
+    if (signal?.aborted === true) {
+      throw error
+    }
     // GCM only checks the tag at end of stream, so a wrong passphrase streams
     // garbage plaintext into the tar extractor, which rejects it at the first
     // 512-byte header (its checksum fails) — long before the tag check.

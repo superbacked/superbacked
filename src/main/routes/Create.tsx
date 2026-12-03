@@ -1,20 +1,20 @@
 import styled from "@emotion/styled"
 import {
-  ActionIcon,
   Box,
   Button,
+  CloseButton,
   ComboboxItem,
   Group,
-  Menu,
-  Modal,
   NumberInput,
   Popover,
   ScrollArea,
+  SegmentedControl,
   Select,
   Space,
   Switch,
   Text,
   TextInput,
+  UnstyledButton,
   rgba,
 } from "@mantine/core"
 import { useForm } from "@mantine/form"
@@ -35,27 +35,41 @@ import { useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router"
 
 import { Qr, Result, Secret } from "@/src/handlers/create"
-import ActionBadge from "@/src/main/components/ActionBadge"
-import AddSecretDisclaimerModal from "@/src/main/components/AddSecretDisclaimerModal"
+import ChooseHint from "@/src/main/components/ChooseHint"
+import ConfirmationModal from "@/src/main/components/ConfirmationModal"
 import CreateDisclaimerModal from "@/src/main/components/CreateDisclaimerModal"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
-import InfoButton from "@/src/main/components/FeatureDescriptionModal"
 import FileList from "@/src/main/components/FileList"
 import FileManager, {
   FileManagerRef,
   FileWithAbsolutePath,
 } from "@/src/main/components/FileManager"
+import Frame from "@/src/main/components/Frame"
+import {
+  useLeavePrompt,
+  useMenuTrigger,
+} from "@/src/main/components/MenuEvents"
+import Modal from "@/src/main/components/Modal"
 import PassphraseInputWithStrength, {
   PassphraseInputWithStrengthRef,
 } from "@/src/main/components/PassphraseInputWithStrength"
 import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
 import SecretTextareaWithUsage from "@/src/main/components/SecretTextareaWithUsage"
-import StyledLockPlusIcon from "@/src/main/components/StyledLockPlusIcon"
 import WeakPassphraseDisclaimerModal from "@/src/main/components/WeakPassphraseDisclaimerModal"
 import YubiKeyProtection from "@/src/main/components/YubiKeyProtection"
 import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
 import { YubiKeySecretHandoff } from "@/src/main/routes/ProvisionYubiKey"
+import {
+  useConcealedSecretsEnabled,
+  useConcealedSecretsGuard,
+} from "@/src/main/utilities/concealedSecrets"
+import {
+  focusFirstInvalidField,
+  useFocusOnChange,
+  useRestoreFocusAfter,
+} from "@/src/main/utilities/focus"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
+import { startScreenPath } from "@/src/main/utilities/routes"
 import {
   SelectionWithElement,
   captureSelection,
@@ -101,19 +115,6 @@ const defaultStatementScale: Record<string, number> = {
   Brother_HL_L2460DW: 1.04205,
   Brother_HL_L2370DW_series: 1.08085,
 }
-
-const Container = styled.div`
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  width: 100vw;
-  height: 100vh;
-  padding: 40px;
-  z-index: 0;
-`
 
 const ModalContainer = styled.div`
   position: relative;
@@ -189,9 +190,18 @@ type SecretState = {
   } | null
 }
 
-// First entry is the primary secret — additional secrets are bounded only by
-// remaining block capacity, not by a fixed count
+// First entry is the primary secret — the others are concealed secrets
 type SecretsState = SecretState[]
+
+// The most secrets the form puts in one block — the first and two
+// concealed ones. A limit of this form, not of the scheme: fixed-size
+// encryption holds as many secrets as fit the block (see
+// src/utilities/crypto/fixedSizeEncryption.ts) and restoration takes
+// whatever a block holds. Three keeps the secret selector’s segments
+// legible at the minimum window width, in both languages, and covers
+// what a 768-byte block realistically fits. Block capacity still
+// applies below it
+const maxSecretCount = 3
 
 type Step = "setup" | "secrets" | "preview"
 
@@ -224,6 +234,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   }
 
   const navigate = useNavigate()
+  const trigger = useMenuTrigger()
   // Consumed once — a later remount of the route (the File menu
   // re-triggering Create) starts empty rather than refilling the secret
   useEffect(() => {
@@ -251,13 +262,29 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     { secret: handoff?.secret ?? "", detachedArchive: null },
   ])
   const [step, setStep] = useState<Step>(initialStep)
-  // Index of the secret being edited on the secrets step — the flow is
-  // linear, so the current secret is always the last one
+  // Index of the secret being edited on the secrets step — any secret
+  // can be returned to through the selector above the form, and every
+  // entry keeps its values while another shows
   const [secretIndex, setSecretIndex] = useState(0)
   const [selection, setSelection] = useState<null | SelectionWithElement>(null)
   const [showScanner, setShowScanner] = useState(false)
   const [showDisclaimer, setShowDisclaimer] = useState(false)
-  const [showAddSecretDisclaimer, setShowAddSecretDisclaimer] = useState(false)
+  // Concealed secrets are a feature turned on from the View menu, for
+  // the session and from any view (see
+  // src/main/components/ConcealedSecrets.tsx) — on, the secret selector
+  // shows above the form, with the first secret alone until another is
+  // added
+  const concealedSecretsEnabled = useConcealedSecretsEnabled()
+  const [showRemoveSecretDisclaimer, setShowRemoveSecretDisclaimer] =
+    useState(false)
+  // Files dropped on a secret that has no detached archive yet, held
+  // until the disclaimer is answered — the disclaimer shows while files
+  // are held
+  const [pendingArchiveFiles, setPendingArchiveFiles] = useState<
+    null | FileWithAbsolutePath[]
+  >(null)
+  const [weakPassphraseDisclaimerOpened, setWeakPassphraseDisclaimerOpened] =
+    useState(false)
   const [isCreating, setIsCreating] = useState(false)
   // The YubiKey step appears only when the hardware reports it is awaiting
   // touch (the key is blinking at that exact moment) — no-touch slots
@@ -310,6 +337,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     null
   )
   const [qrs, setQrs] = useState<Qr[]>(initialQrs)
+  // Whether the blocks showing exist outside this view — blocks handed
+  // in do (they were scanned from one), blocks created here only once
+  // they are sent to a printer or saved
+  const [blocksKept, setBlocksKept] = useState(true)
   type FormValues = {
     secrets: SecretFormValues[]
     backupType: BackupType
@@ -394,6 +425,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   const form = useForm<FormValues>({
     initialValues: formInitialValues,
     onValuesChange: (values, previous) => {
+      // An error describes the attempt that raised it — editing the form
+      // starts another, so it goes, like a field’s own error does
+      setYubikeyError(null)
       if (
         values.secrets.length !== previous.secrets.length ||
         values.secrets.some(
@@ -405,12 +439,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     },
     validate: {
       secrets: {
-        secret: (value, values, path) => {
-          const index = Number(path.split(".")[1])
-          // Additional secrets are validated on their own step only
-          if (index > 0 && index !== secretIndex) {
-            return null
-          }
+        secret: (value, values) => {
+          // Every secret is validated, shown or not — any of them can be
+          // returned to and edited (see validateSecrets below)
           const blockUsage = getBlockUsage(values.backupType, secrets)
           if (!value || value === "") {
             return t("routes.create.secretRequired")
@@ -421,10 +452,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         },
         passphrase: (value, values, path) => {
           const index = Number(path.split(".")[1])
-          // Additional secrets are validated on their own step only
-          if (index > 0 && index !== secretIndex) {
-            return null
-          }
           const result = zxcvbn(value, activeKdfProfile)
           if (!value || value === "") {
             return t("common.passphraseRequired")
@@ -466,6 +493,67 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       },
     },
   })
+  // Leaving the route asks first while anything is not yet in a block
+  // (see src/main/components/MenuEvents.tsx) — any change to the form
+  // counts, a backup type alone included, so the rule needs no learning.
+  // A handed-over secret is an initial value the form does not see as a
+  // change and a detached archive lives outside the form, so both count
+  // on their own. Once blocks are created the form is reset and what
+  // there is to lose is the blocks themselves, which exist nowhere but
+  // in this view until they are printed or saved — and with them the
+  // only way into detached archives already written
+  // Focus follows what the view shows: a step that changes, or a secret
+  // that is added, switched to or removed, takes the control that had
+  // the focus away with it, so the focus moves to the new content’s
+  // marked control (the secret field, the print button). A creation
+  // that fails gives the focus back to where it was (see
+  // src/main/utilities/focus.ts)
+  const frameRef = useFocusOnChange<HTMLDivElement>(
+    `${step}:${secretIndex}:${form.values.secrets.length}`
+  )
+  useRestoreFocusAfter(isCreating)
+  // The print modal swaps what it shows (the print options, then the
+  // two steps that determine the scale), and its focus follows too
+  const printModalRef = useFocusOnChange<HTMLDivElement>(
+    `${determineScaleMode}:${determineScaleStep}`
+  )
+  const previewing = step === "preview"
+  const blockset = qrs.length > 1
+  useLeavePrompt(
+    previewing === true
+      ? blocksKept === false
+      : handoff !== null ||
+          form.isDirty() === true ||
+          secrets.some((secretState) => secretState.detachedArchive !== null),
+    previewing === false
+      ? "routes.create.discardBackup"
+      : blockset === true
+        ? "routes.create.discardBlockset"
+        : "routes.create.discardBlock",
+    previewing === false
+      ? "routes.create.discardBackupDescription"
+      : blockset === true
+        ? "routes.create.discardBlocksetDescription"
+        : "routes.create.discardBlockDescription"
+  )
+  // A creation under way belongs to this view and to the secrets it
+  // started from — it is cancelled when the view is left or the
+  // concealed secrets are removed, and then stops at its next step:
+  // blocks exist in memory only until the preview shows them, so there
+  // is nothing to undo, and no detached archive is started after that
+  // The ref holds a token for the run under way — a run that no longer
+  // finds its own token there has been cancelled
+  const creationRef = useRef<null | object>(null)
+  const cancelCreation = useCallback(() => {
+    creationRef.current = null
+    // Archives being written are stopped and removed by the main process
+    void window.api.invoke.cancelArchiveRun()
+    setIsCreating(false)
+    setTouchAwaited(false)
+  }, [])
+  useEffect(() => {
+    return cancelCreation
+  }, [cancelCreation])
   const resetForm = useCallback(() => {
     // Rebase on fresh initial values so the YubiKey slot persisted during
     // creation carries into the next block, like the archive modals
@@ -478,10 +566,77 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     setSecrets([{ secret: "", detachedArchive: null }])
     setSecretIndex(0)
   }, [form])
+  // The new secret goes last and shows at once — its index is the count
+  // before it is added, whichever secret was showing
   const addSecretEntry = useCallback(() => {
+    const index = form.values.secrets.length
     form.insertListItem("secrets", initialSecretEntry())
-    setSecretIndex((index) => index + 1)
+    setSecretIndex(index)
   }, [form])
+  // Any secret but the first can be removed, from anywhere in the list.
+  // The detached archives are held by position outside the form (see
+  // updateSecretsState above), so the removed position is dropped there
+  // first — the later archives then stay with the secrets they belong
+  // to as those move up
+  const removeSecretEntry = useCallback(() => {
+    setSecrets((prevSecrets) =>
+      prevSecrets.filter((_, index) => index !== secretIndex)
+    )
+    form.removeListItem("secrets", secretIndex)
+    setSecretIndex(secretIndex - 1)
+  }, [form, secretIndex])
+  // When the feature is turned off, the first secret stays — every
+  // concealed one goes, and with it whatever was about it: its detached
+  // archive, the errors its fields held (the form keeps them by position
+  // and would show them on the next secret added there), a creation
+  // under way and the modals of this view that were waiting for an
+  // answer about it. The menu toggle asks before calling this, and only
+  // when there is a secret to lose (see
+  // src/main/utilities/concealedSecrets.ts)
+  const removeConcealedSecrets = useCallback(() => {
+    // Without any, there is nothing to remove and no reason to stop a
+    // creation under way
+    if (form.values.secrets.length <= 1) {
+      return
+    }
+    cancelCreation()
+    // The backup about to be created and the secret about to be removed
+    // are no longer what their modals described
+    setShowDisclaimer(false)
+    setShowRemoveSecretDisclaimer(false)
+    // These two are about the secret showing — the first secret’s stay
+    if (secretIndex > 0) {
+      setPendingArchiveFiles(null)
+      setWeakPassphraseDisclaimerOpened(false)
+    }
+    const firstEntry = form.values.secrets[0]
+    setSecrets((prevSecrets) => prevSecrets.slice(0, 1))
+    if (firstEntry !== undefined) {
+      form.setFieldValue("secrets", [firstEntry])
+    }
+    for (const path of Object.keys(form.errors)) {
+      if (
+        path.startsWith("secrets.") &&
+        path.startsWith("secrets.0.") === false
+      ) {
+        form.clearFieldError(path)
+      }
+    }
+    setSecretIndex(0)
+  }, [cancelCreation, form, secretIndex])
+  // Concealed secrets that hold nothing are removed without asking,
+  // like one removed from the secret selector
+  useConcealedSecretsGuard(
+    form.values.secrets.some((entry, index) => {
+      return (
+        index > 0 &&
+        (entry.secret !== "" ||
+          entry.passphrase !== "" ||
+          (secrets[index]?.detachedArchive ?? null) !== null)
+      )
+    }),
+    removeConcealedSecrets
+  )
   const handleYubikeyChange = useCallback(
     (checked: boolean) => {
       form.setFieldValue(`secrets.${secretIndex}.yubikey`, checked)
@@ -494,8 +649,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     },
     [form, secretIndex]
   )
-  const [weakPassphraseDisclaimerOpened, setWeakPassphraseDisclaimerOpened] =
-    useState(false)
   const handleWeakPassphraseAllow = useCallback(() => {
     form.setFieldValue(
       `secrets.${secretIndex}.weakPassphraseAllowedFor`,
@@ -520,15 +673,73 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   const promptWeakPassphrase = useCallback(() => {
     passphraseInputRef.current?.promptWeakPassphrase()
   }, [])
+  // Validates the whole form and returns whether it passed. When the
+  // secret showing is fine but another is not, that one is shown — a
+  // secret left incomplete behind the selector would otherwise block
+  // silently. Otherwise the errors are on screen, and a weak passphrase
+  // is asked about. Either way the caret goes to the first field at
+  // fault of the secret showing — once it shows, when it is another
+  // (see the effect below)
+  const invalidPathsRef = useRef<null | Record<string, unknown>>(null)
+  const focusInvalidField = useCallback(
+    (errors: Record<string, unknown>, index: number) => {
+      focusFirstInvalidField(
+        errors,
+        [`secrets.${index}.secret`, `secrets.${index}.passphrase`],
+        (path) => {
+          return form.getInputNode(path)
+        },
+        t("common.passphraseTooWeak")
+      )
+    },
+    [form, t]
+  )
+  const validateSecrets = useCallback(() => {
+    const validation = form.validate()
+    if (validation.hasErrors === false) {
+      return true
+    }
+    const invalidIndexes = Object.keys(validation.errors)
+      .filter((path) => path.startsWith("secrets."))
+      .map((path) => Number(path.split(".")[1]))
+      .sort((a, b) => a - b)
+    const firstInvalidIndex = invalidIndexes[0]
+    if (
+      firstInvalidIndex !== undefined &&
+      invalidIndexes.includes(secretIndex) === false
+    ) {
+      invalidPathsRef.current = validation.errors
+      setSecretIndex(firstInvalidIndex)
+    } else {
+      focusInvalidField(validation.errors, secretIndex)
+      promptWeakPassphrase()
+    }
+    return false
+  }, [focusInvalidField, form, promptWeakPassphrase, secretIndex])
+  // After the view’s own move of the focus to the secret that now shows
+  // (see frameRef above), so the field at fault is the one that keeps it
+  useEffect(() => {
+    if (invalidPathsRef.current !== null) {
+      focusInvalidField(invalidPathsRef.current, secretIndex)
+      invalidPathsRef.current = null
+    }
+  }, [focusInvalidField, secretIndex])
   const handleCreate = useCallback(
     async (skipDisclaimerCheck = false) => {
-      const validation = form.validate()
-      if (validation.hasErrors === false) {
+      if (validateSecrets() === true) {
         if (!skipDisclaimerCheck) {
           setShowDisclaimer(true)
           return
         }
         setIsCreating(true)
+        // This run’s token (see cancelCreation above) — looked for
+        // after every wait, as a run cannot be stopped in the middle of
+        // one
+        const creation = {}
+        creationRef.current = creation
+        const cancelled = () => {
+          return creationRef.current !== creation
+        }
         // Reset here rather than syncing state in an effect — a stale value
         // cannot render, as the step also requires isCreating
         setTouchAwaited(false)
@@ -548,21 +759,19 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         }
         const secretsList: Secret[] = []
         for (const [index, entry] of form.values.secrets.entries()) {
-          if (entry.secret !== "" && entry.passphrase !== "") {
-            secretsList.push({
-              message:
-                secrets[index]?.detachedArchive?.blockContent ?? entry.secret,
-              passphrase: entry.passphrase,
-              // YubiKey protection applies to single blocks only — the
-              // toggle is never shown for blocksets
-              slot:
-                isBlockset === false && entry.yubikey === true
-                  ? entry.slot === "1"
-                    ? 1
-                    : 2
-                  : undefined,
-            })
-          }
+          secretsList.push({
+            message:
+              secrets[index]?.detachedArchive?.blockContent ?? entry.secret,
+            passphrase: entry.passphrase,
+            // YubiKey protection applies to single blocks only — the
+            // toggle is never shown for blocksets
+            slot:
+              isBlockset === false && entry.yubikey === true
+                ? entry.slot === "1"
+                  ? 1
+                  : 2
+                : undefined,
+          })
         }
         // Make the slot the next default, like the selected printer — only
         // when actually used, so the hidden control never overwrites a real
@@ -573,10 +782,15 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         if (yubikeyEntry?.slot !== undefined) {
           setDefaultSlot(yubikeyEntry.slot === 1 ? "1" : "2")
         }
-        // Create detached archives if applicable
+        // Detached archives are written after the blocks are created, so
+        // a creation that fails (a YubiKey that is not inserted, say)
+        // leaves no archive behind without a block to restore it. The
+        // directory is asked for first all the same — cancelling it
+        // stops before any key is derived or YubiKey touched
         const detachedArchives = secrets.flatMap((secretState) =>
           secretState.detachedArchive ? [secretState.detachedArchive] : []
         )
+        let outputDir: null | string = null
         if (detachedArchives.length > 0) {
           // Prompt for output directory once
           const saveDialogReturnValue = await window.api.invoke.chooseDirectory(
@@ -587,43 +801,15 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               }
             )
           )
+          if (cancelled() === true) {
+            return
+          }
           if (saveDialogReturnValue.canceled) {
             // User cancelled, stop
             setIsCreating(false)
             return
           }
-          if (saveDialogReturnValue.filePath) {
-            const outputDir = saveDialogReturnValue.filePath
-            // Create archives
-            for (const detachedArchive of detachedArchives) {
-              const filePaths = detachedArchive.files.map(
-                (file) => file.absolutePath
-              )
-              const archivePath = `${outputDir}/${detachedArchive.filename}.superbacked`
-              const result = await window.api.invoke.createDetachedArchive(
-                filePaths,
-                archivePath,
-                detachedArchive.blockContent
-              )
-              if (result.success === false) {
-                setError({
-                  message: "routes.create.couldNotCreateDetachedArchive",
-                  count: detachedArchives.length,
-                })
-                setIsCreating(false)
-                return
-              }
-            }
-            showNotificationWithButton({
-              message: t("routes.create.detachedArchiveCreated", {
-                count: detachedArchives.length,
-              }),
-              buttonLabel: t("common.show"),
-              buttonOnClick: () => {
-                void window.api.invoke.openPath(outputDir)
-              },
-            })
-          }
+          outputDir = saveDialogReturnValue.filePath ?? null
         }
         // Create blocks
         let result: Result
@@ -638,6 +824,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         } else {
           result = await window.api.invoke.create(secretsList, label)
         }
+        if (cancelled() === true) {
+          return
+        }
         if (result.success === false) {
           if (result.yubikeyErrorCode !== undefined) {
             setYubikeyError(yubikeyErrorMessage(result.yubikeyErrorCode))
@@ -647,21 +836,62 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 ? "routes.create.couldNotCreateBlockset"
                 : "routes.create.couldNotCreateBlock",
             })
-            setStep("secrets")
-            setSecretIndex(0)
           }
           setIsCreating(false)
           return
         }
+        // Create detached archives — the blocks exist in memory only
+        // until the preview shows them, so a failure here drops them
+        // rather than showing blocks for archives that were not written
+        if (outputDir !== null) {
+          const archivesDir = outputDir
+          // All or nothing — a run that fails or is cancelled (see
+          // cancelCreation above) leaves no archive on disk
+          const archivesResult = await window.api.invoke.createDetachedArchives(
+            detachedArchives.map((detachedArchive) => {
+              return {
+                blockContent: detachedArchive.blockContent,
+                filePaths: detachedArchive.files.map(
+                  (file) => file.absolutePath
+                ),
+              }
+            }),
+            archivesDir
+          )
+          // Known limit: a cancellation that lands after the main process
+          // has finished the last archive, and before its answer gets
+          // here, finds nothing left to stop — the archives then stay on
+          // disk while the blocks that open them are dropped. The gap is
+          // one message between the two processes
+          if (cancelled() === true) {
+            return
+          }
+          if (archivesResult.success === false) {
+            setError({
+              message: "routes.create.couldNotCreateDetachedArchive",
+              count: detachedArchives.length,
+            })
+            setIsCreating(false)
+            return
+          }
+          showNotificationWithButton({
+            message: t("routes.create.detachedArchiveCreated", {
+              count: detachedArchives.length,
+            }),
+            buttonLabel: t("common.show"),
+            buttonOnClick: () => {
+              void window.api.invoke.openPath(archivesDir)
+            },
+          })
+        }
         resetForm()
         setQrs(result.qrs)
+        setBlocksKept(false)
         setIsCreating(false)
         setStep("preview")
-      } else {
-        promptWeakPassphrase()
       }
     },
-    [form, secrets, t, resetForm, setDefaultSlot, promptWeakPassphrase]
+    [form, secrets, t, resetForm, setDefaultSlot, validateSecrets]
   )
   // Apply persisted print settings, falling back to platform defaults and the
   // built-in per-printer default scale for statement size.
@@ -778,6 +1008,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             heavyweight
           )
         }
+        // Every block is with the printer — what it makes of them is
+        // out of the app’s sight
+        setBlocksKept(true)
         let done = false
         while (done !== true) {
           const status = await window.api.invoke.getPrinterStatus(printerName)
@@ -900,56 +1133,67 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     throw new Error("Invalid step")
   }
   if (step === "setup") {
+    // Next and Enter in the label field do the same
+    const goToSecrets = () => {
+      if (!form.values.backupType) {
+        return
+      }
+      if (form.validateField("label").hasError === false) {
+        setStep("secrets")
+      } else {
+        // The caret goes to the field at fault
+        form.getInputNode("label")?.focus()
+      }
+    }
     return (
-      <Container>
-        <Box px="xl">
-          <Select
-            comboboxProps={{ keepMounted: false }}
-            label={t("routes.create.backupType")}
-            placeholder={t("routes.create.selectBackupType")}
-            required
-            data={[
-              {
-                value: "singleBlock",
-                label: t("routes.create.singleBlock"),
-              },
-              ...blocksetBackupTypes.map((type) => ({
-                value: type.value,
-                label: t(`routes.create.${type.value}`),
-              })),
-            ]}
-            {...form.getInputProps("backupType")}
-          />
-          {form.values.backupType ? (
-            <Text size="sm" mt="xs">
-              {t(`routes.create.${form.values.backupType}Description`)}
-            </Text>
-          ) : null}
-          <Space h="lg" />
-          <TextInput
-            label={t("routes.create.label")}
-            placeholder={t("routes.create.typeLabel")}
-            {...form.getInputProps("label", { withFocus: false })}
-          />
-          <Space h="xl" />
-          <Button
-            disabled={!form.values.backupType}
-            fullWidth
-            size="sm"
-            variant="signatureGradient"
-            onClick={() => {
-              if (
-                form.values.backupType &&
-                form.validateField("label").hasError === false
-              ) {
-                setStep("secrets")
-              }
-            }}
-          >
-            {t("common.next")}
-          </Button>
-        </Box>
-      </Container>
+      <Frame ref={frameRef}>
+        <Select
+          comboboxProps={{ keepMounted: false }}
+          label={t("routes.create.backupType")}
+          placeholder={t("routes.create.selectBackupType")}
+          required
+          data={[
+            {
+              value: "singleBlock",
+              label: t("routes.create.singleBlock"),
+            },
+            ...blocksetBackupTypes.map((type) => ({
+              value: type.value,
+              label: t(`routes.create.${type.value}`),
+            })),
+          ]}
+          {...form.getInputProps("backupType")}
+        />
+        {form.values.backupType ? (
+          <Text size="sm" mt="xs">
+            {t(`routes.create.${form.values.backupType}Description`)}
+          </Text>
+        ) : null}
+        <Space h="lg" />
+        <TextInput
+          label={t("routes.create.label")}
+          placeholder={t("routes.create.typeLabel")}
+          {...form.getInputProps("label", { withFocus: false })}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              // The key is used up here — left alone, it would go on to
+              // break a line in the secret field the focus moves to
+              event.preventDefault()
+              goToSecrets()
+            }
+          }}
+        />
+        <Space h="xl" />
+        <Button
+          disabled={!form.values.backupType}
+          fullWidth
+          size="sm"
+          variant="signatureGradient"
+          onClick={goToSecrets}
+        >
+          {t("common.next")}
+        </Button>
+      </Frame>
     )
   }
   if (step === "secrets") {
@@ -957,7 +1201,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     const blockUsage = getBlockUsage(form.values.backupType, secrets)
     const currentSecret = secrets[secretIndex]
     const currentEntry = form.values.secrets[secretIndex]
-    const isPrimarySecret = secretIndex === 0
     const isBlockset = blocksetBackupTypes.some(
       (type) => type.value === form.values.backupType
     )
@@ -968,9 +1211,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           autosize
           blockUsage={blockUsage}
           blockset={isBlockset}
+          data-autofocus
           disabled={isCreating}
           label={t("routes.create.secret")}
-          maxRows={isPrimarySecret ? 5 : 4}
+          // Three lines hold a 24-word mnemonic at the minimum window
+          // width — the field scrolls beyond that rather than growing,
+          // so the step fits the window whatever is typed
+          maxRows={3}
           minRows={2}
           placeholder={t("routes.create.typeSecret")}
           required
@@ -984,62 +1231,71 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             withFocus: false,
           })}
         />
+        {/* One line under the secret for its detached archive — the hint
+            that one can be provisioned until it is, then the archive
+            itself, so the hint sits where its result appears and stays
+            in view while the secret is typed. Set like the description
+            under the backup type on the setup step: sm text, tight
+            under its field. Both states are one line of that text (the
+            archive’s name is a text button, at the line’s own size), so
+            provisioning an archive does not move the form */}
         {currentSecret?.detachedArchive ? (
-          <Fragment>
-            <Space h="xs" />
-            <Group align="center" gap="xs">
-              <Text size="xs">{t("routes.create.detachedArchive")}</Text>
-              <Popover
-                onChange={(opened) => {
-                  if (!opened) {
-                    closeDetachedArchivePopover()
-                  }
-                }}
-                opened={detachedArchivePopoverOpened}
-                width={"440px"}
-                withArrow
-              >
-                <Popover.Target>
-                  {isPrimarySecret ? (
-                    <Button
-                      color="dark"
-                      onClick={toggleDetachedArchivePopover}
-                      size="xs"
-                      variant="filled"
-                    >
-                      <Text fw="bold" size="xs" variant="signatureGradient">
-                        {currentSecret.detachedArchive.filename}.superbacked
-                      </Text>
-                    </Button>
-                  ) : (
-                    <Button
-                      color="dark"
-                      onClick={toggleDetachedArchivePopover}
-                      size="xs"
-                      variant="signatureTextGradient"
-                    >
-                      {currentSecret.detachedArchive.filename}.superbacked
-                    </Button>
-                  )}
-                </Popover.Target>
-                <Popover.Dropdown>
-                  <ScrollArea.Autosize
-                    mah={150}
-                    scrollHideDelay={0}
-                    type="scroll"
-                  >
-                    <FileList
-                      files={currentSecret.detachedArchive.files}
-                      onRemoveFile={(file) => {
-                        fileManagerRef.current?.removeFile(file)
-                      }}
-                    />
-                  </ScrollArea.Autosize>
-                </Popover.Dropdown>
-              </Popover>
-            </Group>
-          </Fragment>
-        ) : null}
+          <Group gap="xs" mt="xs">
+            <Text size="sm">{t("routes.create.detachedArchive")}</Text>
+            <Popover
+              onChange={(opened) => {
+                if (opened === false) {
+                  closeDetachedArchivePopover()
+                }
+              }}
+              opened={detachedArchivePopoverOpened}
+              // The file list keeps Tab within itself while it is open
+              // and gives the focus back to the filename when it
+              // closes (see src/main/components/FileManager.tsx)
+              returnFocus
+              trapFocus
+              width={"440px"}
+              withArrow
+            >
+              <Popover.Target>
+                <UnstyledButton fz="sm" onClick={toggleDetachedArchivePopover}>
+                  <Text fw="bold" size="sm" span variant="signatureGradient">
+                    {currentSecret.detachedArchive.filename}.superbacked
+                  </Text>
+                </UnstyledButton>
+              </Popover.Target>
+              <Popover.Dropdown>
+                <ScrollArea.Autosize
+                  mah={150}
+                  scrollHideDelay={0}
+                  type="scroll"
+                >
+                  <FileList
+                    files={currentSecret.detachedArchive.files}
+                    onRemoveFile={(file) => {
+                      fileManagerRef.current?.removeFile(file)
+                    }}
+                  />
+                </ScrollArea.Autosize>
+              </Popover.Dropdown>
+            </Popover>
+          </Group>
+        ) : (
+          <Text mt="xs" size="sm">
+            <ChooseHint
+              i18nKey="routes.create.dropOrChooseFileOrFolderToProvisionDetachedArchive"
+              onChooseAny={() => {
+                void fileManagerRef.current?.chooseFiles("filesAndFolders")
+              }}
+              onChooseFile={() => {
+                void fileManagerRef.current?.chooseFiles("files")
+              }}
+              onChooseFolder={() => {
+                void fileManagerRef.current?.chooseFiles("folders")
+              }}
+            />
+          </Text>
+        )}
         <Space h="lg" />
         <PassphraseInputWithStrength
           key={`passphrase${secretIndex}`}
@@ -1047,6 +1303,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           disabled={isCreating}
           kdfProfile={activeKdfProfile}
           label={t("common.passphrase")}
+          // Two lines here, fewer than the field’s own limit, for the
+          // same reason as the secret above
+          maxRows={2}
           placeholder={t("common.typePassphrase")}
           required
           generatePassphrase={async () => {
@@ -1081,82 +1340,43 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             />
           </Fragment>
         ) : null}
-        {/* Discovery hint — shown while the secret is pristine and fades
-          once it is interacted with or a detached archive is provisioned
-          (the drag and drop affordance itself keeps working) */}
-        {currentEntry?.secret === "" &&
-        currentEntry?.passphrase === "" &&
-        currentEntry?.yubikey === false &&
-        !currentSecret?.detachedArchive ? (
-          <ActionBadge>
-            {t("routes.create.dragAndDropFileToProvisionDetachedArchive")}{" "}
-            {/* YubiKey protection applies to single blocks only, so
-                only the block variant mentions it */}
-            <InfoButton tabIndex={-1}>
-              {t(
-                isBlockset === true
-                  ? "components.featureDescriptionModal.detachedArchiveBlocksetDescription"
-                  : "components.featureDescriptionModal.detachedArchiveBlockDescription"
-              )}
-            </InfoButton>
-          </ActionBadge>
-        ) : null}
       </Fragment>
     )
-    // Add and remove secret are low-frequency actions — they live behind
-    // an overflow menu beside the primary call to action instead of
-    // spending rows of their own
-    const secretActionsMenu = (
-      // Offset matches the gap="xs" between the create button and the
-      // kebab, so the dropdown floats as far from the kebab as the button
-      // does
-      <Menu offset={10} position="top-end">
-        <Menu.Target>
-          <ActionIcon
-            aria-label={t("routes.create.secretActions")}
-            disabled={isCreating}
-            size="input-sm"
-            variant="default"
-          >
-            <StyledLockPlusIcon />
-          </ActionIcon>
-        </Menu.Target>
-        <Menu.Dropdown>
-          <Menu.Item
-            disabled={
-              !currentEntry?.secret ||
-              !currentEntry?.passphrase ||
-              !form.values.backupType ||
-              blockUsage.remainingSpace <= 40
-            }
-            onClick={() => {
-              const validation = form.validate()
-              if (validation.hasErrors === false) {
-                if (isPrimarySecret) {
-                  setShowAddSecretDisclaimer(true)
-                } else {
-                  addSecretEntry()
-                }
-              } else {
-                promptWeakPassphrase()
-              }
-            }}
-          >
-            {t("routes.create.addSecret")}
-          </Menu.Item>
-          {isPrimarySecret ? null : (
-            <Menu.Item
-              onClick={() => {
-                form.removeListItem("secrets", secretIndex)
-                setSecretIndex(secretIndex - 1)
-              }}
-            >
-              {t("routes.create.removeSecret")}
-            </Menu.Item>
-          )}
-        </Menu.Dropdown>
-      </Menu>
-    )
+    // Add secret sits at the end of the secret selector, where a new
+    // segment appears. Available whatever the other secrets hold — any
+    // of them can be returned to, and creation validates them all (see
+    // validateSecrets above) — and unavailable only once the form holds
+    // as many as it allows (see maxSecretCount above) or while the block
+    // has no room for another. A secret still empty takes no space yet
+    // (the usage ignores empty messages), so room is measured as if
+    // every empty secret and the one to add each held a single character
+    // — which counts the overhead every secret carries, larger in a
+    // blockset
+    const usageWithAnotherSecret = getBlockUsage(form.values.backupType, [
+      ...secrets.map((secretState) => {
+        return secretState.secret === "" && secretState.detachedArchive === null
+          ? { secret: "x", detachedArchive: null }
+          : secretState
+      }),
+      { secret: "x", detachedArchive: null },
+    ])
+    const addSecretDisabled =
+      isCreating ||
+      form.values.secrets.length >= maxSecretCount ||
+      usageWithAnotherSecret.remainingSpace < 0
+    // Removing a secret that holds anything asks first — the button sits
+    // on the segment that selects it, a slip away from switching
+    const handleRemoveSecret = () => {
+      if (
+        currentEntry?.secret !== "" ||
+        currentEntry?.passphrase !== "" ||
+        (currentSecret?.detachedArchive ?? null) !== null
+      ) {
+        setShowRemoveSecretDisclaimer(true)
+      } else {
+        removeSecretEntry()
+      }
+    }
     const detachedArchiveCount = secrets.filter(
       (secretState) => secretState.detachedArchive !== null
     ).length
@@ -1183,24 +1403,137 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             rather than nothing — the weak passphrase disclaimer then
             prompts on it like inside a modal (see
             src/main/components/PassphraseInputWithStrength.tsx) */}
-        <Container tabIndex={-1}>
+        <Frame ref={frameRef} tabIndex={-1}>
           <FileManager
             key={secretIndex}
             ref={fileManagerRef}
             mode="detached"
             handleFiles={(handledFiles) => {
+              // The first files dropped on a secret wait for the
+              // disclaimer that explains detached archives — files added
+              // to an archive already provisioned, or removed from it,
+              // go straight through
+              if (
+                handledFiles.length > 0 &&
+                (currentSecret?.detachedArchive ?? null) === null
+              ) {
+                setPendingArchiveFiles(handledFiles)
+                return
+              }
+              // The file list closes with the archive it lists — the
+              // list goes from the page when the last file is removed,
+              // and left open it would show again, unasked, on the next
+              // archive provisioned
+              if (handledFiles.length === 0) {
+                closeDetachedArchivePopover()
+              }
               updateSecretsState(form.values, { [secretIndex]: handledFiles })
             }}
+            initialFiles={currentSecret?.detachedArchive?.files}
           />
+          {/* One segment per secret, shown while concealed secrets are
+              enabled — any of them can be returned to, and each keeps
+              its values while another shows. Outside the form, so
+              leaving a passphrase for another secret is not a decision
+              point for the weak passphrase disclaimer (see
+              src/main/components/PassphraseInputWithStrength.tsx), which
+              would otherwise open for one secret as another appears —
+              creation validates every secret instead (see
+              validateSecrets above). Pressing a segment does not take
+              the focus on the way down for the same reason: the frame
+              around it would, and it contains the form */}
+          {concealedSecretsEnabled === true ? (
+            <Fragment>
+              {/* Both controls are the xs input height (see
+                  --sb-input-height-xs in src/main/App.tsx): the button
+                  through the theme, the selector through its line
+                  height below */}
+              <Group gap="xs" wrap="nowrap">
+                <SegmentedControl
+                  data={form.values.secrets.map((_, index) => ({
+                    label:
+                      // The selected secret can be removed from its own
+                      // segment — never the first, which the block is
+                      // for, and never one that is not showing. The
+                      // button sits at the right edge, out of the flow,
+                      // so the name stays centered and the segments
+                      // keep their height with or without it
+                      index > 0 && index === secretIndex ? (
+                        <Box style={{ position: "relative" }}>
+                          {t("routes.create.secretNumbered", {
+                            number: index + 1,
+                          })}
+                          {/* The remove button of the file list (see
+                              src/main/components/FileList.tsx) — one
+                              control for removing an item, wherever it
+                              is */}
+                          <CloseButton
+                            aria-label={t("routes.create.removeSecret")}
+                            disabled={isCreating}
+                            onClick={(event) => {
+                              // The segment is a label — the click must
+                              // not reach it
+                              event.preventDefault()
+                              event.stopPropagation()
+                              handleRemoveSecret()
+                            }}
+                            size="xs"
+                            style={{
+                              position: "absolute",
+                              right: 0,
+                              top: "50%",
+                              transform: "translateY(-50%)",
+                            }}
+                          />
+                        </Box>
+                      ) : (
+                        t("routes.create.secretNumbered", {
+                          number: index + 1,
+                        })
+                      ),
+                    value: String(index),
+                  }))}
+                  disabled={isCreating}
+                  fullWidth
+                  onChange={(value) => {
+                    closeDetachedArchivePopover()
+                    setSecretIndex(Number(value))
+                  }}
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                  }}
+                  size="xs"
+                  style={{ flex: 1 }}
+                  // 4px of track and 2px of label padding on each side
+                  // leave 20px for the line — 32px in all. The label
+                  // does not clip, so the remove button’s focus ring
+                  // (2px offset + 2px outline around its 18px) shows
+                  // whole — it reaches into the padding and the track
+                  styles={{
+                    label: { lineHeight: "20px", overflow: "visible" },
+                  }}
+                  value={String(secretIndex)}
+                />
+                <Button
+                  disabled={addSecretDisabled}
+                  onClick={addSecretEntry}
+                  size="xs"
+                  variant="default"
+                >
+                  {t("routes.create.addSecret")}
+                </Button>
+              </Group>
+              <Space h="lg" />
+            </Fragment>
+          ) : null}
           <form
             noValidate
             onSubmit={(event) => {
-              // Wrapped at event time: both handlers reach the passphrase
-              // input through a ref, which render must not read
-              form.onSubmit(
-                () => handleCreate(),
-                () => promptWeakPassphrase()
-              )(event)
+              // Validation runs inside, as it may switch to another
+              // secret — the form’s own submit wrapper would only
+              // report on the one showing
+              event.preventDefault()
+              void handleCreate()
             }}
           >
             {stepFields}
@@ -1214,6 +1547,27 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               </Fragment>
             ) : null}
             <Group gap="xs" wrap="nowrap">
+              {/* Back to the setup step, left of the call to action like
+                  on the restore applets (see src/main/routes/Restore.tsx)
+                  — nothing is discarded: secrets, passphrases and
+                  detached archives are kept, and next returns to the
+                  secret left */}
+              <Button
+                disabled={isCreating}
+                onClick={() => {
+                  setStep("setup")
+                }}
+                // Inside the form, so taking the focus from a weak
+                // passphrase would open its disclaimer in place of
+                // going back — creation asks instead
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                }}
+                size="sm"
+                variant="default"
+              >
+                {t("common.back")}
+              </Button>
               <Button
                 disabled={isCreating}
                 loading={isCreating}
@@ -1226,11 +1580,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               >
                 {createButtonLabel}
               </Button>
-              {secretActionsMenu}
             </Group>
           </form>
           <Modal
             centered
+            layer="task"
             opened={showScanner}
             onClose={() => {
               setShowScanner(false)
@@ -1271,7 +1625,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               />
             </ModalContainer>
           </Modal>
-        </Container>
+        </Frame>
         <CreateDisclaimerModal
           backupType={backupType}
           detachedArchiveCount={detachedArchiveCount}
@@ -1281,13 +1635,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           yubikeyProtectedPositions={
             isBlockset
               ? []
-              : form.values.secrets
-                  .filter(
-                    (entry) => entry.secret !== "" && entry.passphrase !== ""
-                  )
-                  .flatMap((entry, index) =>
-                    entry.yubikey === true ? [index + 1] : []
-                  )
+              : form.values.secrets.flatMap((entry, index) =>
+                  entry.yubikey === true ? [index + 1] : []
+                )
           }
           opened={showDisclaimer}
           onClose={() => setShowDisclaimer(false)}
@@ -1296,13 +1646,51 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             void handleCreate(true)
           }}
         />
-        <AddSecretDisclaimerModal
-          opened={showAddSecretDisclaimer}
-          onClose={() => setShowAddSecretDisclaimer(false)}
-          onConfirm={() => {
-            setShowAddSecretDisclaimer(false)
-            addSecretEntry()
+        {/* Explains detached archives when files are first dropped on a
+            secret — a blockset restores with a threshold of blocks and
+            takes no YubiKey, so it is described in its own words */}
+        <ConfirmationModal
+          callToAction="confirm"
+          confirmLabel={t("routes.create.provision")}
+          description={t(
+            isBlockset === true
+              ? "routes.create.provisionDetachedArchiveBlocksetDescription"
+              : "routes.create.provisionDetachedArchiveBlockDescription"
+          )}
+          layer="decision"
+          onCancel={() => {
+            // Declined — the file manager lets go of the files it holds
+            setPendingArchiveFiles(null)
+            fileManagerRef.current?.reset()
           }}
+          onConfirm={() => {
+            // A new archive shows its name only — the file list opens
+            // when asked for
+            closeDetachedArchivePopover()
+            if (pendingArchiveFiles !== null) {
+              updateSecretsState(form.values, {
+                [secretIndex]: pendingArchiveFiles,
+              })
+            }
+            setPendingArchiveFiles(null)
+          }}
+          opened={pendingArchiveFiles !== null}
+          title={t("routes.create.provisionDetachedArchive")}
+        />
+        {/* Asked before removing a concealed secret that holds anything
+            (see the secret selector above) */}
+        <ConfirmationModal
+          callToAction="cancel"
+          confirmLabel={t("routes.create.remove")}
+          description={t("routes.create.removeSecretDescription")}
+          layer="decision"
+          onCancel={() => setShowRemoveSecretDisclaimer(false)}
+          onConfirm={() => {
+            setShowRemoveSecretDisclaimer(false)
+            removeSecretEntry()
+          }}
+          opened={showRemoveSecretDisclaimer}
+          title={t("routes.create.removeSecret")}
         />
         <WeakPassphraseDisclaimerModal
           onAllow={handleWeakPassphraseAllow}
@@ -1316,6 +1704,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           centered
           closeOnClickOutside={false}
           closeOnEscape={false}
+          layer="decision"
           onClose={() => {}}
           opened={touchAwaited === true && isCreating === true}
           size="sm"
@@ -1328,6 +1717,33 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     )
   } else {
     // Show preview
+    // What the print modal’s buttons do, named so Enter in its number
+    // fields does the same as the button under them
+    const printReady = selectedPrinter !== null && paperSize !== null
+    const printBlocks = () => {
+      if (selectedPrinter && paperSize) {
+        setShowPrintModal(false)
+        void handlePrint(selectedPrinter, paperSize)
+      }
+    }
+    const applyMeasuredWidth = () => {
+      if (typeof measuredWidth !== "number" || measuredWidth <= 0) {
+        return
+      }
+      if (selectedPrinter && paperSize) {
+        // scale = true width ÷ measured width, rounded to the
+        // precision of the scale field.
+        const computedScale =
+          Math.round((trimMarkWidthMm / measuredWidth) * 1e5) / 1e5
+        setScale(computedScale)
+        savePrintSettings(selectedPrinter, paperSize, {
+          heavyweight,
+          customScale,
+          scale: computedScale,
+        })
+      }
+      setDetermineScaleMode(false)
+    }
     const blocks: ReactNode[] = []
     for (const qr of qrs) {
       blocks.push(
@@ -1374,12 +1790,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     }
     return (
       <Fragment>
-        <Container>
+        <Frame ref={frameRef}>
           <Blocks>
             {blocks}
             <Space h="lg" />
             <Button.Group sx={{ display: "inline-block" }}>
               <Button
+                data-autofocus
                 disabled={isPrinting}
                 loading={isPrinting}
                 variant="default"
@@ -1427,6 +1844,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                     "pdf",
                   ])
                   if (result.success && result.directoryPath) {
+                    setBlocksKept(true)
                     showNotificationWithButton({
                       message:
                         qrs.length > 1
@@ -1444,35 +1862,38 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               >
                 {t("routes.create.save")}…
               </Button>
-              {/* Done means finished with the flow — the home view, as in
-                  every other flow (another backup is one row away there) */}
+              {/* Done means finished with the flow — the start screen, as
+                  in every other flow (another backup is one card away
+                  there). Through the trigger, so blocks neither printed
+                  nor saved are asked about first */}
               <Button
                 variant="default"
                 onClick={() => {
-                  void navigate("/")
+                  trigger(startScreenPath)
                 }}
               >
                 {t("common.done")}
               </Button>
             </Button.Group>
           </Blocks>
-        </Container>
+        </Frame>
         <Modal
           centered
+          layer="task"
           onClose={() => {
             setShowPrintModal(false)
           }}
           opened={showPrintModal}
+          ref={printModalRef}
+          // Names its object like every action modal — the button below
+          // stays the bare verb
           title={
             determineScaleMode
               ? t("routes.create.determineScale")
-              : t("routes.create.print")
+              : qrs.length > 1
+                ? t("routes.create.printBlockset")
+                : t("routes.create.printBlock")
           }
-          styles={{
-            title: {
-              fontWeight: "bold",
-            },
-          }}
         >
           {determineScaleMode ? (
             determineScaleStep === "print" ? (
@@ -1487,6 +1908,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 </Text>
                 <Space h="xl" />
                 <Button
+                  data-autofocus
                   fullWidth
                   disabled={!selectedPrinter || !paperSize || isPrinting}
                   loading={isPrinting}
@@ -1527,6 +1949,14 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   min={0}
                   value={measuredWidth}
                   onChange={setMeasuredWidth}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      // Used up here, so it does not go on to press the
+                      // control the focus moves to
+                      event.preventDefault()
+                      applyMeasuredWidth()
+                    }
+                  }}
                 />
                 <Space h="xl" />
                 <Button
@@ -1535,27 +1965,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                     typeof measuredWidth !== "number" || measuredWidth <= 0
                   }
                   variant="signatureGradient"
-                  onClick={() => {
-                    if (
-                      typeof measuredWidth === "number" &&
-                      measuredWidth > 0 &&
-                      selectedPrinter &&
-                      paperSize
-                    ) {
-                      // scale = true width ÷ measured width, rounded to the
-                      // precision of the scale field.
-                      const computedScale =
-                        Math.round((trimMarkWidthMm / measuredWidth) * 1e5) /
-                        1e5
-                      setScale(computedScale)
-                      savePrintSettings(selectedPrinter, paperSize, {
-                        heavyweight,
-                        customScale,
-                        scale: computedScale,
-                      })
-                    }
-                    setDetermineScaleMode(false)
-                  }}
+                  onClick={applyMeasuredWidth}
                 >
                   {t("common.done")}
                 </Button>
@@ -1566,6 +1976,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               <Select
                 comboboxProps={{ keepMounted: false }}
                 data={printerData}
+                data-autofocus={printReady === false ? true : undefined}
                 label={t("routes.create.printer")}
                 maxDropdownHeight={240}
                 placeholder={`${t("routes.create.selectPrinter")}…`}
@@ -1637,6 +2048,12 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                         setScale(1)
                       }
                     }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault()
+                        printBlocks()
+                      }
+                    }}
                   />
                   <Space h="xs" />
                   <Button
@@ -1656,15 +2073,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               ) : null}
               <Space h="xl" />
               <Button
+                data-autofocus={printReady === true ? true : undefined}
                 fullWidth
-                disabled={!selectedPrinter || !paperSize}
+                disabled={printReady === false}
                 variant="signatureGradient"
-                onClick={() => {
-                  setShowPrintModal(false)
-                  if (selectedPrinter && paperSize) {
-                    void handlePrint(selectedPrinter, paperSize)
-                  }
-                }}
+                onClick={printBlocks}
               >
                 {t("routes.create.print")}
               </Button>
