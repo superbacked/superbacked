@@ -71,6 +71,10 @@ export type ZxcvbnTranslationKey =
   | "overTrillionYears"
 
 export interface Result extends ZxcvbnResult {
+  // Whether the passphrase holds less than a month against a
+  // million-dollar budget (see computeEasyToBruteForce) — the disclaimer
+  // then says “easy” where it otherwise says “easier”
+  easyToBruteForce: boolean
   entropy: number
   entropyDeterministic: boolean
   fastBase: number
@@ -270,6 +274,25 @@ export const computeStrength = (guesses: number, profile: KdfProfile) => {
   )
 }
 
+// Weak passphrases come in two kinds, for the wording of the disclaimer
+// only — the gate does not tell them apart. On the gate’s own scale (a
+// million-dollar standing budget, priced at the profile the passphrase
+// will stretch under), the gate asks for fifty years: a passphrase that
+// holds at least a month is easier to brute-force than that, and one
+// that holds less than a month is easy. Fed the cheapest known attack,
+// like the gate (see computeStrength)
+export const computeEasyToBruteForce = (
+  guesses: number,
+  profile: KdfProfile
+) => {
+  return (
+    budgetSeconds(
+      guesses,
+      profileRate(millionDollarGuessesPerSecond, profile)
+    ) < month
+  )
+}
+
 const computeBudgetDisplay = (
   guesses: number,
   guessesPerSecond: number
@@ -345,6 +368,10 @@ export default (
   )
   return {
     ...result,
+    easyToBruteForce: computeEasyToBruteForce(
+      Math.min(result.guesses, guesses),
+      profile
+    ),
     entropy: Math.round(entropy),
     entropyDeterministic: wordlistMatch?.exact ?? false,
     fastBase: fast.base,

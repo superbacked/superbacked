@@ -144,6 +144,10 @@ const CreateStandaloneArchiveModal: FunctionComponent<
   // feature moves to a route of its own and the form becomes a page
   const [weakPassphraseDisclaimerOpened, setWeakPassphraseDisclaimerOpened] =
     useState(false)
+  // Which warning the disclaimer shows — apart from whether it is open,
+  // so the text holds while the modal fades
+  const [weakPassphraseEasyToBruteForce, setWeakPassphraseEasyToBruteForce] =
+    useState(false)
   const handleWeakPassphraseAllow = useCallback(() => {
     form.setFieldValue("weakPassphraseAllowedFor", form.values.passphrase)
     // Clears the too-weak error the blocked submission left behind
@@ -249,7 +253,8 @@ const CreateStandaloneArchiveModal: FunctionComponent<
               form.setFieldValue("passphrase", passphrase)
               return passphrase
             }}
-            onWeakPassphrasePrompt={() => {
+            onWeakPassphrasePrompt={(easyToBruteForce) => {
+              setWeakPassphraseEasyToBruteForce(easyToBruteForce)
               setWeakPassphraseDisclaimerOpened(true)
             }}
             onWeakPassphraseReset={handleWeakPassphraseReset}
@@ -297,6 +302,7 @@ const CreateStandaloneArchiveModal: FunctionComponent<
         </form>
       )}
       <WeakPassphraseDisclaimerModal
+        easyToBruteForce={weakPassphraseEasyToBruteForce}
         onAllow={handleWeakPassphraseAllow}
         onEditPassphrase={handleWeakPassphraseEdit}
         opened={weakPassphraseDisclaimerOpened}

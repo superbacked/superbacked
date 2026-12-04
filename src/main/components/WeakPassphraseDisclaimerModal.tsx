@@ -5,6 +5,10 @@ import { useTranslation } from "react-i18next"
 import Modal from "@/src/main/components/Modal"
 
 interface WeakPassphraseDisclaimerModalProps {
+  // Which of the two warnings shows — the wording is the only
+  // difference, both kinds need the same answer (see
+  // computeEasyToBruteForce in src/shared/utilities/zxcvbn.ts)
+  easyToBruteForce: boolean
   onAllow: () => void
   // Also the dismissal (Escape, click outside) — nothing is cancelled,
   // the user returns to the field
@@ -55,7 +59,11 @@ const WeakPassphraseDisclaimerModal: FunctionComponent<
       title={t("components.weakPassphraseDisclaimerModal.weakPassphrase")}
     >
       <Text size="sm">
-        {t("components.weakPassphraseDisclaimerModal.weakPassphraseWarning")}
+        {t(
+          props.easyToBruteForce === true
+            ? "components.weakPassphraseDisclaimerModal.easyToBruteForceWarning"
+            : "components.weakPassphraseDisclaimerModal.easierToBruteForceWarning"
+        )}
       </Text>
       <Space h="xl" />
       <Group justify="flex-end">

@@ -88,8 +88,9 @@ interface PassphraseInputWithStrengthProps extends TextareaProps {
   // Called at every decision point (blur and submit) while the passphrase
   // is weak and not allowed — the enclosing form hosts the disclaimer (see
   // src/main/components/WeakPassphraseDisclaimerModal.tsx) and records
-  // the decision
-  onWeakPassphrasePrompt: () => void
+  // the decision. Carries which of the two warnings the disclaimer
+  // shows (see computeEasyToBruteForce in src/shared/utilities/zxcvbn.ts)
+  onWeakPassphrasePrompt: (easyToBruteForce: boolean) => void
   // Called when the passphrase moves away from the allowed one — the
   // override covers one uninterrupted commit, so editing withdraws it
   // for good and returning to the same text prompts again
@@ -167,14 +168,14 @@ export const PassphraseInputWithStrength = forwardRef<
   // Cancelling records nothing: the disclaimer returns at every decision
   // point until the passphrase is allowed or edited to pass
   const promptWeakPassphrase = useCallback(() => {
-    if (
-      value === "" ||
-      zxcvbn(value, kdfProfile).strength >= minimumPassphraseStrength ||
-      weakPassphraseAllowedFor === value
-    ) {
+    if (value === "" || weakPassphraseAllowedFor === value) {
       return
     }
-    onWeakPassphrasePrompt()
+    const result = zxcvbn(value, kdfProfile)
+    if (result.strength >= minimumPassphraseStrength) {
+      return
+    }
+    onWeakPassphrasePrompt(result.easyToBruteForce)
   }, [kdfProfile, onWeakPassphrasePrompt, value, weakPassphraseAllowedFor])
   useImperativeHandle(
     ref,

@@ -233,7 +233,8 @@
     },
     "weakPassphraseDisclaimerModal": {
       "weakPassphrase": "Phrase de passe faible",
-      "weakPassphraseWarning": "Cette phrase de passe est plus vulnérable aux attaques par force brute — ne l’utilisez pas pour protéger un secret à enjeux élevés.",
+      "easyToBruteForceWarning": "Cette phrase de passe est très vulnérable aux attaques par force brute — ne l’utilisez pas pour protéger un secret à enjeux élevés.",
+      "easierToBruteForceWarning": "Cette phrase de passe est plus vulnérable aux attaques par force brute — ne l’utilisez pas pour protéger un secret à enjeux élevés.",
       "useWeakPassphrase": "Utiliser une phrase de passe faible",
       "change": "Modifier"
     }

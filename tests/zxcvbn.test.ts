@@ -1,8 +1,13 @@
 import assert from "assert"
 import { suite, test } from "node:test"
 
-import { legacyKdfProfile, paranoidKdfProfile } from "@/src/shared/kdfProfiles"
+import {
+  legacyKdfProfile,
+  paranoidKdfProfile,
+  standardKdfProfile,
+} from "@/src/shared/kdfProfiles"
 import zxcvbn, {
+  computeEasyToBruteForce,
   minimumPassphraseStrength,
 } from "@/src/shared/utilities/zxcvbn"
 
@@ -86,6 +91,29 @@ suite("zxcvbn", () => {
     assert.strictEqual(paranoid.fastBase, 13)
     assert.strictEqual(paranoid.strength, 100)
     assert.ok(paranoid.strength >= minimumPassphraseStrength)
+  })
+
+  test("words the disclaimer by a month at a million-dollar budget", () => {
+    // A month at the standard profile’s 12,500 guesses per second is
+    // about 3.3 × 10¹⁰ guesses, and a tenth of that at the paranoid
+    // profile — the guess counts sit well clear of the line on each side
+    assert.strictEqual(computeEasyToBruteForce(1e10, standardKdfProfile), true)
+    assert.strictEqual(computeEasyToBruteForce(1e11, standardKdfProfile), false)
+    assert.strictEqual(computeEasyToBruteForce(1e9, paranoidKdfProfile), true)
+    assert.strictEqual(computeEasyToBruteForce(1e10, paranoidKdfProfile), false)
+    // Both kinds are weak — the gate does not tell them apart
+    const easy = zxcvbn("password")
+    assert.strictEqual(easy.easyToBruteForce, true)
+    assert.ok(easy.strength < minimumPassphraseStrength)
+    const easier = zxcvbn("blast dance visor jog")
+    assert.strictEqual(easier.easyToBruteForce, false)
+    assert.ok(easier.strength < minimumPassphraseStrength)
+    // A passphrase that passes the gate is neither
+    assert.strictEqual(
+      zxcvbn("trace synopsis retake enlarging liftoff snazzy chastity")
+        .easyToBruteForce,
+      false
+    )
   })
 
   test("prices near matches like wordlist words (one edit per word)", () => {

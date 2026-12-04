@@ -233,7 +233,8 @@
     },
     "weakPassphraseDisclaimerModal": {
       "weakPassphrase": "Weak passphrase",
-      "weakPassphraseWarning": "Passphrase is easier to brute-force — do not use it to protect high-stakes secret.",
+      "easyToBruteForceWarning": "Passphrase is easy to brute-force — do not use it to protect high-stakes secret.",
+      "easierToBruteForceWarning": "Passphrase is easier to brute-force — do not use it to protect high-stakes secret.",
       "useWeakPassphrase": "Use weak passphrase",
       "change": "Change"
     }

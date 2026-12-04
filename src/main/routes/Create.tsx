@@ -285,6 +285,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   >(null)
   const [weakPassphraseDisclaimerOpened, setWeakPassphraseDisclaimerOpened] =
     useState(false)
+  // Which warning the disclaimer shows — apart from whether it is open,
+  // so the text holds while the modal fades
+  const [weakPassphraseEasyToBruteForce, setWeakPassphraseEasyToBruteForce] =
+    useState(false)
   const [isCreating, setIsCreating] = useState(false)
   // The YubiKey step appears only when the hardware reports it is awaiting
   // touch (the key is blinking at that exact moment) — no-touch slots
@@ -1313,7 +1317,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             form.setFieldValue(`secrets.${secretIndex}.passphrase`, passphrase)
             return passphrase
           }}
-          onWeakPassphrasePrompt={() => {
+          onWeakPassphrasePrompt={(easyToBruteForce) => {
+            setWeakPassphraseEasyToBruteForce(easyToBruteForce)
             setWeakPassphraseDisclaimerOpened(true)
           }}
           onWeakPassphraseReset={handleWeakPassphraseReset}
@@ -1693,6 +1698,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           title={t("routes.create.removeSecret")}
         />
         <WeakPassphraseDisclaimerModal
+          easyToBruteForce={weakPassphraseEasyToBruteForce}
           onAllow={handleWeakPassphraseAllow}
           onEditPassphrase={handleWeakPassphraseEdit}
           opened={weakPassphraseDisclaimerOpened}
