@@ -414,10 +414,6 @@ export const createWindow = async (): Promise<BrowserWindow> => {
     mainWindow.on("responsive", () => {
       setWindowResponsive(webContentsId, true)
     })
-    // Windows ends the session through its windows rather than through
-    // the app (see the shutdown listener below for the other platforms)
-    mainWindow.on("query-session-end", noteSessionEnding)
-    mainWindow.on("session-end", noteSessionEnding)
     mainWindow.on("close", (event) => {
       // A view that would lose something is asked first — the window
       // closes once it agrees (see src/utilities/ipc/leaveGuard.ts)

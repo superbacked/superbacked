@@ -7,11 +7,11 @@ import { getSenderWebContents } from "@/src/utilities/ipc/handleContext"
 // useLeavePrompt in src/main/components/MenuEvents.tsx) is asked first:
 // its close is held, the window asks, and its answer either closes it
 // or lets it be. Only when the user is the one closing — a system that
-// shuts down or ends the session is never kept waiting for an answer
+// shuts down or restarts is never kept waiting for an answer
 
-// How long a shutdown or session end that was announced counts — one
-// that was called off (another app refused it) must not leave windows
-// closing without asking for the rest of the session
+// How long a shutdown that was announced counts — one that was called
+// off (another app refused it) must not leave windows closing without
+// asking for the rest of the session
 const sessionEndingDuration = 60 * 1000
 
 // Windows that would lose something, by the id of their web contents
@@ -171,8 +171,8 @@ export const clearLeaveGuard = (webContentsId: number): void => {
 }
 
 /**
- * Note that the system is shutting down or ending the session — no
- * window holds its close for a while from then on
+ * Note that the system is shutting down or restarting — no window
+ * holds its close for a while from then on
  */
 export const noteSessionEnding = (): void => {
   sessionEndingAt = Date.now()
