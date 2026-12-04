@@ -509,9 +509,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   // Focus follows what the view shows: a step that changes, or a secret
   // that is added, switched to or removed, takes the control that had
   // the focus away with it, so the focus moves to the new content’s
-  // marked control (the secret field, the print button). A creation
-  // that fails gives the focus back to where it was (see
-  // src/main/utilities/focus.ts)
+  // marked control (the secret field, the print button) — or to the
+  // frame itself, showing on no control, when the field it would go to
+  // is already filled (back to the setup step, next to a secret typed
+  // earlier). A creation that fails gives the focus back to where it
+  // was (see src/main/utilities/focus.ts)
   const frameRef = useFocusOnChange<HTMLDivElement>(
     `${step}:${secretIndex}:${form.values.secrets.length}`
   )

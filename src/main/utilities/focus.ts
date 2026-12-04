@@ -4,6 +4,10 @@ import { RefObject, useEffect, useLayoutEffect, useRef } from "react"
 // to nothing: to what a container marks with `data-autofocus` (the
 // field typing starts in, or the primary button — the mark Mantine’s
 // modals take their initial focus from), else to its first control.
+// A field that already holds a value is the exception: the app cannot
+// tell which field is to be edited, so the focus is parked on the
+// container instead — nothing shows as focused, and Tab starts at the
+// container’s first control.
 
 // A modal’s close button is never where focus is sent (Enter would
 // close the modal) — the class is the one Mantine gives it
@@ -26,8 +30,55 @@ const firstShown = (
   return null
 }
 
+// A field typing goes in (a select shows its choice in one too) that
+// already holds a value — checkboxes and radios always have one, and
+// are not fields in that sense
+const isFilledField = (element: HTMLElement): boolean => {
+  if (element instanceof HTMLTextAreaElement) {
+    return element.value !== ""
+  }
+  if (element instanceof HTMLInputElement) {
+    return (
+      ["checkbox", "radio"].includes(element.type) === false &&
+      element.value !== ""
+    )
+  }
+  return false
+}
+
+// Park the focus on the container itself, so that it is not lost while
+// no control shows as focused. A control of the container that still
+// has the focus keeps it (a switcher being moved through with the arrow
+// keys). The container can take the focus only for as long as it holds
+// it — a click on its background afterwards focuses nothing, as before
+const parkFocus = (container: HTMLElement): void => {
+  const activeElement = document.activeElement
+  if (
+    activeElement !== null &&
+    activeElement !== container &&
+    container.contains(activeElement) === true
+  ) {
+    return
+  }
+  if (container.hasAttribute("tabindex") === false) {
+    container.setAttribute("tabindex", "-1")
+    container.addEventListener(
+      "blur",
+      () => {
+        container.removeAttribute("tabindex")
+      },
+      { once: true }
+    )
+  }
+  // The container is not a control — a ring around it would say it is
+  container.style.outline = "none"
+  container.focus()
+}
+
 /**
- * Focus a container’s marked control, or its first one
+ * Focus a container’s marked control, or its first one — unless that
+ * is a field already holding a value, in which case the focus is
+ * parked on the container
  * @param container element holding the controls
  */
 export const focusContent = (container: null | HTMLElement): void => {
@@ -37,7 +88,14 @@ export const focusContent = (container: null | HTMLElement): void => {
   const target =
     firstShown(container, "[data-autofocus]:not([disabled])") ??
     firstShown(container, controls)
-  target?.focus()
+  if (target === null) {
+    return
+  }
+  if (isFilledField(target) === true) {
+    parkFocus(container)
+    return
+  }
+  target.focus()
 }
 
 /**
