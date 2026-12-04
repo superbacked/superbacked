@@ -1044,13 +1044,13 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   const scannerRef = useRef<ScannerRef>(null)
   // The scanner’s hint, whose “choose” opens the system’s dialog for a
   // block saved as a file — the keyboard’s way to what is otherwise
-  // dropped (see src/main/components/ChooseHint.tsx)
+  // dropped (see src/main/components/ChooseHint.tsx). Shown while the
+  // scanner is idle only: a scan under way takes neither a drop nor a
+  // chosen file, so its hints are plain text
   const scanHint = (
     key:
       | "routes.restore.scanDropOrChooseBlock"
-      | "routes.restore.scanDropOrChooseBlockOrPressEscToCancel"
       | "routes.restore.scanDropOrChooseNextBlock"
-      | "routes.restore.scanDropOrChooseNextBlockOrPressEscToCancel"
   ) => {
     return (
       <ChooseHint
@@ -1060,6 +1060,13 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         }}
       />
     )
+  }
+  // The notification that asks for the next block — the camera scans
+  // on when it is in use, so the hint is the one of a scan under way
+  const nextBlockHint = () => {
+    return scannerRef.current?.isUsingCamera() === true
+      ? t("routes.restore.scanNextBlockOrPressEscToCancel")
+      : scanHint("routes.restore.scanDropOrChooseNextBlock")
   }
   const passphraseRef = useRef<string>("")
   // Slot for YubiKey-protected blocks — persists alongside the passphrase
@@ -1128,7 +1135,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       // Code already computed
       notifications.show({
         id: "scanOrDropNextBlock",
-        message: scanHint("routes.restore.scanDropOrChooseNextBlock"),
+        message: nextBlockHint(),
       })
       scannerRef.current?.clear()
       if (scannerRef.current?.isUsingCamera()) {
@@ -1171,7 +1178,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       ) {
         notifications.show({
           id: "scanOrDropNextBlock",
-          message: scanHint("routes.restore.scanDropOrChooseNextBlock"),
+          message: nextBlockHint(),
         })
         scannerRef.current?.clear()
         if (scannerRef.current?.isUsingCamera()) {
@@ -1465,12 +1472,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           stopOnEscape={true}
           streamingBadge={
             showScanNextBlockBadge === true
-              ? scanHint(
-                  "routes.restore.scanDropOrChooseNextBlockOrPressEscToCancel"
-                )
-              : scanHint(
-                  "routes.restore.scanDropOrChooseBlockOrPressEscToCancel"
-                )
+              ? t("routes.restore.scanNextBlockOrPressEscToCancel")
+              : t("routes.restore.pressEscToCancel")
           }
         />
         <PassphraseModal

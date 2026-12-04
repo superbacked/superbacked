@@ -10,11 +10,17 @@ const InlineActionBadgeContainer = styled.div`
   justify-content: center;
 `
 
+// Above the view it floats over: a hint may hold links (see
+// src/main/components/ChooseHint.tsx), and a full-window layer of the
+// view painted over the badge would take their clicks — the frame that
+// follows it (see src/main/components/Frame.tsx) or the scanner’s
+// centered start button (see src/main/components/Scanner.tsx)
 const FloatingActionBadgeContainer = styled(InlineActionBadgeContainer)`
   position: absolute;
   right: 0;
   bottom: 30px;
   left: 0;
+  z-index: 1;
 `
 
 type ActionBadgeProps = {

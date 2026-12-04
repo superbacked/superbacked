@@ -11,9 +11,7 @@ interface ChooseHintProps {
     | "routes.create.dropOrChooseFileOrFolderToProvisionDetachedArchive"
     | "routes.restore.dropOrChooseArchiveToRestore"
     | "routes.restore.scanDropOrChooseBlock"
-    | "routes.restore.scanDropOrChooseBlockOrPressEscToCancel"
     | "routes.restore.scanDropOrChooseNextBlock"
-    | "routes.restore.scanDropOrChooseNextBlockOrPressEscToCancel"
     | "routes.startScreen.dropOrChooseFileOrFolderToCreateOrRestoreStandaloneArchive"
   // Opens a dialog that takes files and folders alike — given by hints
   // that take both, and used where the system has such a dialog

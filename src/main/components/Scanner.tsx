@@ -172,7 +172,7 @@ class NoDeviceError extends Error {
  * @param autoBeep automatically play confirmation sound when code is detected, defaults to `true`
  * @param autoStart automatically start camera on mount, defaults to `false`
  * @param autoStop automatically stop scanning once code is detected, defaults to `true`
- * @param dropzone enable dropzone, defaults to `false`
+ * @param dropzone enable dropzone (inactive while streaming), defaults to `false`
  * @param badge display badge (optional)
  * @param stopOnEscape stop streaming on Escape and return to the idle state, defaults to `false` — for full-view embeddings only, as in a modal Escape already closes the modal
  * @param streamingBadge badge displayed while streaming instead of `badge` (optional)
@@ -824,7 +824,9 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       <Fragment>
         <Dropzone
           accept={["application/pdf", "image/jpeg"]}
-          active={dropzone}
+          // Not while a scan is under way — the camera has the scanner
+          // then, and the hint shown offers Escape only
+          active={dropzone === true && isStreaming === false}
           maxFiles={1}
           maxSize={1 * 1024 ** 2} // 1 MB
           onDrop={async (files) => {
