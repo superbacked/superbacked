@@ -44,7 +44,7 @@ import PassphraseModal from "@/src/main/components/PassphraseModal"
 import QrCodeModal from "@/src/main/components/QrCodeModal"
 import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
 import { copySecretText } from "@/src/main/utilities/clipboard"
-import { useFocusOnChange } from "@/src/main/utilities/focus"
+import { useFocusOnShow } from "@/src/main/utilities/focus"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import {
   Bip39PassphraseResult,
@@ -859,10 +859,12 @@ const AppletModal: FunctionComponent<AppletModalProps> = (props) => {
   const [linkedMnemonic, setLinkedMnemonic] = useState<null | string>(null)
   // The modal swaps what it shows (a mnemonic, its derived child, the
   // mnemonic linked from a passphrase), and its focus follows — to the
-  // new view’s first action, as the button that led there is gone (see
-  // src/main/utilities/focus.ts)
-  const modalRef = useFocusOnChange<HTMLDivElement>(
-    `${mnemonicView}:${linkedMnemonic !== null}`
+  // new view’s marked action, as the button that led there is gone (see
+  // src/main/utilities/focus.ts). Its initial focus comes with the
+  // modal (see src/main/components/Modal.tsx)
+  const modalRef = useFocusOnShow<HTMLDivElement>(
+    `${mnemonicView}:${linkedMnemonic !== null}`,
+    false
   )
   // Views reset when the modal opens rather than when it closes, which
   // would swap views while it fades out — adjusted while rendering
@@ -1044,11 +1046,12 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   const [showScanNextBlockBadge, setShowScanNextBlockBadge] = useState(false)
   const [secret, setSecret] = useState<null | string>(null)
   const [showSecret, setShowSecret] = useState(false)
-  // Focus follows what the view shows: the result takes it from the
-  // scanner it replaces, and the secret from the button that showed it
-  // — each time the control that had the focus is gone (see
+  // Focus follows what the view shows: the scanner’s start button takes
+  // it as the view opens, the result takes it from the scanner it
+  // replaces, and the secret from the button that showed it — each
+  // time the control that had the focus is gone (see
   // src/main/utilities/focus.ts)
-  const viewRef = useFocusOnChange<HTMLDivElement>(
+  const viewRef = useFocusOnShow<HTMLDivElement>(
     `${secret !== null}:${showSecret}`
   )
   // Closing only flips showAppletModal — the applet survives so content
@@ -1248,6 +1251,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             <Space h="lg" />
             <Button.Group sx={{ display: "inline-block" }}>
               <Button
+                data-autofocus
                 variant="default"
                 onClick={async () => {
                   await copySecretText(secret)
@@ -1372,6 +1376,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           <Container ref={viewRef}>
             <Button.Group sx={{ display: "inline-block" }}>
               <Button
+                data-autofocus
                 variant="default"
                 onClick={async () => {
                   await copySecretText(secret)
@@ -1408,7 +1413,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     }
   } else {
     return (
-      <Container>
+      <Container ref={viewRef}>
         <Scanner
           ref={scannerRef}
           handleCode={(code) => {

@@ -229,7 +229,6 @@ const CreateStandaloneArchiveModal: FunctionComponent<
           }}
         >
           <TextInput
-            data-autofocus
             label={t("components.createStandaloneArchiveModal.filename")}
             placeholder={t(
               "components.createStandaloneArchiveModal.typeFilename"

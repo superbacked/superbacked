@@ -619,6 +619,22 @@ const App = () => {
             body {
               user-select: none;
             }
+            /* A field the app focused while the pointer is in use keeps
+               its resting border — it takes the caret, and shows as
+               focused once a key is pressed or it is clicked (see
+               src/main/utilities/focus.ts). The second selector is for
+               a field whose border is drawn by an element around its
+               input. A field in error keeps the error’s border. The
+               attribute alone decides, with no focus pseudo-class:
+               Mantine’s focused border also comes from :focus-within,
+               which keeps matching while the window is not the active
+               one, when :focus does not */
+            .mantine-Input-wrapper:not([data-error])
+              .mantine-Input-input[data-quiet-focus],
+            .mantine-Input-wrapper:not([data-error])
+              .mantine-Input-input:has([data-quiet-focus]) {
+              --input-bd: var(--sb-border);
+            }
           `}
         />
         <TitleBar />

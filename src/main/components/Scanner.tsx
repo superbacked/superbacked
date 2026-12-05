@@ -48,7 +48,10 @@ const minVideoHeight = 720
 const maxVideoWidth = 1920
 const maxVideoHeight = 1080
 
+// Holds the focus while none of its controls asks for it, so it shows
+// no focus ring (see src/main/components/Frame.tsx)
 const Container = styled.div`
+  outline: none;
   position: absolute;
   top: 0;
   left: 0;
@@ -673,8 +676,8 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   // Focus follows what the scanner shows: the source settings take it
   // when they open, and the start button takes it back when they close
   // or a scan is stopped — the control that had it is gone each time
-  // (see src/main/utilities/focus.ts). Not on arrival: the scanner
-  // takes no focus until asked
+  // (see src/main/utilities/focus.ts). Not as the scanner first shows:
+  // that is for the view or modal holding it to decide
   const settingsRef = useRef<HTMLDivElement>(null)
   const startButtonRef = useRef<HTMLButtonElement>(null)
   const shownRef = useRef<null | string>(null)
@@ -735,7 +738,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     }
     return (
       <Fragment>
-        <Container ref={settingsRef}>
+        <Container ref={settingsRef} tabIndex={-1}>
           {/* Laid out like every other form. The scanner’s container
               fills its parent edge to edge, the parent’s padding
               included (it is positioned, as the camera view must reach

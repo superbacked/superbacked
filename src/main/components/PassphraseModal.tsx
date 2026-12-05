@@ -144,7 +144,6 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
       ) : (
         <form noValidate onSubmit={form.onSubmit(handleUnlock)} ref={formRef}>
           <PasswordInput
-            data-autofocus
             disabled={props.isUnlocking}
             label={t("common.passphrase")}
             placeholder={t("common.typePassphrase")}

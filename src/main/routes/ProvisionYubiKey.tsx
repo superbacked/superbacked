@@ -32,7 +32,7 @@ import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
 import { copySecretText } from "@/src/main/utilities/clipboard"
 import {
   focusFirstInvalidField,
-  useFocusOnChange,
+  useFocusOnShow,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { startScreenPath } from "@/src/main/utilities/routes"
@@ -124,10 +124,15 @@ const ProvisionYubiKey: FunctionComponent = () => {
   const [isProvisioning, setIsProvisioning] = useState(false)
   const [touchAwaited, setTouchAwaited] = useState(false)
   const [result, setResult] = useState<null | Result>(null)
-  // Focus follows what the view shows: the result takes it from the
-  // form it replaces, and provisioning that fails gives it back to
-  // where it was (see src/main/utilities/focus.ts)
-  const frameRef = useFocusOnChange<HTMLDivElement>(String(result !== null))
+  // Focus follows what the view shows: the form takes it as the view
+  // opens, or once the host exposure warning is answered when that
+  // shows first, and the result takes it from the form it replaces.
+  // Provisioning that fails gives it back to where it was (see
+  // src/main/utilities/focus.ts)
+  const frameRef = useFocusOnShow<HTMLDivElement>(
+    `${hostExposureConfirmed}:${result !== null}`,
+    hostExposureConfirmed
+  )
   useRestoreFocusAfter(isProvisioning)
   // The secret the generator gave, if any, and whether it has been kept
   // somewhere else since (provisioned to another YubiKey) — a generated
@@ -404,6 +409,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
         <Group justify="center">
           <Button.Group>
             <Button
+              data-autofocus
               onClick={async () => {
                 await copySecretText(result.secret)
               }}
@@ -524,7 +530,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
     )
   }
   return (
-    <Frame ref={frameRef}>
+    <Frame ref={frameRef} tabIndex={-1}>
       {content}
       {/* Same touch step as the create route — shown while the hardware
           is awaiting touch, dismissed by the touch itself (or its

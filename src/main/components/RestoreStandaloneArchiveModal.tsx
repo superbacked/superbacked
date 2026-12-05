@@ -152,7 +152,6 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
       ) : (
         <form noValidate onSubmit={form.onSubmit(handleRestore)} ref={formRef}>
           <PasswordInput
-            data-autofocus
             disabled={props.isUnlocking}
             label={t("common.passphrase")}
             placeholder={t("common.typePassphrase")}

@@ -1,4 +1,5 @@
 import {
+  FocusTrap,
   Modal as MantineModal,
   ModalProps as MantineModalProps,
 } from "@mantine/core"
@@ -13,6 +14,7 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { useCloseUtilityModal } from "@/src/main/components/ModalLayers"
+import { focusModalContent } from "@/src/main/utilities/focus"
 import { ModalLayer, layers } from "@/src/main/utilities/layers"
 
 // The layer is the only way to place a modal, so the number Mantine
@@ -148,7 +150,22 @@ const Modal: FunctionComponent<ModalProps> = (props) => {
       }}
       closeOnEscape={modalProps.closeOnEscape !== false && inFront === true}
       zIndex={zIndex ?? layers[layer]}
-    />
+    >
+      {/* Where a modal’s initial focus is decided. Mantine’s focus trap
+          focuses the first element marked `data-autofocus` as it
+          activates — this one, not shown — and the focus goes on from
+          here by the rule every view follows, or stays parked here
+          (see src/main/utilities/focus.ts). A trap held off until the
+          window has the focus holds this off too (see
+          src/main/utilities/windowFocus.ts) */}
+      <FocusTrap.InitialFocus
+        data-focus-park
+        onFocus={(event) => {
+          focusModalContent(event.currentTarget)
+        }}
+      />
+      {modalProps.children}
+    </MantineModal>
   )
 }
 

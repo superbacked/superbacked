@@ -65,7 +65,7 @@ import {
 } from "@/src/main/utilities/concealedSecrets"
 import {
   focusFirstInvalidField,
-  useFocusOnChange,
+  useFocusOnShow,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
@@ -506,22 +506,23 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   // there is to lose is the blocks themselves, which exist nowhere but
   // in this view until they are printed or saved — and with them the
   // only way into detached archives already written
-  // Focus follows what the view shows: a step that changes, or a secret
-  // that is added, switched to or removed, takes the control that had
-  // the focus away with it, so the focus moves to the new content’s
-  // marked control (the secret field, the print button) — or to the
-  // frame itself, showing on no control, when the field it would go to
-  // is already filled (back to the setup step, next to a secret typed
-  // earlier). A creation that fails gives the focus back to where it
-  // was (see src/main/utilities/focus.ts)
-  const frameRef = useFocusOnChange<HTMLDivElement>(
+  // Focus follows what the view shows — as it opens, and as a step
+  // changes or a secret is added, switched to or removed, which takes
+  // the control that had the focus away. It goes to the first required
+  // field still empty or to the marked button, else to the frame, when
+  // nothing is left to fill in. A creation that fails gives the focus
+  // back to where it was (see src/main/utilities/focus.ts)
+  const frameRef = useFocusOnShow<HTMLDivElement>(
     `${step}:${secretIndex}:${form.values.secrets.length}`
   )
   useRestoreFocusAfter(isCreating)
   // The print modal swaps what it shows (the print options, then the
-  // two steps that determine the scale), and its focus follows too
-  const printModalRef = useFocusOnChange<HTMLDivElement>(
-    `${determineScaleMode}:${determineScaleStep}`
+  // two steps that determine the scale), and its focus follows too —
+  // its initial focus comes with the modal (see
+  // src/main/components/Modal.tsx)
+  const printModalRef = useFocusOnShow<HTMLDivElement>(
+    `${determineScaleMode}:${determineScaleStep}`,
+    false
   )
   const previewing = step === "preview"
   const blockset = qrs.length > 1
@@ -1152,7 +1153,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       }
     }
     return (
-      <Frame ref={frameRef}>
+      // Focusable so the focus can be parked on it when the step is
+      // returned to (see src/main/utilities/focus.ts)
+      <Frame ref={frameRef} tabIndex={-1}>
         <Select
           comboboxProps={{ keepMounted: false }}
           label={t("routes.create.backupType")}
@@ -1217,7 +1220,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           autosize
           blockUsage={blockUsage}
           blockset={isBlockset}
-          data-autofocus
           disabled={isCreating}
           label={t("routes.create.secret")}
           // Three lines hold a 24-word mnemonic at the minimum window
@@ -1951,11 +1953,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 <Space h="md" />
                 <NumberInput
                   allowNegative={false}
-                  data-autofocus
                   decimalScale={2}
                   hideControls
                   label={t("routes.create.width")}
                   min={0}
+                  required
                   value={measuredWidth}
                   onChange={setMeasuredWidth}
                   onKeyDown={(event) => {
@@ -1994,10 +1996,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               <Select
                 comboboxProps={{ keepMounted: false }}
                 data={printerData}
-                data-autofocus={printReady === false ? true : undefined}
                 label={t("routes.create.printer")}
                 maxDropdownHeight={240}
                 placeholder={`${t("routes.create.selectPrinter")}…`}
+                required
                 value={selectedPrinter}
                 onChange={(value) => {
                   if (value) {
@@ -2012,6 +2014,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 disabled={!selectedPrinter || supportedPaperSizes.length === 0}
                 label={t("routes.create.paper")}
                 placeholder={`${t("routes.create.selectPaper")}…`}
+                required
                 data={paperSizeOptions
                   .filter((option) =>
                     supportedPaperSizes.includes(option.value)

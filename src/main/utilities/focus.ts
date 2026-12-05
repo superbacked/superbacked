@@ -1,56 +1,168 @@
 import { RefObject, useEffect, useLayoutEffect, useRef } from "react"
 
-// Where keyboard focus goes when the app moves it, so it never falls
-// to nothing: to what a container marks with `data-autofocus` (the
-// field typing starts in, or the primary button — the mark Mantine’s
-// modals take their initial focus from), else to its first control.
-// A field that already holds a value is the exception: the app cannot
-// tell which field is to be edited, so the focus is parked on the
-// container instead — nothing shows as focused, and Tab starts at the
-// container’s first control.
+// Where keyboard focus goes when the app moves it, and whether it
+// shows — two questions, answered apart.
+//
+// Where, by what is known, most certain first:
+//
+// - the app names the control: the field a failed validation found at
+//   fault, or the control that had the focus before work disabled it
+// - the code marks it with `data-autofocus` (the mark Mantine’s modals
+//   take their initial focus from): the answer where it cannot be
+//   inferred — a view’s primary button, a field that takes the focus
+//   whatever it holds
+// - else the first field that needs attention: enabled, required and
+//   empty
+// - else none: the focus is parked where it shows on no control, and
+//   Tab goes on to the first one
+//
+// Whether it shows follows how the app is being used. With the keyboard
+// the focused control is outlined, as ever. With the pointer a field
+// the app focused takes the caret without the outline, so nothing looks
+// chosen that was not — until a key is pressed, as the keyboard then
+// acts on that field and it has to show, or the field is clicked.
+// Buttons need no help: the browser already outlines them for the
+// keyboard only.
 
-// A modal’s close button is never where focus is sent (Enter would
-// close the modal) — the class is the one Mantine gives it
+// Whether the last thing used was the keyboard. Keys held for a
+// shortcut do not count, as they act on the app, not on a control
+let keyboardUsed = false
+
+// The field focused without its outline, if any
+let quietField: null | HTMLElement = null
+
+const showOutline = (): void => {
+  if (quietField !== null) {
+    quietField.removeAttribute("data-quiet-focus")
+    quietField = null
+  }
+}
+
+// The field is quiet for as long as it keeps the focus. Focus leaving
+// the window (switching apps) is not the field losing it: the field has
+// it again when the window does. The listener stays on a field once
+// added (adding it again does nothing) and only acts for the quiet one
+const handleFieldBlur = (event: FocusEvent): void => {
+  if (event.currentTarget !== quietField || document.hasFocus() === false) {
+    return
+  }
+  showOutline()
+}
+
+window.addEventListener(
+  "keydown",
+  (event) => {
+    if (
+      event.altKey === true ||
+      event.ctrlKey === true ||
+      event.metaKey === true ||
+      ["Alt", "Control", "Meta", "Shift"].includes(event.key) === true
+    ) {
+      return
+    }
+    keyboardUsed = true
+    showOutline()
+  },
+  true
+)
+
+window.addEventListener(
+  "pointerdown",
+  (event) => {
+    keyboardUsed = false
+    // A click on the field itself asks for it. A click elsewhere either
+    // takes the focus from it, which ends the quiet too, or leaves it
+    // as it is (the title bar, a button that keeps the focus in place)
+    if (
+      quietField !== null &&
+      event.target instanceof Node &&
+      quietField.contains(event.target) === true
+    ) {
+      showOutline()
+    }
+  },
+  true
+)
+
+// A modal’s close button is never where focus is sent while the modal
+// has anything else (Enter would close the modal) — the class is the
+// one Mantine gives it
 const controls =
   'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]):not(.mantine-Modal-close), [tabindex]:not([tabindex="-1"])'
 
+// The mark, on a control that can take the focus — the element a modal
+// parks the focus on carries it too (for Mantine), and is not a control
+const marked = "[data-autofocus]:not([disabled]):not([data-focus-park])"
+
+// Fields that have to be filled in. A select is one: it shows its
+// choice in an input, which carries the attribute
+const requiredFields =
+  'input[required]:not([disabled]):not([type="hidden"]), textarea[required]:not([disabled])'
+
 // Content kept in the page but not shown (a view hidden while another
 // takes its place) has no box, and cannot take the focus
+const allShown = <T extends HTMLElement = HTMLElement>(
+  container: HTMLElement,
+  selector: string
+): T[] => {
+  return Array.from(container.querySelectorAll<T>(selector)).filter(
+    (element) => {
+      return element.getClientRects().length > 0
+    }
+  )
+}
+
 const firstShown = (
   container: HTMLElement,
   selector: string
 ): null | HTMLElement => {
-  for (const element of Array.from(
-    container.querySelectorAll<HTMLElement>(selector)
-  )) {
-    if (element.getClientRects().length > 0) {
-      return element
+  return allShown(container, selector)[0] ?? null
+}
+
+// A checkbox or a radio is an input, but not a field to fill in
+const isField = (element: HTMLElement): boolean => {
+  if (element instanceof HTMLTextAreaElement) {
+    return true
+  }
+  return (
+    element instanceof HTMLInputElement &&
+    ["checkbox", "radio"].includes(element.type) === false
+  )
+}
+
+// The first field that needs attention: required and still empty
+const firstFieldToFill = (container: HTMLElement): null | HTMLElement => {
+  const fields = allShown<HTMLInputElement | HTMLTextAreaElement>(
+    container,
+    requiredFields
+  )
+  for (const field of fields) {
+    if (isField(field) === true && field.value === "") {
+      return field
     }
   }
   return null
 }
 
-// A field typing goes in (a select shows its choice in one too) that
-// already holds a value — checkboxes and radios always have one, and
-// are not fields in that sense
-const isFilledField = (element: HTMLElement): boolean => {
-  if (element instanceof HTMLTextAreaElement) {
-    return element.value !== ""
+// Focus a control the way the app is being used: a field takes the
+// caret without the outline while the pointer is in use (see
+// src/main/App.tsx for the style the attribute switches)
+const focusControl = (element: HTMLElement): void => {
+  showOutline()
+  if (keyboardUsed === false && isField(element) === true) {
+    element.setAttribute("data-quiet-focus", "")
+    element.addEventListener("blur", handleFieldBlur)
+    quietField = element
   }
-  if (element instanceof HTMLInputElement) {
-    return (
-      ["checkbox", "radio"].includes(element.type) === false &&
-      element.value !== ""
-    )
-  }
-  return false
+  element.focus()
 }
 
-// Park the focus on the container itself, so that it is not lost while
-// no control shows as focused. A control of the container that still
-// has the focus keeps it (a switcher being moved through with the arrow
-// keys). The container can take the focus only for as long as it holds
-// it — a click on its background afterwards focuses nothing, as before
+// Park the focus where it shows on no control, so that it is not lost:
+// on the container when it can take the focus (one rendered with
+// `tabIndex={-1}`, see src/main/components/Frame.tsx), else on the
+// element a modal holds for that (see src/main/components/Modal.tsx).
+// A control of the container that still has the focus keeps it (a
+// switcher being moved through with the arrow keys)
 const parkFocus = (container: HTMLElement): void => {
   const activeElement = document.activeElement
   if (
@@ -60,48 +172,60 @@ const parkFocus = (container: HTMLElement): void => {
   ) {
     return
   }
-  if (container.hasAttribute("tabindex") === false) {
-    container.setAttribute("tabindex", "-1")
-    container.addEventListener(
-      "blur",
-      () => {
-        container.removeAttribute("tabindex")
-      },
-      { once: true }
-    )
+  if (container.hasAttribute("tabindex") === true) {
+    container.focus()
+    return
   }
-  // The container is not a control — a ring around it would say it is
-  container.style.outline = "none"
-  container.focus()
+  container.querySelector<HTMLElement>("[data-focus-park]")?.focus()
 }
 
 /**
- * Focus a container’s marked control, or its first one — unless that
- * is a field already holding a value, in which case the focus is
- * parked on the container
+ * Focus what a container’s content asks for: its marked control, else
+ * its first required field still empty, else nothing — the focus is
+ * then parked
  * @param container element holding the controls
  */
 export const focusContent = (container: null | HTMLElement): void => {
   if (container === null) {
     return
   }
-  const target =
-    firstShown(container, "[data-autofocus]:not([disabled])") ??
-    firstShown(container, controls)
+  const target = firstShown(container, marked) ?? firstFieldToFill(container)
   if (target === null) {
-    return
-  }
-  if (isFilledField(target) === true) {
     parkFocus(container)
     return
   }
-  target.focus()
+  focusControl(target)
+}
+
+/**
+ * Give a modal’s content the focus by the same rule as a view’s, from
+ * the element Mantine’s focus trap hands the modal’s initial focus to
+ * (see src/main/components/Modal.tsx). One addition: a modal with
+ * nothing but its close button gives it the focus, so Enter dismisses
+ * a message that has no other answer
+ * @param park element the trap focused, first in the modal’s body
+ */
+export const focusModalContent = (park: HTMLElement): void => {
+  const body = park.parentElement
+  if (body === null) {
+    return
+  }
+  if (firstShown(body, controls) === null) {
+    park
+      .closest(".mantine-Modal-content")
+      ?.querySelector<HTMLElement>(".mantine-Modal-close")
+      ?.focus()
+    return
+  }
+  focusContent(body)
 }
 
 /**
  * Focus the first field a failed validation found at fault, so the
  * caret is where the correction goes — wherever the focus was when the
- * form was submitted, the button that was clicked included.
+ * form was submitted, the button that was clicked included. The field
+ * shows its focus however the app is being used: it is the answer to
+ * what was just asked.
  *
  * One exception: a passphrase that is too weak is not a fault to
  * correct but a question to answer (see
@@ -129,23 +253,39 @@ export const focusFirstInvalidField = (
 }
 
 /**
- * Move focus into a container whenever what it shows changes — a step,
- * a secret, the content of a modal. The control that had the focus is
- * gone with the content it was part of, and focus would otherwise fall
- * to the page. Not on arrival: a view takes no focus until asked
+ * Move focus into a container when it first shows and whenever what it
+ * shows changes — a view arrived at, a step, a secret, the content of a
+ * modal. The control that had the focus is gone with the content it was
+ * part of, and focus would otherwise fall to the page. Arriving and
+ * changing follow one rule, so a form is as ready to fill in when its
+ * view opens as when a step leads to it.
+ *
+ * A container that something else covers or focuses as it first shows
+ * leaves arrival out: a modal’s initial focus comes through its focus
+ * trap, and a view under a modal has nothing to focus until the modal
+ * is answered (which then counts as a change, when the key says so)
  * @param key names what the container shows
+ * @param onArrival focus when the container first shows, defaults to `true`
  * @returns ref for the container
  */
-export const useFocusOnChange = <T extends HTMLElement>(
-  key: string
+export const useFocusOnShow = <T extends HTMLElement>(
+  key: string,
+  onArrival = true
 ): RefObject<null | T> => {
   const containerRef = useRef<null | T>(null)
-  const keyRef = useRef(key)
+  const keyRef = useRef<null | string>(null)
   useEffect(() => {
-    if (keyRef.current !== key) {
+    if (keyRef.current === null) {
+      keyRef.current = key
+      if (onArrival === true) {
+        focusContent(containerRef.current)
+      }
+    } else if (keyRef.current !== key) {
       keyRef.current = key
       focusContent(containerRef.current)
     }
+    // Arrival is decided once, as the container first shows
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return containerRef
 }
@@ -155,7 +295,7 @@ export const useFocusOnChange = <T extends HTMLElement>(
  * work it started runs, which takes the focus from it, and without
  * this a failed attempt would leave nothing focused beside the field
  * to correct. When the control is gone (the form was replaced
- * meanwhile), the container’s marked control takes the focus instead
+ * meanwhile), the container’s content takes the focus instead
  * @param busy work is under way
  * @param containerRef container to fall back on
  */

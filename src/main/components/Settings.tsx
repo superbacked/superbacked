@@ -69,7 +69,6 @@ const Settings: FunctionComponent = () => {
           keepMounted: false,
           zIndex: layers.utilityPopover,
         }}
-        data-autofocus
         data={clipboardClearSecondsOptions.map((seconds) => ({
           label: `${seconds} ${t("components.settings.seconds")}`,
           value: String(seconds),
