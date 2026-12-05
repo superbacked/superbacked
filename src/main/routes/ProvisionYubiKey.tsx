@@ -129,9 +129,11 @@ const ProvisionYubiKey: FunctionComponent = () => {
   // where it was (see src/main/utilities/focus.ts)
   const frameRef = useFocusOnChange<HTMLDivElement>(String(result !== null))
   useRestoreFocusAfter(isProvisioning)
-  // The secret the generator gave, if any, and whether it has been taken
-  // out of this view since — a generated secret exists nowhere but here
-  // and on the YubiKey, which cannot give it back
+  // The secret the generator gave, if any, and whether it has been kept
+  // somewhere else since (provisioned to another YubiKey) — a generated
+  // secret exists nowhere but here and on the YubiKey, which cannot
+  // give it back. Copying does not count: the clipboard is cleared
+  // after a delay, and nothing says the secret was pasted anywhere
   const [generatedSecret, setGeneratedSecret] = useState<null | string>(null)
   const [secretKept, setSecretKept] = useState(false)
   // Leaving the route asks first while anything is not yet on a YubiKey
@@ -139,15 +141,19 @@ const ProvisionYubiKey: FunctionComponent = () => {
   // counts, the slot included. A restored secret is an initial value the
   // form does not see as a change, so it counts on its own. Once the
   // YubiKey is provisioned, leaving asks only when the secret would be
-  // lost for good: one generated here that was neither copied nor sent
-  // on to be backed up (a typed or restored secret came from somewhere
-  // that still has it)
+  // lost for good: one generated here that was neither sent on to be
+  // backed up nor provisioned to another YubiKey (a typed or restored
+  // secret came from somewhere that still has it). The prompt says
+  // which of the two it is, like the one on the create view (see
+  // src/main/routes/Create.tsx)
   useLeavePrompt(
     result === null
       ? restoredSecret !== null || form.isDirty() === true
       : result.secret === generatedSecret && secretKept === false,
     "routes.provisionYubiKey.discardSecret",
-    "routes.provisionYubiKey.discardSecretDescription"
+    result === null
+      ? "routes.provisionYubiKey.discardSecretDescription"
+      : "routes.provisionYubiKey.discardProvisionedSecretDescription"
   )
   // The flow belongs to this view: once the view is left, nothing more
   // is sent to the YubiKey. A write already sent cannot be taken back —
@@ -211,9 +217,10 @@ const ProvisionYubiKey: FunctionComponent = () => {
   // The hardware flow, shared by the form and by provisioning another
   // YubiKey from the result step — the latter reuses the secret and slot
   // just written, so a key not yet swapped meets the overwrite
-  // confirmation rather than a silent rewrite
+  // confirmation rather than a silent rewrite. Once it succeeds the
+  // secret is on two keys, and counts as kept
   const provision = useCallback(
-    async (secret: string, slot: Slot) => {
+    async (secret: string, slot: Slot, another: boolean) => {
       setError(null)
       setIsProvisioning(true)
       setTouchAwaited(false)
@@ -277,6 +284,9 @@ const ProvisionYubiKey: FunctionComponent = () => {
           return
         }
         setDefaultSlot(slot === 1 ? "1" : "2")
+        if (another === true) {
+          setSecretKept(true)
+        }
         // The key has answered, so the touch prompt ends here — the button
         // that started the work keeps spinning through the model read,
         // which the key answers slowly right after a write
@@ -311,14 +321,15 @@ const ProvisionYubiKey: FunctionComponent = () => {
     }
     void provision(
       normalizeYubiKeySecret(form.values.secret),
-      form.values.slot === "1" ? 1 : 2
+      form.values.slot === "1" ? 1 : 2,
+      false
     )
   }, [form, provision])
   const provisionAnother = useCallback(() => {
     if (result === null) {
       return
     }
-    void provision(result.secret, result.slot)
+    void provision(result.secret, result.slot, true)
   }, [provision, result])
   const backUpSecret = useCallback(() => {
     if (result === null) {
@@ -395,7 +406,6 @@ const ProvisionYubiKey: FunctionComponent = () => {
             <Button
               onClick={async () => {
                 await copySecretText(result.secret)
-                setSecretKept(true)
               }}
               variant="default"
             >
