@@ -6,7 +6,6 @@ import {
   Group,
   Mark,
   NumberInput,
-  Popover,
   RingProgress,
   SegmentedControl,
   Space,
@@ -71,111 +70,75 @@ const Container = styled(Frame)`
 
 interface SmartMarkProps {
   children: ReactNode
-  // Type of the highlighted value (the applet modal’s title), shown on
-  // hover so users know what was recognised before opening it
-  label: string
   onOpen: () => void
 }
 
 // A highlighted value of the secret that opens its applet modal — a
 // button in everything but element (a button cannot wrap across lines
 // like the text it highlights), so it takes focus and opens on Enter or
-// Space as well as on click. Hovering names the type and says more is a
-// click away — restoring is rare, so the hint never grows stale. The
-// popover shares the surface and title treatment of the
-// passphrase-strength and block-capacity popovers and ignores the
-// pointer (nothing in it is interactive). It follows hover only, as
-// focus returns to the highlight when the modal closes and would leave
-// the popover stuck open
+// Space as well as on click. The pointer cursor and the highlight
+// darkening on hover say it can be clicked, and the modal’s title names
+// what was recognised — nothing pops up over the secret being read
 const SmartMark: FunctionComponent<SmartMarkProps> = (props) => {
-  const { t } = useTranslation()
   const theme = useMantineTheme()
-  const [hovered, setHovered] = useState(false)
-  const open = () => {
-    // The modal’s overlay covers the highlight without the pointer
-    // leaving it, so the popover closes here
-    setHovered(false)
-    props.onOpen()
-  }
   return (
-    <Popover opened={hovered} position="bottom" withArrow>
-      <Popover.Target>
-        <Mark
-          onClick={() => {
-            // The secret is selectable (selections can be shown as QR
-            // code) — a click that ends a selection drag inside the
-            // highlight is not a request to open the applet
-            const selection = document.getSelection()
-            if (selection !== null && selection.toString() !== "") {
-              return
-            }
-            open()
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault()
-              open()
-            }
-          }}
-          onMouseEnter={() => {
-            setHovered(true)
-          }}
-          onMouseLeave={() => {
-            setHovered(false)
-          }}
-          role="button"
-          sx={{
-            backgroundColor: rgba(theme.colors.pink[8], 0.35),
-            // A highlight wrapped over several lines leaves a gap
-            // between its lines (the line box is taller than the text),
-            // where the pointer would leave the highlight and close the
-            // popover. Vertical padding — which never moves lines of an
-            // inline element — extends the hover and click area across
-            // the gap, while the background stays clipped to the text
-            backgroundClip: "content-box",
-            paddingBlock: 3,
-            // Layout-neutral rounding — wrapped highlights round only
-            // their true start and end (box-decoration-break: slice).
-            // The vertical radius grows by the padding, as the clipped
-            // background’s corners shrink by it
-            borderRadius:
-              "var(--mantine-radius-sm) / calc(var(--mantine-radius-sm) + 3px)",
-            color: "var(--mantine-color-gradient-0)",
-            cursor: "pointer",
-            overflowWrap: "anywhere",
-            whiteSpace: "pre-wrap",
-            transition: "background-color 100ms ease",
-            "&:hover": {
-              backgroundColor: rgba(theme.colors.pink[8], 0.7),
-            },
-            // The focus ring follows the padded box, which would leave
-            // it looser above and below than at the sides — the padding
-            // only serves the pointer, so it steps aside (and the
-            // radius with it) while the keyboard holds focus
-            "&:focus-visible": {
-              borderRadius: "var(--mantine-radius-sm)",
-              outline: "2px solid var(--mantine-primary-color-filled)",
-              outlineOffset: 2,
-              paddingBlock: 0,
-            },
-          }}
-          tabIndex={0}
-        >
-          {props.children}
-        </Mark>
-      </Popover.Target>
-      <Popover.Dropdown sx={{ pointerEvents: "none" }}>
-        <Text fw="bold" size="sm" ta="center" variant="signatureGradient">
-          {props.label}
-        </Text>
-        {/* A breath between type and hint — two lines of different
-            sizes read as one block when stacked flush */}
-        <Space h="xs" />
-        <Text c="dimmed" size="xs" ta="center">
-          {t("routes.restore.clickForOptions")}
-        </Text>
-      </Popover.Dropdown>
-    </Popover>
+    <Mark
+      onClick={() => {
+        // The secret is selectable (selections can be shown as QR
+        // code) — a click that ends a selection drag inside the
+        // highlight is not a request to open the applet
+        const selection = document.getSelection()
+        if (selection !== null && selection.toString() !== "") {
+          return
+        }
+        props.onOpen()
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault()
+          props.onOpen()
+        }
+      }}
+      role="button"
+      sx={{
+        backgroundColor: rgba(theme.colors.pink[8], 0.35),
+        // A highlight wrapped over several lines leaves a gap between
+        // its lines (the line box is taller than the text), where the
+        // pointer would leave the highlight. Vertical padding — which
+        // never moves lines of an inline element — extends the hover
+        // and click area across the gap, while the background stays
+        // clipped to the text
+        backgroundClip: "content-box",
+        paddingBlock: 3,
+        // Layout-neutral rounding — wrapped highlights round only
+        // their true start and end (box-decoration-break: slice).
+        // The vertical radius grows by the padding, as the clipped
+        // background’s corners shrink by it
+        borderRadius:
+          "var(--mantine-radius-sm) / calc(var(--mantine-radius-sm) + 3px)",
+        color: "var(--mantine-color-gradient-0)",
+        cursor: "pointer",
+        overflowWrap: "anywhere",
+        whiteSpace: "pre-wrap",
+        transition: "background-color 100ms ease",
+        "&:hover": {
+          backgroundColor: rgba(theme.colors.pink[8], 0.7),
+        },
+        // The focus ring follows the padded box, which would leave
+        // it looser above and below than at the sides — the padding
+        // only serves the pointer, so it steps aside (and the
+        // radius with it) while the keyboard holds focus
+        "&:focus-visible": {
+          borderRadius: "var(--mantine-radius-sm)",
+          outline: "2px solid var(--mantine-primary-color-filled)",
+          outlineOffset: 2,
+          paddingBlock: 0,
+        },
+      }}
+      tabIndex={0}
+    >
+      {props.children}
+    </Mark>
   )
 }
 
@@ -843,8 +806,7 @@ const TotpApplet: FunctionComponent<TotpAppletProps> = (props) => {
   )
 }
 
-// What a highlight is called — on hover and as the title of its applet
-// modal
+// What a highlight is called — the title of its applet modal
 const appletTitles: Record<Result["type"], TranslationKey> = {
   bip39Mnemonic: "routes.restore.bip39Mnemonic",
   bip39Passphrase: "routes.restore.bip39Passphrase",
@@ -1246,7 +1208,6 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               lineNodes.push(
                 <SmartMark
                   key={`line-node-${lineNodes.length}`}
-                  label={t(appletTitles[result.type])}
                   onOpen={() => {
                     setApplet({ mnemonics: bip39Mnemonics, result: result })
                     setShowAppletModal(true)

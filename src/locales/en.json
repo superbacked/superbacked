@@ -398,7 +398,6 @@
       "bip39Mnemonic": "BIP39 mnemonic",
       "bip39Passphrase": "BIP39 passphrase",
       "blockRequiresNewerVersion": "Block requires a newer version of Superbacked",
-      "clickForOptions": "Click for options",
       "couldNotRestoreDetachedArchive": "Could not restore detached archive",
       "couldNotUnlockBlock": "Could not unlock block",
       "couldNotUnlockBlockYubiKey": "Could not unlock block — wrong passphrase, YubiKey or slot",
