@@ -39,7 +39,7 @@ A portable tar archive of the files and folders is encrypted using AES-256-GCM a
 - **Indistinguishability** — every byte of the file is ciphertext or random cryptographic metadata, indistinguishable from random data
 - **Portability** — the tar container omits system-specific metadata and preserves file names, sizes and permissions, so archives restore across platforms
 
-Verification follows extraction: AES-256-GCM authenticates the whole stream, so restoration streams decrypted content to disk and the tag verdict lands only at end of stream. A tampered archive is always detected and reported, but its content has already been written — delete the output of a failed restore.
+Verification follows extraction: AES-256-GCM authenticates the whole stream, so restoration streams decrypted content to disk and the tag verdict lands only at end of stream. A tampered archive is always detected and reported, but its content has already been written — delete the output of a failed or interrupted restore.
 
 ## Key derivation
 
@@ -132,20 +132,21 @@ Restoration discovers the version and KDF profile by trial, newest profile first
 
 ## Creation workflow
 
-With the app on its home view:
+With the app on its start screen:
 
-1. Drag and drop files and/or folders.
-2. Click “Create standalone archive…”.
-3. Enter a filename and passphrase — and optionally enable “[Protect with YubiKey](#yubikey-second-factor)”.
-4. Click “Create”.
-5. Choose where to save the standalone archive.
-6. The app creates, encrypts and saves the standalone archive using the `.superbacked` extension.
+1. Drag and drop or choose files and/or folders.
+2. Click “Continue”.
+3. Click “Create standalone archive…”.
+4. Enter a filename and passphrase — and optionally enable “[Protect with YubiKey](#yubikey-second-factor)”.
+5. Click “Create”.
+6. Choose where to save the standalone archive — when an archive of the same name exists there, click “Replace” to replace it.
+7. The app creates, encrypts and saves the standalone archive using the `.superbacked` extension.
 
 ## Restoration workflow
 
-With the app on its home view — standalone archives are created and restored from the same screen:
+With the app on its start screen — standalone archives are created and restored from the same screen:
 
-1. Drag and drop the standalone archive.
+1. Drag and drop or choose the standalone archive.
 2. Enter the passphrase — enabling “Protected with YubiKey” for [YubiKey-protected](#yubikey-second-factor) archives.
 3. Click “Restore”.
 4. Choose where to save the standalone archive content.

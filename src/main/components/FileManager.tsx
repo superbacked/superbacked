@@ -14,6 +14,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useRef,
   useState,
 } from "react"
 import { useTranslation } from "react-i18next"
@@ -23,12 +24,17 @@ import {
   RestoreStandaloneArchiveResult,
 } from "@/src/handlers/standaloneArchive"
 import ActionBadge from "@/src/main/components/ActionBadge"
+import ChooseHint from "@/src/main/components/ChooseHint"
+import ConfirmationModal from "@/src/main/components/ConfirmationModal"
 import CreateStandaloneArchiveModal from "@/src/main/components/CreateStandaloneArchiveModal"
 import Dropzone, { FileWithPath } from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import FileList from "@/src/main/components/FileList"
+import { useLeavePrompt } from "@/src/main/components/MenuEvents"
+import { isModalOpened } from "@/src/main/components/Modal"
 import Overlay from "@/src/main/components/Overlay"
 import RestoreStandaloneArchiveModal from "@/src/main/components/RestoreStandaloneArchiveModal"
+import { layers } from "@/src/main/utilities/layers"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import { ValidateTranslationKeys } from "@/src/shared/types/i18n"
 import CustomError from "@/src/shared/utilities/CustomError"
@@ -76,12 +82,30 @@ export interface FileWithAbsolutePath extends Pick<
 }
 
 export interface FileManagerRef {
+  // Opens the system’s dialog and takes what is chosen in like a drop —
+  // for the hint beside the manager that offers it (see
+  // src/main/components/ChooseHint.tsx)
+  chooseFiles: (kind: "files" | "filesAndFolders" | "folders") => Promise<void>
   removeFile: (file: FileWithAbsolutePath) => void
+  // Drops every file — for a parent that declines the files it was
+  // handed (see the detached archive disclaimer in
+  // src/main/routes/Create.tsx)
+  reset: () => void
 }
 
 type FileManagerProps = {
   mode?: "detached" | "standalone"
   handleFiles: (files: FileWithAbsolutePath[]) => void
+  // Files the parent already holds, read once at mount — the selection
+  // lives here, so a parent that unmounts the manager and mounts it again
+  // (see the steps of src/main/routes/Create.tsx) hands the files back
+  // rather than leaving the manager empty beside an archive that still
+  // lists them
+  initialFiles?: FileWithAbsolutePath[]
+  // Told when the overlay a standalone archive is put together on shows
+  // and goes — it covers the view the manager is in, which is the
+  // view’s to make unreachable meanwhile
+  onOverlayChange?: (opened: boolean) => void
 }
 
 const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
@@ -93,6 +117,8 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     const [archiveModalOpened, archiveModalHandlers] = useDisclosure(false)
     const [passphraseModalOpened, passphraseModalHandlers] =
       useDisclosure(false)
+    const [disclaimerModalOpened, disclaimerModalHandlers] =
+      useDisclosure(false)
 
     const { open: showOverlay, close: hideOverlay } = overlayHandlers
     const { close: closePopover, toggle: togglePopover } = popoverHandlers
@@ -100,9 +126,31 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
       archiveModalHandlers
     const { open: openPassphraseModal, close: closePassphraseModal } =
       passphraseModalHandlers
+    const { open: openDisclaimerModal, close: closeDisclaimerModal } =
+      disclaimerModalHandlers
+
+    // Creation awaits the answer to “replace?” like it awaits the folder
+    // dialog — the resolver is parked here until the modal answers. The
+    // name is kept after the modal closes, so it does not vanish while
+    // the modal fades
+    const [replaceName, setReplaceName] = useState<null | string>(null)
+    const [replaceOpened, setReplaceOpened] = useState(false)
+    const replaceResolverRef = useRef<null | ((replace: boolean) => void)>(null)
+    const confirmReplace = useCallback((name: string): Promise<boolean> => {
+      setReplaceName(name)
+      setReplaceOpened(true)
+      return new Promise((resolve) => {
+        replaceResolverRef.current = resolve
+      })
+    }, [])
+    const answerReplace = useCallback((replace: boolean) => {
+      setReplaceOpened(false)
+      replaceResolverRef.current?.(replace)
+      replaceResolverRef.current = null
+    }, [])
 
     const [selectedFiles, setSelectedFiles] = useState<FileWithAbsolutePath[]>(
-      []
+      props.initialFiles ?? []
     )
     const [isCreatingArchive, setIsCreatingArchive] = useState(false)
     const [isRestoringArchive, setIsRestoringArchive] = useState(false)
@@ -116,17 +164,91 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
 
     const { handleFiles } = props
 
+    // A standalone archive being created or restored when the view is
+    // left is stopped by the main process: creation leaves nothing
+    // behind, restoration what it extracted (see
+    // src/utilities/ipc/senderRun.ts)
+    // The ref lets work that was waiting on the folder dialog when the
+    // view was left see that it was, and start nothing
+    const leftRef = useRef(false)
+    const hasLeft = useCallback(() => {
+      return leftRef.current
+    }, [])
+    const mode = props.mode
     useEffect(() => {
-      if (overlayOpened) {
-        const activeElement = document.activeElement as HTMLElement
-        activeElement?.blur()
+      leftRef.current = false
+      return () => {
+        leftRef.current = true
+        // A file manager that gathers files for a block’s detached
+        // archive runs no work of its own — the view it is in does, and
+        // stops it (see src/main/routes/Create.tsx)
+        if (mode === "standalone") {
+          void window.api.invoke.cancelArchiveRun()
+        }
       }
-    }, [overlayOpened])
+    }, [mode])
+    // Leaving is asked about first in two cases, which never hold at
+    // once: a restoration under way, which leaves what it extracted,
+    // and a standalone archive being put together — files accepted,
+    // whether or not its name and passphrase are entered yet — which
+    // would be lost like the input of any form (an archive dropped to
+    // be restored is neither until its restoration starts)
+    useLeavePrompt(
+      isRestoringArchive,
+      "common.stopRestore",
+      "common.stopRestoreDescription",
+      "common.stop"
+    )
+    useLeavePrompt(
+      props.mode === "standalone" &&
+        overlayOpened === true &&
+        passphraseModalOpened === false &&
+        isRestoringArchive === false,
+      "components.fileManager.discardArchive",
+      "components.fileManager.discardArchiveDescription"
+    )
+
+    // The overlay is a surface of its own: the view behind it is told so
+    // it can step out of reach, and focus moves to the overlay’s first
+    // button — unless a modal opened along with it (an archive dropped
+    // to be restored), which takes the focus itself
+    const { onOverlayChange } = props
+    const overlayButtonRef = useRef<HTMLButtonElement>(null)
+    useEffect(() => {
+      onOverlayChange?.(overlayOpened)
+      if (overlayOpened === true && isModalOpened() === false) {
+        overlayButtonRef.current?.focus()
+      }
+    }, [onOverlayChange, overlayOpened])
 
     const reset = useCallback(() => {
       setSelectedFiles([])
       handleFiles([])
     }, [handleFiles])
+
+    // Escape cancels the overlay like its Cancel button, the way it
+    // closes the front modal — a modal showing over the overlay takes
+    // the key instead, and so does the file list while it is open
+    useEffect(() => {
+      if (overlayOpened === false) {
+        return
+      }
+      const handleKeyDown = (event: KeyboardEvent) => {
+        if (event.key !== "Escape" || isModalOpened() === true) {
+          return
+        }
+        if (popoverOpened === true) {
+          closePopover()
+        } else {
+          hideOverlay()
+          reset()
+        }
+      }
+      window.addEventListener("keydown", handleKeyDown)
+      return () => {
+        window.removeEventListener("keydown", handleKeyDown)
+      }
+    }, [closePopover, hideOverlay, overlayOpened, popoverOpened, reset])
 
     const removeFile = useCallback(
       (fileToRemove: FileWithAbsolutePath) => {
@@ -166,10 +288,24 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
               }
             )
           )
-          if (saveDialogReturnValue.canceled) {
+          if (saveDialogReturnValue.canceled || leftRef.current === true) {
             return
           }
           const archivePath = `${saveDialogReturnValue.filePath}/${filename}.superbacked`
+          // An archive of that name in the folder would be written over
+          // — asked about first, and declining returns to the form
+          if (
+            (await window.api.invoke.standaloneArchiveExists(archivePath)) ===
+              true &&
+            (await confirmReplace(`${filename}.superbacked`)) === false
+          ) {
+            return
+          }
+          // Looked at again, as the view may have been left while the
+          // main process was asked whether the archive exists
+          if (hasLeft() === true) {
+            return
+          }
           const result = await window.api.invoke.createStandaloneArchive(
             filePaths,
             archivePath,
@@ -191,7 +327,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
           setIsCreatingArchive(false)
         }
       },
-      [selectedFiles, t]
+      [confirmReplace, hasLeft, selectedFiles, t]
     )
 
     const restoreArchive = useCallback(
@@ -214,7 +350,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             "handlers.restoreStandaloneArchive.chooseWhereToRestoreStandaloneArchive"
           )
         )
-        if (saveDialogReturnValue.canceled) {
+        if (saveDialogReturnValue.canceled || leftRef.current === true) {
           return
         }
         const outputDir = saveDialogReturnValue.filePath
@@ -249,18 +385,75 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
       [selectedFiles, t]
     )
 
+    // Take files in, dropped or chosen alike
+    const addFiles = useCallback(
+      (files: FileWithAbsolutePath[]) => {
+        const deduplicatedFiles = deduplicateFiles([...selectedFiles, ...files])
+        setSelectedFiles(deduplicatedFiles)
+        handleFiles(deduplicatedFiles)
+        if (mode === "standalone") {
+          const isSuperbackedArchive =
+            deduplicatedFiles.length === 1 &&
+            deduplicatedFiles[0]?.name.endsWith(".superbacked")
+          if (isSuperbackedArchive) {
+            showOverlay()
+            openPassphraseModal()
+          } else if (overlayOpened === true) {
+            // More files for the archive already being put
+            // together — nothing to explain twice
+            showOverlay()
+          } else {
+            // The first files wait for the disclaimer that
+            // explains standalone archives — the overlay opens
+            // once it is answered
+            openDisclaimerModal()
+          }
+        }
+      },
+      [
+        handleFiles,
+        mode,
+        openDisclaimerModal,
+        openPassphraseModal,
+        overlayOpened,
+        selectedFiles,
+        showOverlay,
+      ]
+    )
+
+    // The keyboard’s way to what is otherwise dropped: the system’s
+    // dialog, whose answer is taken in like a drop (see
+    // src/handlers/chooseFiles.ts)
+    const chooseFiles = useCallback(
+      async (kind: "files" | "filesAndFolders" | "folders") => {
+        try {
+          const chosenFiles = await window.api.invoke.chooseFiles(kind)
+          if (chosenFiles.length > 0 && hasLeft() === false) {
+            addFiles(chosenFiles)
+          }
+        } catch {
+          setError({
+            message: "components.fileManager.couldNotHandleDroppedFiles",
+          })
+        }
+      },
+      [addFiles, hasLeft]
+    )
+
     useImperativeHandle(
       ref,
       () => ({
-        removeFile,
+        chooseFiles: chooseFiles,
+        removeFile: removeFile,
+        reset: reset,
       }),
-      [removeFile]
+      [chooseFiles, removeFile, reset]
     )
 
     return (
       <Fragment>
         <Dropzone
-          onDrop={async (files) => {
+          onDrop={(files) => {
             try {
               const droppedFiles: FileWithAbsolutePath[] = []
               for (const file of files) {
@@ -281,21 +474,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                 }
                 droppedFiles.push(fileManagerFile)
               }
-              const deduplicatedFiles = deduplicateFiles([
-                ...selectedFiles,
-                ...droppedFiles,
-              ])
-              setSelectedFiles(deduplicatedFiles)
-              handleFiles(deduplicatedFiles)
-              if (props.mode === "standalone") {
-                const isSuperbackedArchive =
-                  deduplicatedFiles.length === 1 &&
-                  deduplicatedFiles[0]?.name.endsWith(".superbacked")
-                showOverlay()
-                if (isSuperbackedArchive) {
-                  openPassphraseModal()
-                }
-              }
+              addFiles(droppedFiles)
             } catch (onDropError) {
               if (onDropError instanceof FileManagerError) {
                 setError({ message: onDropError.message })
@@ -310,19 +489,23 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
         />
         {overlayOpened ? (
           <Fragment>
-            <Overlay zIndex={200} />
+            <Overlay zIndex={layers.filesOverlay} />
             <Center
               styles={{
                 root: {
                   inset: 0,
                   position: "fixed",
-                  zIndex: 300,
+                  zIndex: layers.filesOverlayContent,
                 },
               }}
             >
               <Box>
                 <Button.Group>
-                  <Button onClick={openArchiveModal} variant="default">
+                  <Button
+                    onClick={openArchiveModal}
+                    ref={overlayButtonRef}
+                    variant="default"
+                  >
                     {t("components.fileManager.createStandaloneArchive")}
                   </Button>
                   <Button
@@ -337,9 +520,16 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                 </Button.Group>
                 <Space h="xl" />
                 <Group align="center" justify="center">
+                  {/* The file list keeps Tab within itself while it is open
+                      and gives the focus back to its button when it
+                      closes, like a modal — it is portaled, so left
+                      alone its buttons would come last in the page’s
+                      Tab order */}
                   <Popover
                     onChange={closePopover}
                     opened={popoverOpened}
+                    returnFocus
+                    trapFocus
                     width={"440px"}
                     withArrow
                   >
@@ -356,10 +546,8 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                         }}
                         variant="filled"
                       >
-                        {t("components.fileManager.showFiles", {
-                          count: selectedFiles.length,
-                        })}{" "}
-                        ({selectedFiles.length})
+                        {t("components.fileManager.showFilesAndFolders")} (
+                        {selectedFiles.length})
                       </Button>
                     </Popover.Target>
                     <Popover.Dropdown>
@@ -379,7 +567,18 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                   </Popover>
                 </Group>
                 <ActionBadge>
-                  {t("components.fileManager.dragAndDropFiles")}
+                  <ChooseHint
+                    i18nKey="components.fileManager.dropOrChooseFilesOrFolders"
+                    onChooseAny={() => {
+                      void chooseFiles("filesAndFolders")
+                    }}
+                    onChooseFile={() => {
+                      void chooseFiles("files")
+                    }}
+                    onChooseFolder={() => {
+                      void chooseFiles("folders")
+                    }}
+                  />
                 </ActionBadge>
               </Box>
             </Center>
@@ -480,6 +679,42 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             />
           </Fragment>
         ) : null}
+        {/* Explains standalone archives when files are first dropped —
+            continue rather than create, as the archive is created a
+            step later, once it is named and given a passphrase */}
+        <ConfirmationModal
+          callToAction="confirm"
+          confirmLabel={t("components.fileManager.continue")}
+          description={t(
+            "components.fileManager.createStandaloneArchiveDescription"
+          )}
+          layer="decision"
+          onCancel={() => {
+            // Declined — the files are let go of
+            closeDisclaimerModal()
+            reset()
+          }}
+          onConfirm={() => {
+            closeDisclaimerModal()
+            showOverlay()
+          }}
+          opened={disclaimerModalOpened}
+          title={t(
+            "components.createStandaloneArchiveModal.createStandaloneArchive"
+          )}
+        />
+        <ConfirmationModal
+          callToAction="cancel"
+          confirmLabel={t("components.fileManager.replace")}
+          description={t("components.fileManager.replaceArchiveDescription", {
+            name: replaceName ?? "",
+          })}
+          layer="decision"
+          onCancel={() => answerReplace(false)}
+          onConfirm={() => answerReplace(true)}
+          opened={replaceOpened}
+          title={t("components.fileManager.replaceArchive")}
+        />
         <ErrorModal error={error} onClose={() => setError(null)} />
       </Fragment>
     )

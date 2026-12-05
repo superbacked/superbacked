@@ -20,7 +20,7 @@ A blockset never splits the secret itself. The app creates a new random key — 
 - **Share**: one of the parts the Shamir key is split into — any threshold of shares rebuilds the key, and any fewer — even one short of the threshold — reveal nothing about it.
 - **Threshold**: the number of blocks required to reconstruct a secret (for example, 2 in a 2-of-3 blockset).
 
-Block, secret, additional secret and passphrase carry the same meaning as in the [block technical documentation](block.md).
+Block, secret, concealed secret and passphrase carry the same meaning as in the [block technical documentation](block.md).
 
 ## Overview
 
@@ -77,7 +77,7 @@ With the app in create mode:
 
 1. Select a blockset subtype (2-of-3, 3-of-5 or 4-of-7) and optionally enter a label.
 2. Enter a secret and its passphrase.
-3. Optionally, add additional secrets using the secret actions menu — each with its own passphrase — until remaining block capacity runs out.
+3. Optionally, enable concealed secrets under View → “Enable concealed secrets” and add them using the “Add secret” button — each with its own passphrase — up to three secrets in all, block capacity permitting.
 4. Click “Create”.
 5. The app creates the shares, assembles one block per share and asks the user to print each block or save it as a JPG or PDF file.
 

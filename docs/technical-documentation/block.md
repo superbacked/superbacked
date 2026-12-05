@@ -10,12 +10,12 @@ Superbacked protects secrets too important to lose and too sensitive to share �
 
 Blocks are the foundation of Superbacked. Superbacked encrypts secrets into blocks using a passphrase (optionally [YubiKey-protected](#yubikey-second-factor)) and only you can decrypt them: no account, no internet connection. Printed blocks are ideal for cold storage, which is why printing is recommended.
 
-Blocks can hold multiple secrets, each protected by its own passphrase (optionally [YubiKey-protected](#yubikey-second-factor)) — the first is always present, and capacity is bounded only by the block size. Every block has the same fixed size — 768 bytes of encrypted data or random padding in current versions, bounded by QR code capacity at the low error correction level (see [src/utilities/core/block.ts](../../src/utilities/core/block.ts)). Additional secrets carry plausible deniability: they are indistinguishable from the random padding that fills unused block space, so without an additional secret’s passphrase, an adversary cannot tell whether it exists at all.
+Blocks can hold multiple secrets, each protected by its own passphrase (optionally [YubiKey-protected](#yubikey-second-factor)) — the first is always present, and capacity is bounded only by the block size, though the app limits a block to three secrets. Every block has the same fixed size — 768 bytes of encrypted data or random padding in current versions, bounded by QR code capacity at the low error correction level (see [src/utilities/core/block.ts](../../src/utilities/core/block.ts)). Secrets beyond the first — concealed secrets — carry plausible deniability: they are indistinguishable from the random padding that fills unused block space, so without a concealed secret’s passphrase, an adversary cannot tell whether it exists at all.
 
 ## Terminology
 
-- **Additional secret**: any secret of a block beyond the first — indistinguishable from padding, so its existence cannot be proven without knowing its passphrase.
 - **Block**: an encrypted QR code printed on archival paper or saved as a JPG or PDF file.
+- **Concealed secret**: any secret of a block beyond the first — indistinguishable from padding, so its existence cannot be proven without knowing its passphrase.
 - **Fixed-size encryption**: the scheme Superbacked uses to encrypt secrets — see the [fixed-size encryption technical documentation](fixed-size-encryption.md).
 - **Passphrase**: user-provided passphrase used to derive a secret’s encryption key — each secret of a block has its own.
 - **Payload**: the JSON, carrying the fixed-size encryption output, that a block’s QR code encodes.
@@ -94,7 +94,7 @@ With the app in create mode:
 
 1. Select the single block backup type (blocksets are covered in the [blockset technical documentation](blockset.md)) and optionally enter a label.
 2. Enter a secret and its passphrase — and optionally enable “[Protect with YubiKey](#yubikey-second-factor)”.
-3. Optionally, add additional secrets using the secret actions menu — each with its own passphrase — until remaining block capacity runs out.
+3. Optionally, enable concealed secrets under View → “Enable concealed secrets” and add them using the “Add secret” button — each with its own passphrase — up to three secrets in all, block capacity permitting.
 4. Click “Create”.
 5. The app encrypts the secret(s) and asks the user to print the block or save it as a JPG or PDF file.
 

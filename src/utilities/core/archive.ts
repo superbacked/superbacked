@@ -6,7 +6,8 @@ import {
 } from "crypto"
 import { mkdir, stat } from "fs/promises"
 import { basename } from "path"
-import { Transform } from "stream"
+import { Readable, Transform } from "stream"
+import { ReadableStream } from "stream/web"
 
 import { ReadEntry, create, extract } from "tar"
 
@@ -108,26 +109,90 @@ export const createHmacStream = (hmacKey: Buffer, initialData: Buffer[]) => {
  * @returns tar stream
  */
 export const createTarStream = (filePaths: string[]) => {
-  return create({ portable: true }, filePaths)
+  // tar returns a web stream, typed by the DOM library rather than by
+  // Node.js (whose web streams are the ones Readable.fromWeb accepts) —
+  // same object at runtime, hence the assertion
+  return Readable.fromWeb(
+    create(
+      {
+        // A path that vanished or changed while it was being read is
+        // only a warning to tar, which leaves the entry out of an
+        // archive that still completes — the stream fails instead, as
+        // an archive must hold every file it was asked to. Other
+        // warnings stay warnings: the root stripped from an absolute
+        // path, and file types tar never archives (sockets, devices)
+        onwarn: (code, message, data) => {
+          if (code === "TAR_ENTRY_ERROR") {
+            throw data instanceof Error
+              ? data
+              : new Error(`${code}: ${message}`)
+          }
+        },
+        portable: true,
+      },
+      filePaths
+    ) as ReadableStream<Uint8Array>
+  )
 }
 
+// tar writes each file in place, under its own name, replacing what the
+// folder holds by that name — so a restoration that fails or is stopped
+// leaves the file it was writing cut short, with nothing to tell it
+// from a whole one, and whatever it replaced is gone. Accepted as an
+// edge case rather than worked around (extracting elsewhere and moving
+// into place): a failed or stopped restore is reported as one, and its
+// output is to be deleted (see the restoration sections of
+// docs/technical-documentation/detached-archive.md and
+// standalone-archive.md)
 /**
- * Create tar extraction stream
+ * Create tar extractor, the last stage of a restore pipeline
  * @param outputDir directory to extract files to
- * @returns extractor stream and function to get extracted file paths
+ * @returns extractor and function to get extracted file paths
  */
-export const createTarExtractStream = async (outputDir: string) => {
+export const createTarExtractor = async (outputDir: string) => {
   await mkdir(outputDir, { recursive: true })
 
   const extractedFiles: RestoredFilePath[] = []
 
-  const extractor = extract({
-    cwd: outputDir,
-    strict: true,
-    onReadEntry: (entry: ReadEntry) => {
-      extractedFiles.push(entry.path)
-    },
-  })
+  // tar reads the archive from an input it pulls chunks from, rather
+  // than being a stream written to — the extractor is therefore a
+  // function, which a pipeline accepts as its last stage and hands the
+  // output of the stage before it
+  const extractor = async (source: AsyncIterable<Uint8Array>) => {
+    const iterator = source[Symbol.asyncIterator]()
+    let done = false
+    const next = async (): Promise<IteratorResult<Uint8Array, undefined>> => {
+      const result = await iterator.next()
+      if (result.done === true) {
+        done = true
+        return { done: true, value: undefined }
+      }
+      return result
+    }
+    await extract({
+      cwd: outputDir,
+      // tar stops reading at the end-of-archive marker and releases its
+      // input, which would destroy the stages before this one while
+      // they still hold the padding that follows the marker. This input
+      // has no release (an iterator’s return is optional), so those
+      // stages stay intact
+      input: {
+        [Symbol.asyncIterator]: () => {
+          return { next: next }
+        },
+      },
+      onEntry: (entry: ReadEntry) => {
+        extractedFiles.push(entry.path)
+      },
+      strict: true,
+    })
+    // What tar left unread is pulled through, so every byte passes the
+    // stages before this one (HMAC, decipher) and the decipher reaches
+    // its authentication tag check
+    while (done === false) {
+      await next()
+    }
+  }
 
   return {
     extractor,

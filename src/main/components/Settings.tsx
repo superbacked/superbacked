@@ -1,8 +1,11 @@
-import { Modal, Select, Space, Switch, Text } from "@mantine/core"
+import { Select, Space, Switch, Text } from "@mantine/core"
 import { notifications } from "@mantine/notifications"
 import { Fragment, FunctionComponent, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import Modal from "@/src/main/components/Modal"
+import { useUtilityModal } from "@/src/main/components/ModalLayers"
+import { layers } from "@/src/main/utilities/layers"
 import { kdfProfileChangedEvent } from "@/src/main/utilities/useActiveKdfProfile"
 import {
   clipboardClearSecondsOptions,
@@ -12,7 +15,7 @@ import {
 
 const Settings: FunctionComponent = () => {
   const { t } = useTranslation()
-  const [opened, setOpened] = useState(false)
+  const { close, open, opened } = useUtilityModal("settings")
   // Lazy so the config read happens once at mount — the toggle below is
   // the only writer, so state and config cannot drift
   const [paranoid, setParanoid] = useState(
@@ -42,33 +45,31 @@ const Settings: FunctionComponent = () => {
     })
   }
   useEffect(() => {
-    const removeListener = window.api.events.menuSettings(() => {
-      setOpened(true)
-    })
+    const removeListener = window.api.events.menuSettings(open)
     return () => {
       removeListener()
     }
-  }, [])
+  }, [open])
   return (
     <Modal
       centered
+      layer="utility"
+      onClose={close}
       opened={opened}
-      onClose={() => {
-        setOpened(false)
-      }}
       title={t("components.settings.settings")}
-      // Above disclaimers and overlays (≤300), below Loading (500) and
-      // About (1000) — About always lands on top of the app
-      zIndex={400}
     >
       {/* Applies to app copies only — the command-line interface reads
           its --clear flags (see src/utilities/config.ts) */}
       <Select
         allowDeselect={false}
         // The dropdown portals to the body at Mantine’s popover layer
-        // (300), under this modal (400) — lifted to the notifications
-        // layer so it opens above the modal
-        comboboxProps={{ keepMounted: false, zIndex: 450 }}
+        // (300), under this modal — lifted to the layer kept for it,
+        // just above the modal’s (see src/main/utilities/layers.ts)
+        comboboxProps={{
+          keepMounted: false,
+          zIndex: layers.utilityPopover,
+        }}
+        data-autofocus
         data={clipboardClearSecondsOptions.map((seconds) => ({
           label: `${seconds} ${t("components.settings.seconds")}`,
           value: String(seconds),

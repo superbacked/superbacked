@@ -15,8 +15,7 @@ import generatePassword from "@/src/utilities/crypto/password"
 // classes, so what these tests recognize is exactly what the app
 // recognizes. Mnemonics validate by checksum, generated passphrases by
 // the password generator’s contract (see
-// src/utilities/crypto/password.ts) and only when a mnemonic gates
-// them, TOTP URIs by shape.
+// src/utilities/crypto/password.ts), TOTP URIs by shape.
 
 const extract = createExtractor({
   characterClasses: [...characterClasses],
@@ -99,14 +98,18 @@ suite("extraction", () => {
     assert.strictEqual(result.properties.algorithm, "SHA1")
   })
 
-  test("extracts generated passphrases only when a mnemonic gates them", async () => {
+  test("extracts generated passphrases with or without a mnemonic", async () => {
     // The scanner must recognize exactly what the generator emits —
-    // fresh output, not just the frozen sample
+    // fresh output, not just the frozen sample — and on its own, as a
+    // passphrase is often kept apart from the mnemonic it goes with
     const generated = await generatePassword()
     for (const candidate of [passphrase, generated]) {
       const secret = `passphrase 👉 ${candidate}`
-      assert.strictEqual(extract(secret).length, 0)
-      const results = extract(secret, true)
+      assert.deepStrictEqual(
+        extract(`${mnemonic12}\n${secret}`).map((result) => result.type),
+        ["bip39Mnemonic", "bip39Passphrase"]
+      )
+      const results = extract(secret)
       assert.strictEqual(results.length, 1)
       const result = results[0]
       assert.ok(result?.type === "bip39Passphrase")
@@ -118,23 +121,23 @@ suite("extraction", () => {
   test("fails to extract passphrase runs of the wrong length", () => {
     // Maximality — a compliant shape inside a longer run never matches,
     // so TOTP URI fragments and concatenations stay out
-    assert.strictEqual(extract(`${passphrase}!`, true).length, 0)
-    assert.strictEqual(extract(`a${passphrase}`, true).length, 0)
-    assert.strictEqual(extract(passphrase.substring(1), true).length, 0)
+    assert.strictEqual(extract(`${passphrase}!`).length, 0)
+    assert.strictEqual(extract(`a${passphrase}`).length, 0)
+    assert.strictEqual(extract(passphrase.substring(1)).length, 0)
   })
 
   test("fails to extract passphrase runs missing a character class", () => {
     // Uppercase, digits and specials each stripped in turn (stripping
     // lowercase would leave none to replace with)
     for (const characterClass of characterClasses.slice(1)) {
-      assert.strictEqual(extract(withoutClass(characterClass), true).length, 0)
+      assert.strictEqual(extract(withoutClass(characterClass)).length, 0)
     }
   })
 
   test("fails to extract passphrases overlapping other extractions", () => {
     // A TOTP URI is one long run of password characters — never a
-    // passphrase, even gated
-    const results = extract(totpUri, true)
+    // passphrase
+    const results = extract(totpUri)
     assert.strictEqual(results.length, 1)
     assert.strictEqual(results[0]?.type, "totpUri")
   })
@@ -142,7 +145,7 @@ suite("extraction", () => {
   test("sorts results by position across extractors", () => {
     const yubikeySecret = "d4c30e7a91f25b86ca01d9e34f7ab2c85d16e0f3"
     const secret = `${passphrase} then ${mnemonic12} then ${totpUri} then ${yubikeySecret}`
-    const results = extract(secret, true)
+    const results = extract(secret)
     assert.deepStrictEqual(
       results.map((result) => result.type),
       [

@@ -43,14 +43,22 @@ export const useWindowFocus = (): boolean => {
 // field the moment the window gains focus — a click anywhere in it, or
 // the compositor granting it (X11, Superbacked OS). Latched per opening
 // so the trap stays active across later blurs rather than seizing the
-// first field again on every return to the window
+// first field again on every return to the window — and decided anew
+// when the modal opens, not when it closes: Mantine gives the focus
+// back to where it was only if the trap is still on as the modal
+// closes, so a trap dropped at that moment would leave the focus
+// nowhere
 export const useTrapFocusOnceWindowFocused = (opened: boolean): boolean => {
   const windowFocused = useWindowFocus()
   const [trapFocus, setTrapFocus] = useState(false)
+  const [wasOpened, setWasOpened] = useState(opened)
   // Adjusted while rendering rather than in an effect — React’s pattern
   // for state that follows props, re-rendering at once with the new value
-  if (opened === false && trapFocus === true) {
-    setTrapFocus(false)
+  if (opened !== wasOpened) {
+    setWasOpened(opened)
+    if (opened === true) {
+      setTrapFocus(windowFocused)
+    }
   } else if (opened === true && windowFocused === true && trapFocus === false) {
     setTrapFocus(true)
   }

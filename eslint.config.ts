@@ -51,6 +51,56 @@ const eslintConfig = defineConfig([
       "prefer-const": "error",
       "no-var": "error",
 
+      // No module imports a function that removes files but
+      // src/utilities/archiveFiles.ts, which removes only an archive or
+      // an archive’s temporary file — a wrong path anywhere else can
+      // then not cost the user a file by that route. A guard against slips, not a boundary: it
+      // names the functions that remove, in the modules that have them,
+      // and cannot see a file replaced by a write or a rename, nor what
+      // a dependency does (tar, when restoring)
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            "fs",
+            "fs/promises",
+            "node:fs",
+            "node:fs/promises",
+            "fs-extra",
+          ].map((name) => {
+            return {
+              name: name,
+              importNames: [
+                "default",
+                "emptyDir",
+                "emptyDirSync",
+                "emptydir",
+                "emptydirSync",
+                "promises",
+                "remove",
+                "removeSync",
+                "rm",
+                "rmSync",
+                "rmdir",
+                "rmdirSync",
+                "unlink",
+                "unlinkSync",
+              ],
+              message:
+                "Remove files through src/utilities/archiveFiles.ts only.",
+            }
+          }),
+        },
+      ],
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "shell",
+          property: "trashItem",
+          message: "Remove files through src/utilities/archiveFiles.ts only.",
+        },
+      ],
+
       // Import organization
       "import/order": [
         "error",

@@ -35,7 +35,6 @@ import { BlockUsage } from "@/src/utilities/core/block"
 interface SecretTextareaProps extends TextareaProps {
   blockUsage: BlockUsage
   blockset?: boolean
-  onPopoverChange?: (opened: boolean) => void
 }
 
 interface Extraction {
@@ -84,7 +83,6 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
     onBlur,
     onChange,
     onFocus,
-    onPopoverChange,
     ...otherProps
   } = props
   const usagePercentage = useMemo(() => {
@@ -95,15 +93,9 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
   }, [blockUsage])
   const memoizedExtractions = useMemo(() => {
     const { start, end } = currentSelection
-    // Two passes, as in the restore view: mnemonics gate passphrase
-    // extraction, so a recognized passphrase is highlighted before
-    // printing exactly when restoration will highlight it
-    const preliminary = extract(otherProps.value as string)
-    const results = preliminary.some(
-      (result) => result.type === "bip39Mnemonic"
-    )
-      ? extract(otherProps.value as string, true)
-      : preliminary
+    // The same extraction as the restore view, so what is highlighted
+    // before printing is exactly what restoration will highlight
+    const results = extract(otherProps.value as string)
     const extractions: Extraction[] = []
     for (const result of results) {
       let selected = false
@@ -286,13 +278,7 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
     textChildren.push(value.substring(startIndex).replace(/\n$/, "\n\n"))
   }
   return (
-    <Popover
-      onExitTransitionEnd={() => onPopoverChange?.(false)}
-      onOpen={() => onPopoverChange?.(true)}
-      opened={popoverOpened}
-      width={"440px"}
-      withArrow
-    >
+    <Popover opened={popoverOpened} width={"440px"} withArrow>
       <Popover.Dropdown>
         <Text fw="bold" size="sm" ta="center" variant="signatureGradient">
           {t(

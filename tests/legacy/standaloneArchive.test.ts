@@ -73,4 +73,24 @@ suite("legacyStandaloneArchive", () => {
       AuthenticationError
     )
   })
+
+  test("fails to restore archives tampered past the last entry", async () => {
+    // The flip lands in the last encrypted byte — the second null block
+    // closing the tar stream, past everything tar extracts. Extraction
+    // itself succeeds, so the authentication tag check is the only thing
+    // standing between this archive and a successful restore
+    const salt = await extractSalt(archivePath)
+    const keys = await computeArchiveKeys(passphrase, salt, legacyKdfProfile)
+    const directory = await mkdtemp(join(tmpdir(), "superbacked-test-"))
+    const tamperedPath = join(directory, "tampered.superbacked")
+    await copyFile(archivePath, tamperedPath)
+    const file = await readFile(tamperedPath)
+    const offset = file.length - 16 - 1
+    file.writeUInt8(file.readUInt8(offset) ^ 1, offset)
+    await writeFile(tamperedPath, file)
+    await assert.rejects(
+      restoreLegacyStandaloneArchive(tamperedPath, directory, keys.key),
+      AuthenticationError
+    )
+  })
 })

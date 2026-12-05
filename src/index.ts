@@ -3,6 +3,7 @@ import {
   WebFrameMain,
   app,
   ipcMain,
+  powerMonitor,
   protocol,
   session,
 } from "electron"
@@ -27,11 +28,24 @@ import {
   restoreStandaloneArchiveAction,
 } from "@/src/cli/standaloneArchive"
 import { setLocale as setLocaleI18n } from "@/src/i18n"
-import { attachContextMenu, disableModes, setMenu } from "@/src/menu"
+import {
+  attachContextMenu,
+  clearWindowModes,
+  serveWindow,
+  setMenu,
+} from "@/src/menu"
 import { registerHandlers, registerSyncHandlers } from "@/src/registerHandlers"
 import { defaultClipboardClearSeconds } from "@/src/shared/clipboardClearSeconds"
 import { Locale, defaultLocale, locales } from "@/src/shared/i18n"
 import { get as getConfig, set as setConfig } from "@/src/utilities/config"
+import {
+  clearLeaveGuard,
+  holdQuit,
+  holdWindowClose,
+  noteSessionEnding,
+  setWindowResponsive,
+} from "@/src/utilities/ipc/leaveGuard"
+import { stopSenderRuns } from "@/src/utilities/ipc/senderRun"
 import { sendEvent } from "@/src/utilities/ipc/sendEvent"
 import { matchesUrlOrigin } from "@/src/utilities/matchesUrlOrigin"
 import { isPermissionAllowed } from "@/src/utilities/permissions"
@@ -40,10 +54,15 @@ import {
   rendererScheme,
   resolveRendererFile,
 } from "@/src/utilities/rendererProtocol"
+import sleep from "@/src/utilities/sleep"
 import { isSuperbackedOs } from "@/src/utilities/superbackedOs"
 
 declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string
 declare const MAIN_WINDOW_WEBPACK_ENTRY: string
+
+// How long quitting waits for archive work to stop and clean up after
+// itself, in milliseconds
+const quitWaitDuration = 5000
 
 // #if process.env.ENV === "production"
 // The renderer’s scheme (see src/utilities/rendererProtocol.ts) must be
@@ -309,6 +328,18 @@ export const setLocale = async (updatedLocale: Locale) => {
 
 let mainWindowId: null | number = null
 
+// Have a window ask whether to lose what its view holds before it
+// closes — brought into view first, as it may be minimized or behind
+// another when it is the app quitting that makes it ask (see
+// src/utilities/ipc/leaveGuard.ts)
+const askBeforeClosing = (window: BrowserWindow) => {
+  if (window.isMinimized() === true) {
+    window.restore()
+  }
+  window.show()
+  sendEvent(window, "windowCloseRequested")
+}
+
 export const createWindow = async (): Promise<BrowserWindow> => {
   return new Promise((resolve, reject) => {
     const savedGeometry = getConfig("windowGeometry")
@@ -342,6 +373,19 @@ export const createWindow = async (): Promise<BrowserWindow> => {
       mainWindow.show()
       resolve(mainWindow)
     })
+    // The menu is drawn from what the window in front reported (see
+    // src/menu.ts) — a page that loads again (a reload while debugging)
+    // starts over, and so does the menu with it. The id is read here,
+    // as the web contents may be gone by the time the window closes
+    const webContentsId = mainWindow.webContents.id
+    mainWindow.webContents.on("did-start-navigation", (details) => {
+      if (details.isMainFrame === true && details.isSameDocument === false) {
+        clearWindowModes(webContentsId, false)
+        // Nor is anything left to ask about before the window closes
+        // (see src/utilities/ipc/leaveGuard.ts)
+        clearLeaveGuard(webContentsId)
+      }
+    })
     mainWindow.on("enter-full-screen", () => {
       sendEvent(mainWindow, "windowEnteredFullScreen")
     })
@@ -351,13 +395,35 @@ export const createWindow = async (): Promise<BrowserWindow> => {
     // The compositor’s view of keyboard focus, which the renderer cannot
     // read for itself (see src/main/utilities/windowFocus.ts)
     mainWindow.on("focus", () => {
+      serveWindow(webContentsId)
       sendEvent(mainWindow, "windowFocusChange", true)
     })
     mainWindow.on("blur", () => {
       sendEvent(mainWindow, "windowFocusChange", false)
     })
-    mainWindow.on("close", () => {
-      disableModes(["insert", "select"])
+    // A renderer that is gone has nothing left to ask about either, so
+    // it does not keep the window from closing
+    mainWindow.webContents.on("render-process-gone", () => {
+      clearLeaveGuard(webContentsId)
+    })
+    // Neither does a page that no longer answers, which could not ask —
+    // for as long as it does not
+    mainWindow.on("unresponsive", () => {
+      setWindowResponsive(webContentsId, false)
+    })
+    mainWindow.on("responsive", () => {
+      setWindowResponsive(webContentsId, true)
+    })
+    mainWindow.on("close", (event) => {
+      // A view that would lose something is asked first — the window
+      // closes once it agrees (see src/utilities/ipc/leaveGuard.ts)
+      if (holdWindowClose(webContentsId) === true) {
+        event.preventDefault()
+        askBeforeClosing(mainWindow)
+        return
+      }
+      clearLeaveGuard(webContentsId)
+      clearWindowModes(webContentsId, true)
       const { width, height } = mainWindow.getContentBounds()
       const { x, y } = mainWindow.getBounds()
       setConfig("windowGeometry", { width, height, x, y })
@@ -403,6 +469,10 @@ cli.option("--no-sandbox", "disable sandbox").action(() => {
   })
 
   app.on("ready", async () => {
+    // A system that shuts down is never kept waiting for a window to
+    // ask before closing (see src/utilities/ipc/leaveGuard.ts) —
+    // listened for here, as the power monitor needs the app ready
+    powerMonitor.on("shutdown", noteSessionEnding)
     // Disable DNS-over-HTTPS (disables extraneous bootstrap requests that trigger Little Snitch warnings)
     app.configureHostResolver({
       secureDnsMode: "off",
@@ -478,6 +548,39 @@ cli.option("--no-sandbox", "disable sandbox").action(() => {
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin") {
       app.quit()
+    }
+  })
+
+  // Quitting closes every window, so it is held before any closes while
+  // a window that would lose something asks — its answer resumes the
+  // quit or calls it off with every window still open (see
+  // src/utilities/ipc/leaveGuard.ts)
+  let waitedForRuns = false
+  app.on("before-quit", (event) => {
+    const window = holdQuit()
+    if (window !== null) {
+      event.preventDefault()
+      // A quit that is held may be called off, and the next one waits
+      // for archive work like any other (see below)
+      waitedForRuns = false
+      askBeforeClosing(window)
+    }
+  })
+
+  // An archive being written is stopped and removed before the app is
+  // gone — quitting waits for that, then goes on (see
+  // src/utilities/ipc/senderRun.ts). Not for long, and once for each
+  // quit: work that cannot be stopped where it stands (a passphrase
+  // being stretched, a YubiKey awaiting touch) must not keep an app
+  // without windows alive
+  app.on("will-quit", (event) => {
+    const stopped = waitedForRuns === true ? null : stopSenderRuns()
+    if (stopped !== null) {
+      waitedForRuns = true
+      event.preventDefault()
+      void Promise.race([stopped, sleep(quitWaitDuration)]).then(() => {
+        app.quit()
+      })
     }
   })
 

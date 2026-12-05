@@ -8,7 +8,6 @@
     },
     "file": {
       "file": "Fichier",
-      "home": "Accueil",
       "create": "Créer",
       "restore": "Restaurer",
       "duplicate": "Dupliquer",
@@ -35,7 +34,8 @@
     "view": {
       "view": "Affichage",
       "chooseLanguage": "Choisir la langue de l’application",
-      "showSelectionAsQrCode": "Afficher la sélection en tant que code QR",
+      "enableConcealedSecrets": "Activer les secrets dissimulés",
+      "disableConcealedSecrets": "Désactiver les secrets dissimulés",
       "reload": "Actualiser",
       "toggleDeveloperTools": "Activer/désactiver les outils de développement"
     }
@@ -59,10 +59,13 @@
       "paranoidMode": "Activer le mode paranoïaque",
       "paranoidModeDescription": "La restauration nécessite le mode paranoïaque, au moins 1 Go de mémoire libre et plusieurs secondes par tentative."
     },
-    "addSecretDisclaimerModal": {
-      "add": "Ajouter",
-      "addSecret": "Ajouter un secret",
-      "description": "Les secrets additionnels utilisent des phrases de passe distinctes et sont dissimulés dans l’espace de bloc inutilisé."
+    "concealedSecrets": {
+      "enableConcealedSecrets": "Activer les secrets dissimulés",
+      "enableConcealedSecretsDescription": "Les secrets dissimulés utilisent des phrases de passe distinctes et sont cachés dans l’espace de bloc inutilisé.",
+      "enable": "Activer",
+      "disableConcealedSecrets": "Désactiver les secrets dissimulés",
+      "disableConcealedSecretsDescription": "Les secrets dissimulés seront perdus.",
+      "disable": "Désactiver"
     },
     "createStandaloneArchiveModal": {
       "createStandaloneArchive": "Créer une archive autonome",
@@ -121,11 +124,8 @@
     "errorModal": {
       "headsUp": "Attention"
     },
-    "featureDescriptionModal": {
-      "learnMore": "En savoir plus",
-      "detachedArchiveBlockDescription": "Les archives détachées chiffrent les fichiers et dossiers à l’aide de clés maîtresses intégrées dans les blocs et sont restaurées à l’aide de blocs, de phrases de passe et optionnellement d’une YubiKey.",
-      "detachedArchiveBlocksetDescription": "Les archives détachées chiffrent les fichiers et dossiers à l’aide de clés maîtresses intégrées dans les ensembles de blocs et sont restaurées à l’aide d’un seuil de blocs et de phrases de passe.",
-      "standaloneArchiveDescription": "Les archives autonomes chiffrent les fichiers et dossiers à l’aide de phrases de passe et optionnellement d’une YubiKey et sont restaurées sans blocs."
+    "fileList": {
+      "removeFile": "Retirer le fichier"
     },
     "fileManager": {
       "addToBlock": "Ajouter au bloc",
@@ -133,24 +133,31 @@
       "addFiles": "Ajouter des fichiers",
       "createStandaloneArchive": "Créer une archive autonome…",
       "addToStandaloneArchive": "Ajouter à une archive autonome",
-      "showFiles_one": "Afficher le fichier",
-      "showFiles_other": "Afficher les fichiers",
-      "dragAndDropFiles": "Glisser-déposer les fichiers",
+      "showFilesAndFolders": "Afficher les fichiers et les dossiers",
+      "dropOrChooseFilesOrFolders": "Déposer ou <choose>choisir</choose> des <file>fichiers</file> ou des <folder>dossiers</folder>",
+      "discardArchive": "Abandonner l’archive",
+      "discardArchiveDescription": "L’archive autonome n’a pas été créée.",
       "couldNotHandleDroppedFiles": "Impossible de traiter les fichiers déposés",
+      "replaceArchive": "Remplacer l’archive",
+      "replaceArchiveDescription": "{{name}} existe déjà dans ce dossier.",
+      "replace": "Remplacer",
       "couldNotCreateStandaloneArchive": "Impossible de créer l’archive autonome",
       "couldNotRestoreStandaloneArchive": "Impossible de restaurer l’archive autonome",
       "archiveRequiresNewerVersion": "L’archive nécessite une version plus récente de Superbacked",
       "wrongPassphraseOrCorruptedArchive": "Phrase de passe erronée ou archive corrompue",
       "wrongPassphraseYubiKeyOrCorruptedArchive": "Phrase de passe erronée, mauvaise YubiKey ou mauvais slot, ou archive corrompue",
       "standaloneArchiveCreated": "Archive autonome créée",
-      "standaloneArchiveRestored": "Archive autonome restaurée"
+      "standaloneArchiveRestored": "Archive autonome restaurée",
+      "createStandaloneArchiveDescription": "Les archives autonomes chiffrent les fichiers et dossiers à l’aide de phrases de passe et optionnellement d’une YubiKey et sont restaurées sans blocs.",
+      "continue": "Continuer"
     },
-    "navigationMenu": {
-      "menu": "Menu"
+    "menuEvents": {
+      "discard": "Abandonner"
     },
     "passphraseInputWithStrength": {
       "passphraseStrength": "Force de la phrase de passe",
       "estimatedAttackTime": "Temps estimé d’attaque",
+      "generatePassphrase": "Générer une phrase de passe",
       "entropy": "{{bits, number}} bits",
       "entropyEstimate": "~{{bits, number}} bits",
       "attackTimeScenarioMillion": "<bold>{{slow}}</bold> avec un budget d’attaque d’un million de dollars",
@@ -182,6 +189,9 @@
     "passphraseModal": {
       "unlockBlock": "Déverrouiller le bloc",
       "unlock": "Déverrouiller"
+    },
+    "qrCodeModal": {
+      "clickOrPressEscToClose": "Cliquer ou appuyer sur Échap pour fermer"
     },
     "restoreStandaloneArchiveModal": {
       "restoreStandaloneArchive": "Restaurer une archive autonome",
@@ -218,11 +228,15 @@
       "found_one": "trouvé",
       "found_other": "trouvés"
     },
+    "startScreenButton": {
+      "startScreen": "Écran de démarrage"
+    },
     "weakPassphraseDisclaimerModal": {
       "weakPassphrase": "Phrase de passe faible",
-      "weakPassphraseWarning": "Une phrase de passe faible est plus vulnérable aux attaques par force brute — n’utilisez pas cette phrase de passe pour protéger un secret à enjeux élevés.",
+      "easyToBruteForceWarning": "Cette phrase de passe est très vulnérable aux attaques par force brute — ne l’utilisez pas pour protéger un secret à enjeux élevés.",
+      "easierToBruteForceWarning": "Cette phrase de passe est plus vulnérable aux attaques par force brute — ne l’utilisez pas pour protéger un secret à enjeux élevés.",
       "useWeakPassphrase": "Utiliser une phrase de passe faible",
-      "edit": "Modifier"
+      "change": "Modifier"
     }
   },
   "handlers": {
@@ -248,12 +262,16 @@
   "common": {
     "back": "Retour",
     "cancel": "Annuler",
+    "close": "Fermer",
     "copiedToClipboard_one": "Copié dans le presse-papiers, effacement dans {{count}} seconde…",
     "copiedToClipboard_other": "Copié dans le presse-papiers, effacement dans {{count}} secondes…",
     "copy": "Copier",
     "done": "Terminer",
     "next": "Suivant",
     "show": "Afficher",
+    "stop": "Arrêter",
+    "stopRestore": "Arrêter la restauration",
+    "stopRestoreDescription": "L’archive n’a pas été entièrement restaurée — les fichiers restaurés jusqu’ici ne seront pas supprimés.",
     "passphrase": "Phrase de passe",
     "passphraseRequired": "Phrase de passe requise",
     "passphraseTooWeak": "Phrase de passe trop faible",
@@ -277,11 +295,12 @@
   "routes": {
     "create": {
       "secret": "Secret",
+      "secretNumbered": "Secret {{number}}",
       "typeSecret": "Taper le secret…",
       "secretRequired": "Secret requis",
       "secretTooLong": "Secret trop long",
       "detachedArchive": "Archive détachée",
-      "dragAndDropFileToProvisionDetachedArchive": "Glisser-déposer un fichier pour provisionner une archive détachée",
+      "dropOrChooseFileOrFolderToProvisionDetachedArchive": "Déposer ou <choose>choisir</choose> un <file>fichier</file> ou un <folder>dossier</folder> pour provisionner une archive détachée",
       "passphraseUsed": "Phrase de passe utilisée",
       "passphraseTooSimilar": "Phrase de passe trop similaire",
       "label": "Étiquette (facultatif)",
@@ -290,6 +309,12 @@
       "backupType": "Type de sauvegarde",
       "selectBackupType": "Sélectionner le type de sauvegarde…",
       "backupTypeRequired": "Type de sauvegarde requis",
+      "discardBackup": "Abandonner la sauvegarde",
+      "discardBackupDescription": "La sauvegarde n’a pas été créée.",
+      "discardBlock": "Abandonner le bloc",
+      "discardBlockDescription": "Le bloc n’a pas été imprimé ni enregistré.",
+      "discardBlockset": "Abandonner l’ensemble de blocs",
+      "discardBlocksetDescription": "L’ensemble de blocs n’a pas été imprimé ni enregistré.",
       "singleBlock": "Bloc unique",
       "singleBlockDescription": "Le bloc et la phrase de passe sont requis pour restaurer le secret",
       "2of3": "Ensemble de blocs (seuil 2 sur 3)",
@@ -300,7 +325,6 @@
       "4of7Description": "4 des 7 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret",
       "addSecret": "Ajouter un secret",
       "removeSecret": "Supprimer le secret",
-      "secretActions": "Actions sur les secrets",
       "createBlock": "Créer le bloc",
       "createBlockAndDetachedArchive_one": "Créer le bloc et l’archive détachée",
       "createBlockAndDetachedArchive_other": "Créer le bloc et les archives détachées",
@@ -313,7 +337,15 @@
       "couldNotCreateBlockset": "Impossible de créer l’ensemble de blocs",
       "detachedArchiveCreated_one": "Archive détachée créée",
       "detachedArchiveCreated_other": "Archives détachées créées",
+      "provisionDetachedArchive": "Provisionner une archive détachée",
+      "provisionDetachedArchiveBlockDescription": "Les archives détachées chiffrent les fichiers et dossiers à l’aide de clés maîtresses intégrées dans les blocs et sont restaurées à l’aide de blocs, de phrases de passe et optionnellement d’une YubiKey.",
+      "provisionDetachedArchiveBlocksetDescription": "Les archives détachées chiffrent les fichiers et dossiers à l’aide de clés maîtresses intégrées dans les ensembles de blocs et sont restaurées à l’aide d’un seuil de blocs et de phrases de passe.",
+      "provision": "Provisionner",
+      "removeSecretDescription": "Le secret, la phrase de passe et les fichiers saisis pour ce secret seront perdus.",
+      "remove": "Supprimer",
       "print": "Imprimer",
+      "printBlock": "Imprimer le bloc",
+      "printBlockset": "Imprimer l’ensemble de blocs",
       "pleaseConnectPrinter": "Veuillez connecter l’imprimante",
       "printerCommunicationFailed": "Impossible de communiquer avec l’imprimante (elle sort peut-être de veille), veuillez réessayer",
       "printerDoesNotSupportPaperSize": "Cette imprimante ne prend pas en charge le format de papier sélectionné",
@@ -339,15 +371,11 @@
     "duplicate": {
       "couldNotDuplicateBlock": "Impossible de dupliquer le bloc"
     },
-    "home": {
-      "createDescription": "Sauvegarder un secret sous forme de bloc ou d’ensemble de blocs",
-      "restoreDescription": "Restaurer un secret à partir d’un bloc ou d’un ensemble de blocs",
-      "duplicateDescription": "Copier un bloc sans déchiffrer le secret",
-      "provisionYubiKeyDescription": "Programmer un secret défi-réponse sur une YubiKey",
-      "dragAndDropFileToCreateOrRestoreStandaloneArchive": "Glisser-déposer un fichier pour créer ou restaurer une archive autonome"
-    },
     "provisionYubiKey": {
       "challengeResponseSecretInvalid": "Le secret défi-réponse doit comporter 40 caractères hexadécimaux",
+      "generateSecret": "Générer un secret",
+      "discardSecret": "Abandonner le secret",
+      "discardSecretDescription": "Le secret défi-réponse sera perdu à moins d’avoir été sauvegardé.",
       "couldNotProvisionYubiKey": "Impossible de provisionner la YubiKey",
       "enableOtpInterface": "Activer l’interface OTP",
       "enableOtpInterfaceDescription": "YubiKey détectée mais l’interface OTP est désactivée — l’activer redémarre la YubiKey",
@@ -371,31 +399,39 @@
       "bip32RootFingerprint": "Empreinte racine BIP32",
       "bip39Mnemonic": "Mnémonique BIP39",
       "bip39Passphrase": "Phrase de passe BIP39",
-      "bip85Mnemonic": "Mnémonique BIP85",
       "blockRequiresNewerVersion": "Le bloc nécessite une version plus récente de Superbacked",
+      "clickForOptions": "Cliquer pour afficher les options",
       "couldNotRestoreDetachedArchive": "Impossible de restaurer l’archive détachée",
       "couldNotUnlockBlock": "Impossible de déverrouiller le bloc",
       "couldNotUnlockBlockYubiKey": "Impossible de déverrouiller le bloc — phrase de passe, YubiKey ou slot erroné",
       "deriveBip85Mnemonic": "Dériver la mnémonique BIP85",
+      "deriveBip85MnemonicFrom": "Dériver la mnémonique BIP85 à partir de {{mnemonic}}",
       "detachedArchiveRequiresNewerVersion": "L’archive détachée nécessite une version plus récente de Superbacked",
       "detachedArchiveRestored": "Archive détachée restaurée",
-      "dragAndDropArchiveToRestore": "Glisser-déposer {{filename}} pour restaurer l’archive",
+      "dropOrChooseArchiveToRestore": "Déposer ou <file>choisir</file> {{filename}} pour restaurer l’archive",
       "index": "Index",
       "notProvisionedOnYubiKey": "Non provisionné sur la YubiKey connectée",
       "provision": "Provisionner",
       "provisionedInSlot": "Provisionné dans le slot {{slot}}",
       "restoringDetachedArchive": "Restauration de l’archive détachée",
-      "scanOrDragAndDropBlock": "Scanner ou glisser-déposer le bloc",
-      "scanOrDragAndDropNextBlock": "Scanner ou glisser-déposer le bloc suivant",
-      "scanOrDragAndDropBlockOrPressEscToCancel": "Scanner ou glisser-déposer le bloc ou appuyer sur Échap pour annuler",
-      "scanOrDragAndDropNextBlockOrPressEscToCancel": "Scanner ou glisser-déposer le bloc suivant ou appuyer sur Échap pour annuler",
+      "scanDropOrChooseBlock": "Scanner, déposer ou <file>choisir</file> le bloc",
+      "scanDropOrChooseNextBlock": "Scanner, déposer ou <file>choisir</file> le bloc suivant",
+      "pressEscToCancel": "Appuyer sur Échap pour annuler",
+      "scanNextBlockOrPressEscToCancel": "Scanner le bloc suivant ou appuyer sur Échap pour annuler",
       "showAsQrCode": "Afficher en code QR",
       "showSecret": "Afficher le secret",
       "token": "Jeton",
-      "totp": "TOTP",
+      "totpUri": "URI TOTP",
       "verify": "Vérifier",
       "words": "Mots",
       "yubikeyChallengeResponseSecret": "Secret défi-réponse YubiKey"
+    },
+    "startScreen": {
+      "createDescription": "Sauvegarder un secret sous forme de bloc ou d’ensemble de blocs",
+      "restoreDescription": "Restaurer un secret à partir d’un bloc ou d’un ensemble de blocs",
+      "duplicateDescription": "Copier un bloc sans déchiffrer le secret",
+      "provisionYubiKeyDescription": "Programmer un secret défi-réponse sur une YubiKey",
+      "dropOrChooseFileOrFolderToCreateOrRestoreStandaloneArchive": "Déposer ou <choose>choisir</choose> un <file>fichier</file> ou un <folder>dossier</folder> pour créer ou restaurer une archive autonome"
     }
   }
 }

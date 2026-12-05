@@ -1,10 +1,14 @@
 import { Route, RouteId, routes as sharedRoutes } from "@/src/shared/routes"
 import { TranslationKey } from "@/src/shared/types/i18n"
 
-export { home, startsGroup } from "@/src/shared/routes"
-
 // The shared route list (see src/shared/routes.ts) with what only the
-// window needs: the home view’s descriptions and the shortcut rendering
+// window needs: the start screen’s path and descriptions and the
+// shortcut rendering
+
+// The start screen — the view the app opens on and the routes are chosen
+// from (see src/main/routes/StartScreen.tsx). Not a route of the shared
+// list, as no menu leads to it
+export const startScreenPath = "/"
 
 export type DescribedRoute = Route & {
   descriptionKey: TranslationKey
@@ -13,10 +17,10 @@ export type DescribedRoute = Route & {
 // Keyed by id, so a route added to the shared list without a description
 // fails to type-check here
 const descriptionKeys: Record<RouteId, TranslationKey> = {
-  create: "routes.home.createDescription",
-  duplicate: "routes.home.duplicateDescription",
-  provisionYubiKey: "routes.home.provisionYubiKeyDescription",
-  restore: "routes.home.restoreDescription",
+  create: "routes.startScreen.createDescription",
+  duplicate: "routes.startScreen.duplicateDescription",
+  provisionYubiKey: "routes.startScreen.provisionYubiKeyDescription",
+  restore: "routes.startScreen.restoreDescription",
 }
 
 export const routes: DescribedRoute[] = sharedRoutes.map((route) => {
@@ -26,8 +30,8 @@ export const routes: DescribedRoute[] = sharedRoutes.map((route) => {
 const runningMacOS = window.api.platform === "darwin"
 
 // Rendered the way the File menu shows its accelerators (see
-// src/menu.ts), so the in-window menu and the home view’s cards teach
-// the shortcut that reaches each item
+// src/menu.ts), so the start screen’s cards teach the shortcut that
+// reaches each route
 export const shortcut = (key: string) => {
   return runningMacOS === true ? `⇧⌘${key}` : `Shift+Ctrl+${key}`
 }

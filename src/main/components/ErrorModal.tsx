@@ -1,7 +1,8 @@
-import { MantineSize, Modal, Text } from "@mantine/core"
+import { MantineSize, Text } from "@mantine/core"
 import { FunctionComponent, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import Modal from "@/src/main/components/Modal"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import {
   TranslationKey,
@@ -36,6 +37,7 @@ const ErrorModal: FunctionComponent<ErrorModalProps> = (props) => {
   return (
     <Modal
       centered
+      layer="decision"
       onClose={props.onClose}
       opened={props.error !== null}
       size={props.size ?? "sm"}

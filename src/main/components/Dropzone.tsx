@@ -5,6 +5,8 @@ import {
 } from "@mantine/dropzone"
 import { FunctionComponent } from "react"
 
+import { useLaunchTermsAccepted } from "@/src/main/utilities/cover"
+
 export type FileWithPath = MantineFileWithPath
 
 export type DropzoneProps = Omit<
@@ -13,9 +15,20 @@ export type DropzoneProps = Omit<
 >
 
 export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
+  // Nothing is dropped before the launch terms are accepted — what a
+  // drop opens would open behind them (see src/main/utilities/cover.ts)
+  const launchTermsAccepted = useLaunchTermsAccepted()
+  if (launchTermsAccepted === false) {
+    return null
+  }
   return (
     <MantineDropzone.FullScreen
       {...props}
+      // The overlay is in the page at all times, invisible until a file
+      // is dragged over the window — left to its defaults it is also a
+      // tab stop, where focus vanishes and Enter opens a file dialog.
+      // It is a drop target only
+      activateOnKeyboard={false}
       getFilesFromEvent={async (event) =>
         "dataTransfer" in event && event.dataTransfer
           ? Array.from(event.dataTransfer.files)
