@@ -3,18 +3,24 @@ import {
   Modal as MantineModal,
   ModalProps as MantineModalProps,
 } from "@mantine/core"
+import { useMergedRef } from "@mantine/hooks"
 import {
   FunctionComponent,
   Ref,
   useEffect,
   useId,
   useLayoutEffect,
+  useRef,
   useSyncExternalStore,
 } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useCloseUtilityModal } from "@/src/main/components/ModalLayers"
-import { focusModalContent } from "@/src/main/utilities/focus"
+import {
+  FocusReturn,
+  focusModalContent,
+  useModalFocusReturn,
+} from "@/src/main/utilities/focus"
 import { ModalLayer, layers } from "@/src/main/utilities/layers"
 
 // The layer is the only way to place a modal, so the number Mantine
@@ -26,6 +32,10 @@ type ModalProps = Omit<MantineModalProps, "zIndex"> & {
   // The modal’s root element, for a modal that moves the focus when it
   // swaps its content (see src/main/utilities/focus.ts)
   ref?: Ref<HTMLDivElement>
+  // Where the focus goes as the modal closes, for a modal whose outcome
+  // has a say — in place of Mantine’s own return, which is then off
+  // (see useModalFocusReturn in src/main/utilities/focus.ts)
+  returnFocusTo?: FocusReturn
 }
 
 // The modals showing, in the order they opened. Two things follow from
@@ -138,11 +148,14 @@ export const isModalKey = (event: Event): boolean => {
 // utility modals show above a view’s, so one left open would cover
 // something that needs an answer
 const Modal: FunctionComponent<ModalProps> = (props) => {
-  const { layer, ...modalProps } = props
+  const { layer, ref: forwardedRef, returnFocusTo, ...modalProps } = props
   const { t } = useTranslation()
   const closeUtilityModal = useCloseUtilityModal()
   const opened = props.opened
   const id = useId()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const mergedRef = useMergedRef(rootRef, forwardedRef)
+  useModalFocusReturn(opened, rootRef, returnFocusTo)
   useEffect(() => {
     if (opened === true && layer !== "utility") {
       closeUtilityModal()
@@ -178,6 +191,8 @@ const Modal: FunctionComponent<ModalProps> = (props) => {
         ...modalProps.closeButtonProps,
       }}
       closeOnEscape={modalProps.closeOnEscape !== false && inFront === true}
+      ref={mergedRef}
+      returnFocus={returnFocusTo === undefined ? modalProps.returnFocus : false}
       zIndex={zIndex ?? layers[layer]}
     >
       {/* Where a modal’s initial focus is decided. Mantine’s focus trap

@@ -1,5 +1,5 @@
 import { Button, Group, Space, Text } from "@mantine/core"
-import { FunctionComponent, useEffect, useRef } from "react"
+import { FunctionComponent } from "react"
 import { useTranslation } from "react-i18next"
 
 import Modal from "@/src/main/components/Modal"
@@ -33,28 +33,15 @@ const WeakPassphraseDisclaimerModal: FunctionComponent<
   WeakPassphraseDisclaimerModalProps
 > = (props) => {
   const { t } = useTranslation()
-  // What had the focus when the question came up, read as the modal
-  // opens and before it takes the focus itself
-  const previousFocusRef = useRef<null | HTMLElement>(null)
-  const opened = props.opened
-  useEffect(() => {
-    if (opened === true) {
-      previousFocusRef.current =
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null
-    }
-  }, [opened])
   return (
     <Modal
       centered
       layer="decision"
       onClose={props.onEditPassphrase}
       opened={props.opened}
-      // Mantine’s own return of the focus is off: it would follow either
-      // answer, and take the caret from the passphrase field the host
-      // has just put it in when the answer is to change it
-      returnFocus={false}
+      // Back to where the focus was, unless the host has moved it by
+      // then (to the passphrase field, when the answer is to change it)
+      returnFocusTo="opener"
       size="sm"
       title={t("components.weakPassphraseDisclaimerModal.weakPassphrase")}
     >
@@ -67,13 +54,7 @@ const WeakPassphraseDisclaimerModal: FunctionComponent<
       </Text>
       <Space h="xl" />
       <Group justify="flex-end">
-        <Button
-          onClick={() => {
-            props.onAllow()
-            previousFocusRef.current?.focus()
-          }}
-          variant="default"
-        >
+        <Button onClick={props.onAllow} variant="default">
           {t("components.weakPassphraseDisclaimerModal.useWeakPassphrase")}
         </Button>
         <Button

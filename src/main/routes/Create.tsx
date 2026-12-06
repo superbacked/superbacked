@@ -66,6 +66,7 @@ import {
 import {
   focusFirstInvalidField,
   useFocusOnShow,
+  useFocusReturnTarget,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
@@ -524,6 +525,14 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     determineScaleStep,
     false
   )
+  // Where the focus goes as that modal closes depends on how: back to
+  // the button that opened it when it is cancelled, and to the scale
+  // field when the scale is determined — the field shows the result,
+  // and the button would read as “do this again”. Determining names the
+  // field before closing, and the modal does the rest (see
+  // src/main/components/Modal.tsx)
+  const determineScaleFocusReturn = useFocusReturnTarget()
+  const scaleInputRef = useRef<HTMLInputElement>(null)
   const previewing = step === "preview"
   const blockset = qrs.length > 1
   useLeavePrompt(
@@ -1752,6 +1761,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           scale: computedScale,
         })
       }
+      determineScaleFocusReturn.set(scaleInputRef.current)
+      setShowDetermineScaleModal(false)
+    }
+    const cancelDetermineScale = () => {
       setShowDetermineScaleModal(false)
     }
     const blocks: ReactNode[] = []
@@ -1964,6 +1977,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 hideControls
                 label={t("routes.create.scale")}
                 min={0}
+                ref={scaleInputRef}
                 value={scale}
                 onChange={setScale}
                 onBlur={() => {
@@ -1972,7 +1986,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   }
                 }}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") {
+                  // Not a key still held from determining the scale,
+                  // which puts the focus here — that would print
+                  if (event.key === "Enter" && event.repeat === false) {
                     event.preventDefault()
                     printBlocks()
                   }
@@ -2014,11 +2030,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         <Modal
           centered
           layer="task"
-          onClose={() => {
-            setShowDetermineScaleModal(false)
-          }}
+          onClose={cancelDetermineScale}
           opened={showDetermineScaleModal}
           ref={determineScaleModalRef}
+          returnFocusTo={determineScaleFocusReturn}
           title={t("routes.create.determineScale")}
         >
           {determineScaleStep === "print" ? (
@@ -2036,9 +2051,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 <Button
                   disabled={isPrinting}
                   variant="default"
-                  onClick={() => {
-                    setShowDetermineScaleModal(false)
-                  }}
+                  onClick={cancelDetermineScale}
                 >
                   {t("common.cancel")}
                 </Button>
@@ -2081,12 +2094,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               />
               <Space h="xl" />
               <Group justify="flex-end">
-                <Button
-                  variant="default"
-                  onClick={() => {
-                    setShowDetermineScaleModal(false)
-                  }}
-                >
+                <Button variant="default" onClick={cancelDetermineScale}>
                   {t("common.cancel")}
                 </Button>
                 <Button

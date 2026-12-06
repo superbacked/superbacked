@@ -44,7 +44,11 @@ import PassphraseModal from "@/src/main/components/PassphraseModal"
 import QrCodeModal from "@/src/main/components/QrCodeModal"
 import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
 import { copySecretText } from "@/src/main/utilities/clipboard"
-import { useFocusOnShow } from "@/src/main/utilities/focus"
+import {
+  FocusReturnTarget,
+  useFocusOnShow,
+  useFocusReturnTarget,
+} from "@/src/main/utilities/focus"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import {
   Bip39PassphraseResult,
@@ -277,6 +281,9 @@ const abbreviate = (mnemonic: string) => {
 type MnemonicView = "mnemonic" | "bip85"
 
 interface Bip39MnemonicAppletProps {
+  // Where the applet modal’s focus goes as its view changes — the way
+  // back from the derived child names the button that led to it
+  focusReturn: FocusReturnTarget
   mnemonic: string
   // Present when the applet was reached from another one (a mnemonic
   // preview of the passphrase applet) — the mnemonic view then offers a
@@ -294,6 +301,10 @@ const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
 ) => {
   const { t } = useTranslation()
   const view = props.view
+  // The button that leads to the derived child, which the way back
+  // returns the focus to — a ref, as the button is built again when the
+  // mnemonic view shows again
+  const deriveButtonRef = useRef<HTMLButtonElement>(null)
   const [childWords, setChildWords] = useState<"12" | "24">("24")
   const [childIndex, setChildIndex] = useState<number | string>(0)
   const [childMnemonic, setChildMnemonic] = useState<null | string>(null)
@@ -395,6 +406,7 @@ const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
         <Group gap="xs" justify="center">
           <Button
             onClick={() => {
+              props.focusReturn.set(deriveButtonRef)
               props.onViewChange("mnemonic")
             }}
             size="xs"
@@ -462,6 +474,7 @@ const Bip39MnemonicApplet: FunctionComponent<Bip39MnemonicAppletProps> = (
             onClick={() => {
               props.onViewChange("bip85")
             }}
+            ref={deriveButtonRef}
             size="xs"
             variant="default"
           >
@@ -487,8 +500,9 @@ interface Bip39PassphraseAppletProps {
   mnemonics: string[]
   onCopy: () => void
   onShowAsQrCode: () => void
-  // Opens the mnemonic applet for a previewed mnemonic
-  onShowMnemonic: (mnemonic: string) => void
+  // Opens the mnemonic applet for a previewed mnemonic — given the link
+  // that was used, which the way back returns the focus to
+  onShowMnemonic: (mnemonic: string, opener: HTMLElement) => void
   passphrase: Bip39PassphraseResult["properties"]["passphrase"]
 }
 
@@ -547,8 +561,8 @@ const Bip39PassphraseApplet: FunctionComponent<Bip39PassphraseAppletProps> = (
             <Anchor
               c="inherit"
               component="button"
-              onClick={() => {
-                props.onShowMnemonic(mnemonic)
+              onClick={(event) => {
+                props.onShowMnemonic(mnemonic, event.currentTarget)
               }}
               ta="left"
               type="button"
@@ -859,12 +873,16 @@ const AppletModal: FunctionComponent<AppletModalProps> = (props) => {
   const [linkedMnemonic, setLinkedMnemonic] = useState<null | string>(null)
   // The modal swaps what it shows (a mnemonic, its derived child, the
   // mnemonic linked from a passphrase), and its focus follows — to the
-  // new view’s marked action, as the button that led there is gone (see
+  // new view’s marked action on the way in, as the button that led
+  // there is gone, and back to that button on the way back (see
   // src/main/utilities/focus.ts). Its initial focus comes with the
   // modal (see src/main/components/Modal.tsx)
+  const viewFocusReturn = useFocusReturnTarget()
+  const linkedMnemonicOpenerRef = useRef<null | HTMLElement>(null)
   const modalRef = useFocusOnShow<HTMLDivElement>(
     `${mnemonicView}:${linkedMnemonic !== null}`,
-    false
+    false,
+    viewFocusReturn
   )
   // Views reset when the modal opens rather than when it closes, which
   // would swap views while it fades out — adjusted while rendering
@@ -926,18 +944,23 @@ const AppletModal: FunctionComponent<AppletModalProps> = (props) => {
                 onShowAsQrCode={() => {
                   showQrCode(result.properties.passphrase)
                 }}
-                onShowMnemonic={setLinkedMnemonic}
+                onShowMnemonic={(linked, opener) => {
+                  linkedMnemonicOpenerRef.current = opener
+                  setLinkedMnemonic(linked)
+                }}
                 passphrase={result.properties.passphrase}
               />
             </Box>
           ) : null}
           {mnemonic !== null ? (
             <Bip39MnemonicApplet
+              focusReturn={viewFocusReturn}
               mnemonic={mnemonic}
               onBack={
                 linkedMnemonic === null
                   ? undefined
                   : () => {
+                      viewFocusReturn.set(linkedMnemonicOpenerRef)
                       setLinkedMnemonic(null)
                     }
               }
