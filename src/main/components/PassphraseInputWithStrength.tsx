@@ -109,10 +109,6 @@ export const PassphraseInputWithStrength = forwardRef<
   const textInputRef = useRef<HTMLTextAreaElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout>(null)
   const [popoverOpened, setPopoverOpened] = useState(false)
-  const [strength, setStrength] = useState<null | number>(null)
-  const [time, setTime] = useState<null | Time>(null)
-  const color =
-    strength && strength >= minimumPassphraseStrength ? "pink" : "red"
   const {
     error,
     generatePassphrase,
@@ -124,6 +120,17 @@ export const PassphraseInputWithStrength = forwardRef<
     ...otherProps
   } = props
   const value = otherProps.value as string
+  // Priced as the field mounts, not a moment after like the changes
+  // that follow (see the effect below): a field that mounts holding a
+  // passphrase (one of several secrets, shown again) would otherwise
+  // paint once without its meter and its “weak passphrase allowed”
+  // notice, then again with them
+  const [strength, setStrength] = useState<null | number>(() => {
+    return value === "" ? null : zxcvbn(value, kdfProfile).strength
+  })
+  const [time, setTime] = useState<null | Time>(null)
+  const color =
+    strength && strength >= minimumPassphraseStrength ? "pink" : "red"
   // Handled where the value changes (typing, generating) rather than in
   // an effect, which would set host state during render
   const withdrawOverride = useCallback(
