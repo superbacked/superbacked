@@ -51,6 +51,7 @@ import { Locale } from "@/src/shared/i18n"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import {
   get as getConfig,
+  reset as resetConfig,
   set as setConfig,
   unset as unsetConfig,
 } from "@/src/utilities/config"
@@ -252,6 +253,7 @@ const syncHandlers = {
   getConfig,
   setConfig,
   unsetConfig,
+  resetConfig,
   generateMnemonic,
   validateMnemonic,
   getWordlist: () => wordlist,

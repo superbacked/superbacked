@@ -57,7 +57,11 @@
       "saved": "Saved",
       "disableBlockBrandingDescription": "Blocks are rendered without “{{notice}}” notice, superbacked.com/recover and Superbacked logo.",
       "paranoidMode": "Enable paranoid mode",
-      "paranoidModeDescription": "Restoring requires paranoid mode, at least 1 GiB of free memory and several seconds per attempt."
+      "paranoidModeDescription": "Restoring requires paranoid mode, at least 1 GiB of free memory and several seconds per attempt.",
+      "resetSettings": "Reset settings",
+      "resetSettingsDescription": "All settings return to defaults, including print settings, scanner source and YubiKey slot.",
+      "reset": "Reset",
+      "settingsReset": "Settings reset"
     },
     "concealedSecrets": {
       "enableConcealedSecrets": "Enable concealed secrets",

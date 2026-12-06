@@ -1,8 +1,9 @@
-import { Select, Space, Switch, Text } from "@mantine/core"
+import { Button, Group, Select, Space, Switch, Text } from "@mantine/core"
 import { notifications } from "@mantine/notifications"
 import { Fragment, FunctionComponent, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import ConfirmationModal from "@/src/main/components/ConfirmationModal"
 import Modal from "@/src/main/components/Modal"
 import { useUtilityModal } from "@/src/main/components/ModalLayers"
 import { layers } from "@/src/main/utilities/layers"
@@ -42,6 +43,37 @@ const Settings: FunctionComponent = () => {
     notifications.show({
       id: "settingsSaved",
       message: t("components.settings.saved"),
+    })
+  }
+  // Everything saved goes back to its default (see reset in
+  // src/utilities/config.ts) and the settings shown here follow. Views
+  // read what they remember as they open (the scanner its source, the
+  // print modal its printer), so one that is open keeps what it has
+  // until it is opened again — reloading the window instead would take
+  // a secret being typed with it
+  const [showResetConfirmation, setShowResetConfirmation] = useState(false)
+  // The settings can be dismissed from outside (another modal opening,
+  // see src/main/components/ModalLayers.tsx), and the question goes
+  // with them — it does not come back with the settings. Adjusted
+  // while rendering rather than in an effect (React’s pattern for state
+  // that follows props)
+  const [wasOpened, setWasOpened] = useState(opened)
+  if (opened !== wasOpened) {
+    setWasOpened(opened)
+    if (opened === false) {
+      setShowResetConfirmation(false)
+    }
+  }
+  const reset = () => {
+    window.api.invokeSync.resetConfig()
+    setClipboardClearSeconds(String(defaultClipboardClearSeconds))
+    setDisableBlockBranding(false)
+    setParanoid(false)
+    window.dispatchEvent(new Event(kdfProfileChangedEvent))
+    setShowResetConfirmation(false)
+    notifications.show({
+      id: "settingsReset",
+      message: t("components.settings.settingsReset"),
     })
   }
   useEffect(() => {
@@ -140,6 +172,35 @@ const Settings: FunctionComponent = () => {
           </Text>
         </Fragment>
       ) : null}
+      <Space h="xl" />
+      <Group justify="flex-end">
+        <Button
+          onClick={() => {
+            setShowResetConfirmation(true)
+          }}
+          variant="default"
+        >
+          {t("components.settings.resetSettings")}…
+        </Button>
+      </Group>
+      {/* On the utility layer like the settings themselves — any other
+          layer would dismiss them as it opens (see
+          src/main/components/ModalLayers.tsx), and this one shows above
+          them, as it opened after. Cancel is the prominent answer:
+          resetting forgets choices made over time, and turns paranoid
+          mode off, which blocks created with it need to be restored */}
+      <ConfirmationModal
+        callToAction="cancel"
+        confirmLabel={t("components.settings.reset")}
+        description={t("components.settings.resetSettingsDescription")}
+        layer="utility"
+        onCancel={() => {
+          setShowResetConfirmation(false)
+        }}
+        onConfirm={reset}
+        opened={opened === true && showResetConfirmation === true}
+        title={t("components.settings.resetSettings")}
+      />
     </Modal>
   )
 }

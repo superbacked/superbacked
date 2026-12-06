@@ -92,6 +92,7 @@ const api: Api = {
     getConfig: invokeSync("getConfig"),
     setConfig: invokeSync("setConfig"),
     unsetConfig: invokeSync("unsetConfig"),
+    resetConfig: invokeSync("resetConfig"),
     generateMnemonic: invokeSync("generateMnemonic"),
     validateMnemonic: invokeSync("validateMnemonic"),
     getWordlist: invokeSync("getWordlist"),

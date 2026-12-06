@@ -57,7 +57,11 @@
       "saved": "Enregistré",
       "disableBlockBrandingDescription": "Les blocs sont rendus sans la mention “{{notice}}”, sans superbacked.com/recover et sans le logo Superbacked.",
       "paranoidMode": "Activer le mode paranoïaque",
-      "paranoidModeDescription": "La restauration nécessite le mode paranoïaque, au moins 1 Go de mémoire libre et plusieurs secondes par tentative."
+      "paranoidModeDescription": "La restauration nécessite le mode paranoïaque, au moins 1 Go de mémoire libre et plusieurs secondes par tentative.",
+      "resetSettings": "Réinitialiser les réglages",
+      "resetSettingsDescription": "Tous les réglages reviennent aux valeurs par défaut, y compris les réglages d’impression, la source du scanner et le slot YubiKey.",
+      "reset": "Réinitialiser",
+      "settingsReset": "Réglages réinitialisés"
     },
     "concealedSecrets": {
       "enableConcealedSecrets": "Activer les secrets dissimulés",
