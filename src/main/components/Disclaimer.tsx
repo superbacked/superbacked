@@ -40,7 +40,9 @@ const Disclaimer: FunctionComponent = () => {
       <FocusTrap active>
         <Container>
           <FocusTrap.InitialFocus />
-          <Text>
+          {/* At the size of every other passage of prose in the app, and
+              of the switch under it */}
+          <Text size="sm">
             <Trans
               i18nKey="components.disclaimer.superbackedOsRecommendation"
               components={{
@@ -61,7 +63,7 @@ const Disclaimer: FunctionComponent = () => {
             />
           </Text>
           <Space h="lg" />
-          <Text>
+          <Text size="sm">
             <Trans
               i18nKey="components.disclaimer.limitationOfLiability"
               components={{
