@@ -311,9 +311,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   // Allow the field to be empty (string) while editing; coerced to a number
   // on blur and when printing.
   const [scale, setScale] = useState<number | string>(1)
-  // Secondary modal mode that guides the user through a scale-1 calibration
-  // print, then computes the scale from a measured width.
-  const [determineScaleMode, setDetermineScaleMode] = useState(false)
+  // A modal of its own over the print modal, which guides the user
+  // through a scale-1 calibration print, then computes the scale from a
+  // measured width — closing it any way returns to the print options
+  const [showDetermineScaleModal, setShowDetermineScaleModal] = useState(false)
   const [determineScaleStep, setDetermineScaleStep] = useState<
     "print" | "measure"
   >("print")
@@ -516,12 +517,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     `${step}:${secretIndex}:${form.values.secrets.length}`
   )
   useRestoreFocusAfter(isCreating)
-  // The print modal swaps what it shows (the print options, then the
-  // two steps that determine the scale), and its focus follows too —
-  // its initial focus comes with the modal (see
+  // The determine scale modal swaps its two steps, and its focus
+  // follows too — its initial focus comes with the modal (see
   // src/main/components/Modal.tsx)
-  const printModalRef = useFocusOnShow<HTMLDivElement>(
-    `${determineScaleMode}:${determineScaleStep}`,
+  const determineScaleModalRef = useFocusOnShow<HTMLDivElement>(
+    determineScaleStep,
     false
   )
   const previewing = step === "preview"
@@ -1752,7 +1752,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           scale: computedScale,
         })
       }
-      setDetermineScaleMode(false)
+      setShowDetermineScaleModal(false)
     }
     const blocks: ReactNode[] = []
     for (const qr of qrs) {
@@ -1840,7 +1840,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                     setSupportedPaperSizes([])
                     setPaperSize(null)
                   }
-                  setDetermineScaleMode(false)
                   setShowPrintModal(true)
                 }}
               >
@@ -1894,214 +1893,212 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             setShowPrintModal(false)
           }}
           opened={showPrintModal}
-          ref={printModalRef}
           // Names its object like every action modal — the button below
           // stays the bare verb
           title={
-            determineScaleMode
-              ? t("routes.create.determineScale")
-              : qrs.length > 1
-                ? t("routes.create.printBlockset")
-                : t("routes.create.printBlock")
+            qrs.length > 1
+              ? t("routes.create.printBlockset")
+              : t("routes.create.printBlock")
           }
         >
-          {determineScaleMode ? (
-            determineScaleStep === "print" ? (
-              <Fragment>
-                <Text size="sm">
-                  {t("routes.create.determineScalePrint", {
-                    paper: selectedPaperOption
-                      ? t(`routes.create.${selectedPaperOption.label}`)
-                      : "",
-                    printer: selectedPrinterLabel,
-                  })}
-                </Text>
-                <Space h="xl" />
-                {/* Both steps end like every action modal — cancel then
-                    the action, at the right. Cancel gives up determining
-                    the scale and returns to the print options */}
-                <Group justify="flex-end">
-                  <Button
-                    disabled={isPrinting}
-                    variant="default"
-                    onClick={() => {
-                      setDetermineScaleMode(false)
-                    }}
-                  >
-                    {t("common.cancel")}
-                  </Button>
-                  <Button
-                    data-autofocus
-                    disabled={!selectedPrinter || !paperSize || isPrinting}
-                    loading={isPrinting}
-                    variant="signatureGradient"
-                    onClick={() => {
-                      if (selectedPrinter && paperSize) {
-                        void printCalibration(selectedPrinter, paperSize)
-                      }
-                    }}
-                  >
-                    {t("routes.create.print")}
-                  </Button>
-                </Group>
-              </Fragment>
-            ) : (
-              <Fragment>
-                <Text size="sm">
-                  {t("routes.create.determineScaleMeasure")}
-                </Text>
-                <Space h="md" />
-                <NumberInput
-                  allowNegative={false}
-                  decimalScale={2}
-                  hideControls
-                  label={t("routes.create.width")}
-                  min={0}
-                  required
-                  value={measuredWidth}
-                  onChange={setMeasuredWidth}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      // Used up here, so it does not go on to press the
-                      // control the focus moves to
-                      event.preventDefault()
-                      applyMeasuredWidth()
+          <Select
+            comboboxProps={{ keepMounted: false }}
+            data={printerData}
+            label={t("routes.create.printer")}
+            maxDropdownHeight={240}
+            placeholder={`${t("routes.create.selectPrinter")}…`}
+            required
+            value={selectedPrinter}
+            onChange={(value) => {
+              if (value) {
+                window.api.invokeSync.setConfig("printer", value)
+                void selectPrinter(value)
+              }
+            }}
+          />
+          <Space h="md" />
+          <Select
+            comboboxProps={{ keepMounted: false }}
+            disabled={!selectedPrinter || supportedPaperSizes.length === 0}
+            label={t("routes.create.paper")}
+            placeholder={`${t("routes.create.selectPaper")}…`}
+            required
+            data={paperSizeOptions
+              .filter((option) => supportedPaperSizes.includes(option.value))
+              .map((option) => ({
+                value: option.value,
+                label: t(`routes.create.${option.label}`),
+              }))}
+            value={paperSize}
+            onChange={(value) => {
+              if (value && selectedPrinter) {
+                setPaperSize(value as PaperSize)
+                applyPrintSettings(selectedPrinter, value as PaperSize)
+              }
+            }}
+          />
+          <Space h="md" />
+          {/* Options that only configure a print enable exactly when
+              a print is possible — same gate as the Print button */}
+          <Switch
+            checked={heavyweight}
+            disabled={!selectedPrinter || !paperSize}
+            label={t("routes.create.heavyweight")}
+            withThumbIndicator={false}
+            onChange={(event) => setHeavyweight(event.currentTarget.checked)}
+          />
+          <Space h="md" />
+          <Switch
+            checked={customScale}
+            disabled={!selectedPrinter || !paperSize}
+            label={t("routes.create.customScale")}
+            withThumbIndicator={false}
+            onChange={(event) => setCustomScale(event.currentTarget.checked)}
+          />
+          {customScale ? (
+            <Fragment>
+              <Space h="md" />
+              <NumberInput
+                allowNegative={false}
+                decimalScale={5}
+                hideControls
+                label={t("routes.create.scale")}
+                min={0}
+                value={scale}
+                onChange={setScale}
+                onBlur={() => {
+                  if (typeof scale !== "number") {
+                    setScale(1)
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault()
+                    printBlocks()
+                  }
+                }}
+              />
+              <Space h="xs" />
+              <Button
+                fullWidth
+                disabled={!selectedPrinter || !paperSize}
+                size="sm"
+                variant="signatureTextGradient"
+                onClick={() => {
+                  // The steps reset as the modal opens rather than as it
+                  // closes, which would swap them while it fades out
+                  setMeasuredWidth("")
+                  setDetermineScaleStep("print")
+                  setShowDetermineScaleModal(true)
+                }}
+              >
+                {t("routes.create.determineScale")}
+              </Button>
+            </Fragment>
+          ) : null}
+          <Space h="xl" />
+          <Button
+            data-autofocus={printReady === true ? true : undefined}
+            fullWidth
+            disabled={printReady === false}
+            variant="signatureGradient"
+            onClick={printBlocks}
+          >
+            {t("routes.create.print")}
+          </Button>
+        </Modal>
+        {/* Opens over the print modal, which shows again as this one
+            closes — by its cancel button, its close button or Escape
+            alike, or once the scale is determined. Both steps end like
+            every action modal: cancel then the action, at the right */}
+        <Modal
+          centered
+          layer="task"
+          onClose={() => {
+            setShowDetermineScaleModal(false)
+          }}
+          opened={showDetermineScaleModal}
+          ref={determineScaleModalRef}
+          title={t("routes.create.determineScale")}
+        >
+          {determineScaleStep === "print" ? (
+            <Fragment>
+              <Text size="sm">
+                {t("routes.create.determineScalePrint", {
+                  paper: selectedPaperOption
+                    ? t(`routes.create.${selectedPaperOption.label}`)
+                    : "",
+                  printer: selectedPrinterLabel,
+                })}
+              </Text>
+              <Space h="xl" />
+              <Group justify="flex-end">
+                <Button
+                  disabled={isPrinting}
+                  variant="default"
+                  onClick={() => {
+                    setShowDetermineScaleModal(false)
+                  }}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  data-autofocus
+                  disabled={!selectedPrinter || !paperSize || isPrinting}
+                  loading={isPrinting}
+                  variant="signatureGradient"
+                  onClick={() => {
+                    if (selectedPrinter && paperSize) {
+                      void printCalibration(selectedPrinter, paperSize)
                     }
                   }}
-                />
-                <Space h="xl" />
-                <Group justify="flex-end">
-                  <Button
-                    variant="default"
-                    onClick={() => {
-                      setDetermineScaleMode(false)
-                    }}
-                  >
-                    {t("common.cancel")}
-                  </Button>
-                  <Button
-                    disabled={
-                      typeof measuredWidth !== "number" || measuredWidth <= 0
-                    }
-                    variant="signatureGradient"
-                    onClick={applyMeasuredWidth}
-                  >
-                    {t("common.done")}
-                  </Button>
-                </Group>
-              </Fragment>
-            )
+                >
+                  {t("routes.create.print")}
+                </Button>
+              </Group>
+            </Fragment>
           ) : (
             <Fragment>
-              <Select
-                comboboxProps={{ keepMounted: false }}
-                data={printerData}
-                label={t("routes.create.printer")}
-                maxDropdownHeight={240}
-                placeholder={`${t("routes.create.selectPrinter")}…`}
+              <Text size="sm">{t("routes.create.determineScaleMeasure")}</Text>
+              <Space h="md" />
+              <NumberInput
+                allowNegative={false}
+                decimalScale={2}
+                hideControls
+                label={t("routes.create.width")}
+                min={0}
                 required
-                value={selectedPrinter}
-                onChange={(value) => {
-                  if (value) {
-                    window.api.invokeSync.setConfig("printer", value)
-                    void selectPrinter(value)
+                value={measuredWidth}
+                onChange={setMeasuredWidth}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    // Used up here, so it does not go on to press the
+                    // control the focus moves to
+                    event.preventDefault()
+                    applyMeasuredWidth()
                   }
                 }}
               />
-              <Space h="md" />
-              <Select
-                comboboxProps={{ keepMounted: false }}
-                disabled={!selectedPrinter || supportedPaperSizes.length === 0}
-                label={t("routes.create.paper")}
-                placeholder={`${t("routes.create.selectPaper")}…`}
-                required
-                data={paperSizeOptions
-                  .filter((option) =>
-                    supportedPaperSizes.includes(option.value)
-                  )
-                  .map((option) => ({
-                    value: option.value,
-                    label: t(`routes.create.${option.label}`),
-                  }))}
-                value={paperSize}
-                onChange={(value) => {
-                  if (value && selectedPrinter) {
-                    setPaperSize(value as PaperSize)
-                    applyPrintSettings(selectedPrinter, value as PaperSize)
-                  }
-                }}
-              />
-              <Space h="md" />
-              {/* Options that only configure a print enable exactly when
-                  a print is possible — same gate as the Print button */}
-              <Switch
-                checked={heavyweight}
-                disabled={!selectedPrinter || !paperSize}
-                label={t("routes.create.heavyweight")}
-                withThumbIndicator={false}
-                onChange={(event) =>
-                  setHeavyweight(event.currentTarget.checked)
-                }
-              />
-              <Space h="md" />
-              <Switch
-                checked={customScale}
-                disabled={!selectedPrinter || !paperSize}
-                label={t("routes.create.customScale")}
-                withThumbIndicator={false}
-                onChange={(event) =>
-                  setCustomScale(event.currentTarget.checked)
-                }
-              />
-              {customScale ? (
-                <Fragment>
-                  <Space h="md" />
-                  <NumberInput
-                    allowNegative={false}
-                    decimalScale={5}
-                    hideControls
-                    label={t("routes.create.scale")}
-                    min={0}
-                    value={scale}
-                    onChange={setScale}
-                    onBlur={() => {
-                      if (typeof scale !== "number") {
-                        setScale(1)
-                      }
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault()
-                        printBlocks()
-                      }
-                    }}
-                  />
-                  <Space h="xs" />
-                  <Button
-                    fullWidth
-                    disabled={!selectedPrinter || !paperSize}
-                    size="sm"
-                    variant="signatureTextGradient"
-                    onClick={() => {
-                      setMeasuredWidth("")
-                      setDetermineScaleStep("print")
-                      setDetermineScaleMode(true)
-                    }}
-                  >
-                    {t("routes.create.determineScale")}
-                  </Button>
-                </Fragment>
-              ) : null}
               <Space h="xl" />
-              <Button
-                data-autofocus={printReady === true ? true : undefined}
-                fullWidth
-                disabled={printReady === false}
-                variant="signatureGradient"
-                onClick={printBlocks}
-              >
-                {t("routes.create.print")}
-              </Button>
+              <Group justify="flex-end">
+                <Button
+                  variant="default"
+                  onClick={() => {
+                    setShowDetermineScaleModal(false)
+                  }}
+                >
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  disabled={
+                    typeof measuredWidth !== "number" || measuredWidth <= 0
+                  }
+                  variant="signatureGradient"
+                  onClick={applyMeasuredWidth}
+                >
+                  {t("routes.create.determine")}
+                </Button>
+              </Group>
             </Fragment>
           )}
         </Modal>

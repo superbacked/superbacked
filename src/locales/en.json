@@ -362,8 +362,9 @@
       "scale": "Scale",
       "determineScale": "Determine scale",
       "width": "Width",
-      "determineScalePrint": "Insert regular {{paper}} paper in {{printer}} and press Print.",
-      "determineScaleMeasure": "Measure width in millimeters between horizontal trim marks, enter it and press Done.",
+      "determineScalePrint": "Insert regular {{paper}} paper in {{printer}}, press Print and wait for printing to complete.",
+      "determineScaleMeasure": "Measure width in millimeters between horizontal trim marks, enter it and press Determine.",
+      "determine": "Determine",
       "save": "Save",
       "blockSaved": "Block saved",
       "blocksetSaved": "Blockset saved"

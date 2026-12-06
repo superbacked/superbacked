@@ -362,8 +362,9 @@
       "scale": "Échelle",
       "determineScale": "Déterminer l’échelle",
       "width": "Largeur",
-      "determineScalePrint": "Insérez du papier {{paper}} ordinaire dans {{printer}} et appuyez sur Imprimer.",
-      "determineScaleMeasure": "Mesurez la largeur en millimètres entre les repères de coupe horizontaux, saisissez-la et appuyez sur Terminer.",
+      "determineScalePrint": "Insérez du papier {{paper}} ordinaire dans {{printer}}, appuyez sur Imprimer et attendez la fin de l’impression.",
+      "determineScaleMeasure": "Mesurez la largeur en millimètres entre les repères de coupe horizontaux, saisissez-la et appuyez sur Déterminer.",
+      "determine": "Déterminer",
       "save": "Enregistrer",
       "blockSaved": "Bloc enregistré",
       "blocksetSaved": "Ensemble de blocs enregistré"
