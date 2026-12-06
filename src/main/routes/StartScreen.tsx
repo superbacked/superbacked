@@ -1,5 +1,5 @@
 import { Card, Group, Kbd, SimpleGrid, Text } from "@mantine/core"
-import { FunctionComponent, useRef, useState } from "react"
+import { FunctionComponent, useCallback, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import ActionBadge from "@/src/main/components/ActionBadge"
@@ -7,6 +7,10 @@ import ChooseHint from "@/src/main/components/ChooseHint"
 import FileManager, { FileManagerRef } from "@/src/main/components/FileManager"
 import Frame from "@/src/main/components/Frame"
 import { useMenuTrigger } from "@/src/main/components/MenuEvents"
+import {
+  useFocusOnShow,
+  useFocusReturnTarget,
+} from "@/src/main/utilities/focus"
 import {
   routes,
   shortcut,
@@ -48,12 +52,36 @@ const StartScreen: FunctionComponent = () => {
   // out of sight, so out of reach of Tab as well
   const [covered, setCovered] = useState(false)
   const fileManagerRef = useRef<FileManagerRef>(null)
+  // The overlay takes the focus as it opens (the file manager sees to
+  // that) and is gone with it when it closes, cancelled or done — the
+  // focus then goes to the hint’s first link, which is where a
+  // keyboard user came from and the way back in. Named as the overlay
+  // goes and focused once the view shows again (see
+  // src/main/utilities/focus.ts), as the hint is inert until then
+  const hintRef = useRef<HTMLDivElement>(null)
+  const overlayFocusReturn = useFocusReturnTarget()
+  const frameRef = useFocusOnShow<HTMLDivElement>(
+    String(covered),
+    false,
+    overlayFocusReturn
+  )
+  const handleOverlayChange = useCallback(
+    (opened: boolean) => {
+      overlayFocusReturn.set(
+        opened === true
+          ? null
+          : (hintRef.current?.querySelector<HTMLElement>("button") ?? null)
+      )
+      setCovered(opened)
+    },
+    [overlayFocusReturn]
+  )
   return (
-    <Frame>
+    <Frame ref={frameRef}>
       <FileManager
         handleFiles={ignoreFiles}
         mode="standalone"
-        onOverlayChange={setCovered}
+        onOverlayChange={handleOverlayChange}
         ref={fileManagerRef}
       />
       {/* One card per route, two to a row — the four routes fill a
@@ -122,7 +150,7 @@ const StartScreen: FunctionComponent = () => {
           src/main/components/FileManager.tsx). Inert behind the
           overlay like the cards, as its links are controls too — the
           wrapper lays nothing out of its own */}
-      <div inert={covered} style={{ display: "contents" }}>
+      <div inert={covered} ref={hintRef} style={{ display: "contents" }}>
         <ActionBadge>
           <ChooseHint
             i18nKey="routes.startScreen.dropOrChooseFileOrFolderToCreateOrRestoreStandaloneArchive"
