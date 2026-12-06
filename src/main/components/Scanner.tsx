@@ -30,7 +30,7 @@ import Dropzone from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import { framePadding } from "@/src/main/components/Frame"
 import Loading from "@/src/main/components/Loading"
-import { isModalOpened } from "@/src/main/components/Modal"
+import { isModalKey } from "@/src/main/components/Modal"
 import confirmationSound from "@/src/main/confirmation.wav"
 import { useDebounce } from "@/src/main/utilities/debounce"
 import { fileToImageData } from "@/src/main/utilities/fileToImageData"
@@ -645,7 +645,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     const handleKeyDown = (event: KeyboardEvent) => {
       // A modal showing over the scan (one raised from the menu, say)
       // is what Escape is for then
-      if (event.key === "Escape" && isModalOpened() === false) {
+      if (event.key === "Escape" && isModalKey(event) === false) {
         stop()
         setIsUsingCamera(false)
       }
@@ -706,7 +706,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
-        isModalOpened() === false &&
+        isModalKey(event) === false &&
         (event.target instanceof Element &&
           event.target.getAttribute("data-mantine-stop-propagation") ===
             "true") === false

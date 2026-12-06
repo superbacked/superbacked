@@ -31,7 +31,7 @@ import Dropzone, { FileWithPath } from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import FileList from "@/src/main/components/FileList"
 import { useLeavePrompt } from "@/src/main/components/MenuEvents"
-import { isModalOpened } from "@/src/main/components/Modal"
+import { isModalKey, isModalOpened } from "@/src/main/components/Modal"
 import Overlay from "@/src/main/components/Overlay"
 import RestoreStandaloneArchiveModal from "@/src/main/components/RestoreStandaloneArchiveModal"
 import { layers } from "@/src/main/utilities/layers"
@@ -234,7 +234,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
         return
       }
       const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== "Escape" || isModalOpened() === true) {
+        if (event.key !== "Escape" || isModalKey(event) === true) {
           return
         }
         if (popoverOpened === true) {
