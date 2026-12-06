@@ -674,12 +674,13 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
 
   // Focus follows what the scanner shows, as the control that had it is
   // gone each time (see src/main/utilities/focus.ts): the source
-  // settings take it when they open (on their container, as neither
-  // select has to be filled in), the cog that opened them takes it back
-  // when they are cancelled (back to where it was, like a modal that is
-  // cancelled — cancelling names it), and the start button, marked,
-  // takes it when a scan is stopped. Not as the scanner first shows:
-  // that is for the view or modal holding it to decide
+  // settings take it when they open (on the device select, marked,
+  // while no source is chosen, and on their container once one is, as
+  // nothing is then left to fill in), the cog that opened them takes it
+  // back when they are cancelled (back to where it was, like a modal
+  // that is cancelled — cancelling names it), and the start button,
+  // marked, takes it when a scan is stopped. Not as the scanner first
+  // shows: that is for the view or modal holding it to decide
   const sourceSettingsButtonRef = useRef<HTMLButtonElement>(null)
   const settingsFocusReturn = useFocusReturnTarget()
   const shown =
@@ -734,6 +735,12 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
             <Select
               comboboxProps={{ keepMounted: false }}
               data={deviceData}
+              // Where to start while no source is chosen, as the scanner
+              // cannot start without one. Neither select is required on
+              // its own (they are alternatives), so the rule cannot tell
+              // — and the mark reads the source, not what the select
+              // shows, which is nothing until the device list is loaded
+              data-autofocus={source === null ? true : undefined}
               dropdownOpened={deviceDropdownOpened}
               leftSection={<IconVideo size={16} />}
               label={t("components.scanner.device")}
