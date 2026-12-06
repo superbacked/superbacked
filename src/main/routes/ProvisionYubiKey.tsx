@@ -32,6 +32,7 @@ import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
 import { copySecretText } from "@/src/main/utilities/clipboard"
 import {
   focusFirstInvalidField,
+  focusOutlined,
   useFocusOnShow,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
@@ -217,7 +218,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
     setGeneratedSecret(normalizeYubiKeySecret(secret))
     form.setFieldValue("secret", secret)
     form.clearFieldError("secret")
-    secretInputRef.current?.focus()
+    focusOutlined(secretInputRef.current)
   }, [form])
   // The hardware flow, shared by the form and by provisioning another
   // YubiKey from the result step — the latter reuses the secret and slot

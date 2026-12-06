@@ -33,7 +33,10 @@ import Loading from "@/src/main/components/Loading"
 import confirmationSound from "@/src/main/confirmation.wav"
 import { useDebounce } from "@/src/main/utilities/debounce"
 import { fileToImageData } from "@/src/main/utilities/fileToImageData"
-import { focusContent } from "@/src/main/utilities/focus"
+import {
+  useFocusOnShow,
+  useFocusReturnTarget,
+} from "@/src/main/utilities/focus"
 import { useEscape } from "@/src/main/utilities/layerKeys"
 
 const audio = new Audio(confirmationSound)
@@ -180,7 +183,7 @@ class NoDeviceError extends Error {
  * @param autoStop automatically stop scanning once code is detected, defaults to `true`
  * @param dropzone enable dropzone (inactive while streaming), defaults to `false`
  * @param badge display badge (optional)
- * @param stopOnEscape stop streaming on Escape and return to the idle state, defaults to `false` — for full-view embeddings only, as in a modal Escape already closes the modal
+ * @param stopOnEscape stop streaming on Escape and return to the idle state, and cancel the source settings on Escape, defaults to `false` — for full-view embeddings only, as in a modal Escape already closes the modal
  * @param streamingBadge badge displayed while streaming instead of `badge` (optional)
  *
  * @example
@@ -460,7 +463,8 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
               message: "components.scanner.pleaseAllowCameraAccess",
             })
             // Back to idle, so closing the error (which opens the source
-            // settings) and cancelling those lands on the start button
+            // settings) and cancelling those returns to the idle state,
+            // with the focus on the cog
             stop()
             setIsUsingCamera(false)
           }
@@ -670,40 +674,34 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
 
   // Focus follows what the scanner shows, as the control that had it is
   // gone each time (see src/main/utilities/focus.ts): the source
-  // settings take it when they open, the cog that opened them takes it
-  // back when they are cancelled (back to where it was, like a modal
-  // that is cancelled), and the start button takes it when a scan is
-  // stopped. Not as the scanner first shows: that is for the view or
-  // modal holding it to decide
-  const settingsRef = useRef<HTMLDivElement>(null)
+  // settings take it when they open (on their container, as neither
+  // select has to be filled in), the cog that opened them takes it back
+  // when they are cancelled (back to where it was, like a modal that is
+  // cancelled — cancelling names it), and the start button, marked,
+  // takes it when a scan is stopped. Not as the scanner first shows:
+  // that is for the view or modal holding it to decide
   const sourceSettingsButtonRef = useRef<HTMLButtonElement>(null)
-  const startButtonRef = useRef<HTMLButtonElement>(null)
-  const shownRef = useRef<null | string>(null)
+  const settingsFocusReturn = useFocusReturnTarget()
   const shown =
     showSourceSettings === true ? "settings" : isIdle === true ? "idle" : "busy"
-  useEffect(() => {
-    const previous = shownRef.current
-    shownRef.current = shown
-    if (previous === null || previous === shown) {
-      return
-    }
-    if (shown === "settings") {
-      focusContent(settingsRef.current)
-    } else if (shown === "idle") {
-      if (previous === "settings") {
-        sourceSettingsButtonRef.current?.focus()
-      } else {
-        startButtonRef.current?.focus()
-      }
-    }
-  }, [shown])
+  const contentRef = useFocusOnShow<HTMLDivElement>(
+    shown,
+    false,
+    settingsFocusReturn
+  )
 
-  // Escape cancels the source settings in the full view, the way it
-  // closes the front modal — unless a modal shows over them, or a
-  // select is open and takes the key to close its dropdown
-  useEscape(stopOnEscape === true && showSourceSettings === true, () => {
+  // Both ways of cancelling the source settings: their button, and
+  // Escape in the full view, the way it closes the front modal — unless
+  // a modal shows over them, or a select is open and takes the key to
+  // close its dropdown (see src/main/utilities/layerKeys.ts)
+  const cancelSettings = () => {
+    settingsFocusReturn.set(sourceSettingsButtonRef)
     setShowSourceSettings(false)
-  })
+  }
+  useEscape(
+    stopOnEscape === true && showSourceSettings === true,
+    cancelSettings
+  )
 
   if (showSourceSettings === true) {
     const deviceData: ComboboxItem[] = []
@@ -723,7 +721,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     }
     return (
       <Fragment>
-        <Container ref={settingsRef} tabIndex={-1}>
+        <Container ref={contentRef} tabIndex={-1}>
           {/* Laid out like every other form. The scanner’s container
               fills its parent edge to edge, the parent’s padding
               included (it is positioned, as the camera view must reach
@@ -788,9 +786,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
             <Space h="xl" />
             <Button
               fullWidth
-              onClick={() => {
-                setShowSourceSettings(false)
-              }}
+              onClick={cancelSettings}
               size="sm"
               variant="default"
             >
@@ -809,7 +805,10 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     )
   } else {
     return (
-      <Fragment>
+      // An element for the focus to look into, which lays nothing out
+      // of its own — what it holds is placed against the scanner’s
+      // parent, as before
+      <div ref={contentRef} style={{ display: "contents" }}>
         <Dropzone
           accept={["application/pdf", "image/jpeg"]}
           // Not while a scan is under way — the camera has the scanner
@@ -844,7 +843,6 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
                 <Button
                   data-autofocus
                   onClick={start}
-                  ref={startButtonRef}
                   size="sm"
                   variant="default"
                 >
@@ -897,7 +895,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
             setShowSourceSettings(true)
           }}
         />
-      </Fragment>
+      </div>
     )
   }
 })

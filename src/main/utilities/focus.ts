@@ -28,7 +28,8 @@ import {
 // the focused control is outlined, as ever. With the pointer a field
 // the app focused takes the caret without the outline, so nothing looks
 // chosen that was not — until a key is pressed, as the keyboard then
-// acts on that field and it has to show, or the field is clicked.
+// acts on that field and it has to show, text goes into it, or the
+// field or a control of its own is clicked.
 // Buttons need no help: the browser already outlines them for the
 // keyboard only.
 
@@ -74,19 +75,35 @@ window.addEventListener(
   true
 )
 
+// Text going into the quiet field shows it too, however it gets there —
+// pasted with a shortcut (a key press with a modifier, which the
+// listener above leaves alone) or from a menu, or typed with a key that
+// takes a modifier on some layouts. The field is being worked in
+window.addEventListener(
+  "input",
+  (event) => {
+    if (event.target === quietField) {
+      showOutline()
+    }
+  },
+  true
+)
+
 window.addEventListener(
   "pointerdown",
   (event) => {
     keyboardUsed = false
-    // A click on the field itself asks for it. A click elsewhere either
-    // takes the focus from it, which ends the quiet too, or leaves it
-    // as it is (the title bar, a button that keeps the focus in place)
-    if (
-      quietField !== null &&
-      event.target instanceof Node &&
-      quietField.contains(event.target) === true
-    ) {
-      showOutline()
+    // A click on the field asks for it, and so does one on a control
+    // of its own (the button that generates its value, say) — both are
+    // inside the wrapper Mantine gives an input. A click elsewhere
+    // either takes the focus from it, which ends the quiet too, or
+    // leaves it as it is (the title bar, a button that keeps the focus
+    // in place)
+    if (quietField !== null && event.target instanceof Node) {
+      const field = quietField.closest(".mantine-Input-wrapper") ?? quietField
+      if (field.contains(event.target) === true) {
+        showOutline()
+      }
     }
   },
   true
@@ -165,44 +182,131 @@ const focusControl = (element: HTMLElement): void => {
   element.focus()
 }
 
+/**
+ * Focus a field the user asked for — the one a failed validation points
+ * to, the one a button of its own acts on, the one named from a modal —
+ * which shows its outline whatever is in use, as one that was clicked
+ * does. Every focus the app gives a field outside the rule goes through
+ * here: focusing it directly would leave a field that already has the
+ * focus without its outline as it was. The one exception is the focus
+ * given back to the very control that had it (see useModalFocusReturn
+ * and useRestoreFocusAfter), which is meant to leave it as it was
+ * @param element field to focus, if it is there
+ */
+export const focusOutlined = (element: null | HTMLElement): void => {
+  if (element === null) {
+    return
+  }
+  showOutline()
+  element.focus()
+}
+
 // Park the focus where it shows on no control, so that it is not lost:
 // on the container when it can take the focus (one rendered with
 // `tabIndex={-1}`, see src/main/components/Frame.tsx), else on the
 // element a modal holds for that (see src/main/components/Modal.tsx).
 // A control of the container that still has the focus keeps it (a
-// switcher being moved through with the arrow keys)
-const parkFocus = (container: HTMLElement): void => {
+// switcher being moved through with the arrow keys). Returns where the
+// focus is parked, if it is
+const parkFocus = (container: HTMLElement): null | HTMLElement => {
   const activeElement = document.activeElement
   if (
-    activeElement !== null &&
+    activeElement instanceof HTMLElement &&
     activeElement !== container &&
     container.contains(activeElement) === true
   ) {
-    return
+    return activeElement.hasAttribute("data-focus-park") === true
+      ? activeElement
+      : null
   }
-  if (container.hasAttribute("tabindex") === true) {
-    container.focus()
-    return
+  const park =
+    container.hasAttribute("tabindex") === true
+      ? container
+      : container.querySelector<HTMLElement>("[data-focus-park]")
+  park?.focus()
+  return park
+}
+
+// What the content asks for may not be there yet as it shows: a marked
+// button is disabled until what it acts on has loaded (the copy button
+// of a mnemonic being derived, the print button while the printer’s
+// paper sizes are read), and a field is disabled until another is
+// filled. Parked meanwhile, the focus goes on to it once it is there —
+// for as long as it is still parked, so never from where the user has
+// put it since. Without this the same view would take the focus the
+// second time it shows and not the first
+let parkWatch: null | { observer: MutationObserver; park: HTMLElement } = null
+
+const stopParkWatch = (): void => {
+  if (parkWatch !== null) {
+    parkWatch.observer.disconnect()
+    parkWatch.park.removeEventListener("blur", handleParkBlur)
+    parkWatch = null
   }
-  container.querySelector<HTMLElement>("[data-focus-park]")?.focus()
+}
+
+// Focus leaving the window is not the focus leaving where it is parked
+// (see handleFieldBlur)
+function handleParkBlur(): void {
+  if (document.hasFocus() === true) {
+    stopParkWatch()
+  }
+}
+
+const watchPark = (container: HTMLElement, park: HTMLElement): void => {
+  stopParkWatch()
+  const observer = new MutationObserver(() => {
+    if (document.activeElement !== park) {
+      stopParkWatch()
+      return
+    }
+    const target = firstShown(container, marked) ?? firstFieldToFill(container)
+    if (target !== null) {
+      stopParkWatch()
+      focusControl(target)
+    }
+  })
+  observer.observe(container, {
+    attributeFilter: ["data-autofocus", "disabled"],
+    attributes: true,
+    childList: true,
+    subtree: true,
+  })
+  park.addEventListener("blur", handleParkBlur)
+  parkWatch = { observer: observer, park: park }
 }
 
 /**
  * Focus what a container’s content asks for: its marked control, else
  * its first required field still empty, else nothing — the focus is
- * then parked
+ * then parked. A field it picks shows its focus the way the app is
+ * being used, unless asked for with its outline: for content the user
+ * is sent back to (a form whose attempt failed), where the field is
+ * the one to correct
  * @param container element holding the controls
+ * @param options `outlined` to show a field’s outline whatever is in use (optional)
  */
-export const focusContent = (container: null | HTMLElement): void => {
+export const focusContent = (
+  container: null | HTMLElement,
+  options?: { outlined?: boolean }
+): void => {
   if (container === null) {
     return
   }
   const target = firstShown(container, marked) ?? firstFieldToFill(container)
   if (target === null) {
-    parkFocus(container)
+    const park = parkFocus(container)
+    if (park !== null) {
+      watchPark(container, park)
+    }
     return
   }
-  focusControl(target)
+  stopParkWatch()
+  if (options?.outlined === true) {
+    focusOutlined(target)
+  } else {
+    focusControl(target)
+  }
 }
 
 /**
@@ -256,7 +360,7 @@ export const focusFirstInvalidField = (
     return candidate in errors && errors[candidate] !== weakPassphraseError
   })
   if (path !== undefined) {
-    getInputNode(path)?.focus()
+    focusOutlined(getInputNode(path))
   }
 }
 
@@ -265,10 +369,25 @@ export const focusFirstInvalidField = (
 // a view, for when the view it returns to shows again. Set before
 // closing or going back, and taken (and so forgotten) as the focus is
 // moved. Given as a ref when the control is not there yet — a view
-// that is shown again is built again, and the ref is read once it is
+// that is shown again is built again, and the ref is read once it is.
+//
+// A field named this way shows its focus the way the app is being used
+// (the caret without the outline, for the pointer) when the app picked
+// it — the field an action has just changed. Named as `outlined`, it
+// shows the outline whatever is in use: for a field the user asked for
+// by name (the passphrase, from “change” on the weak passphrase
+// disclaimer), which is theirs as much as one they clicked
+export interface NamedControl {
+  element: HTMLElement
+  outlined: boolean
+}
+
 export interface FocusReturnTarget {
-  set: (control: null | HTMLElement | RefObject<null | HTMLElement>) => void
-  take: () => null | HTMLElement
+  set: (
+    control: null | HTMLElement | RefObject<null | HTMLElement>,
+    options?: { outlined?: boolean }
+  ) => void
+  take: () => null | NamedControl
 }
 
 /**
@@ -279,31 +398,49 @@ export interface FocusReturnTarget {
  * @returns target to hand to the modal or view and to set from what leads back
  */
 export const useFocusReturnTarget = (): FocusReturnTarget => {
-  const namedRef = useRef<null | HTMLElement | RefObject<null | HTMLElement>>(
-    null
-  )
+  const namedRef = useRef<null | {
+    control: HTMLElement | RefObject<null | HTMLElement>
+    outlined: boolean
+  }>(null)
   const set = useCallback(
-    (control: null | HTMLElement | RefObject<null | HTMLElement>) => {
-      namedRef.current = control
+    (
+      control: null | HTMLElement | RefObject<null | HTMLElement>,
+      options?: { outlined?: boolean }
+    ) => {
+      namedRef.current =
+        control === null
+          ? null
+          : { control: control, outlined: options?.outlined === true }
     },
     []
   )
   const take = useCallback(() => {
     const named = namedRef.current
     namedRef.current = null
-    if (named === null || named instanceof HTMLElement) {
-      return named
+    if (named === null) {
+      return null
     }
-    return named.current
+    const element =
+      named.control instanceof HTMLElement
+        ? named.control
+        : named.control.current
+    return element === null
+      ? null
+      : { element: element, outlined: named.outlined }
   }, [])
   return useMemo(() => {
     return { set: set, take: take }
   }, [set, take])
 }
 
-// A field named as the place to go on from shows what it holds with the
-// caret after it
-const focusNamedControl = (element: HTMLElement): void => {
+// Focus a named control, if it is there to take it. A field shows what
+// it holds with the caret after it, and its outline when named so (see
+// FocusReturnTarget) — an outline it was focused without comes back
+const focusNamedControl = (named: null | NamedControl): boolean => {
+  if (named === null || named.element.isConnected === false) {
+    return false
+  }
+  const element = named.element
   if (
     element instanceof HTMLTextAreaElement ||
     (element instanceof HTMLInputElement &&
@@ -311,7 +448,12 @@ const focusNamedControl = (element: HTMLElement): void => {
   ) {
     element.setSelectionRange(element.value.length, element.value.length)
   }
-  focusControl(element)
+  if (named.outlined === true) {
+    focusOutlined(element)
+  } else {
+    focusControl(element)
+  }
+  return true
 }
 
 /**
@@ -351,9 +493,7 @@ export const useFocusOnShow = <T extends HTMLElement>(
     } else if (keyRef.current !== key) {
       keyRef.current = key
       const named = focusReturn === undefined ? null : focusReturn.take()
-      if (named !== null && named.isConnected === true) {
-        focusNamedControl(named)
-      } else {
+      if (focusNamedControl(named) === false) {
         focusContent(containerRef.current)
       }
     }
@@ -375,8 +515,10 @@ export type FocusReturn = "opener" | FocusReturnTarget
  * has closed and what is under it shows what the modal changed, so a
  * field is focused holding its new value. In order:
  *
- * - the control a way out of the modal named, the way the app is being
- *   used (the field an action has just changed)
+ * - the control a way out of the modal named: the way the app is being
+ *   used (the field an action has just changed), or with its outline
+ *   when named so (the field the user asked for — see
+ *   FocusReturnTarget)
  * - nowhere, when the focus has already left the modal (a way out put
  *   it somewhere itself)
  * - where the focus was when the modal opened, as it was — the user
@@ -416,8 +558,7 @@ export const useModalFocusReturn = (
     }
     wasOpenedRef.current = false
     const named = target === null ? null : target.take()
-    if (named !== null && named.isConnected === true) {
-      focusNamedControl(named)
+    if (focusNamedControl(named) === true) {
       return
     }
     const activeElement = document.activeElement
@@ -434,21 +575,63 @@ export const useModalFocusReturn = (
       opener.focus()
     }
   }, [focusReturn, opened, rootRef])
+  // A modal opened by the focus leaving a field (the weak passphrase
+  // disclaimer, as its field is left) opens between two controls: the
+  // field has given the focus up and the one clicked or tabbed to does
+  // not have it yet, so there is nothing to read above. That control
+  // takes the focus next, and is where the focus was — the modal’s own
+  // take comes after, and is not it
+  useEffect(() => {
+    if (
+      focusReturn === undefined ||
+      opened === false ||
+      openerRef.current !== null
+    ) {
+      return
+    }
+    const handleFocusIn = (event: FocusEvent) => {
+      const root = rootRef.current
+      if (
+        event.target instanceof HTMLElement &&
+        (root === null || root.contains(event.target) === false)
+      ) {
+        openerRef.current = event.target
+      }
+    }
+    document.addEventListener("focusin", handleFocusIn, {
+      capture: true,
+      once: true,
+    })
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn, true)
+    }
+  }, [focusReturn, opened, rootRef])
 }
 
 /**
  * Give the focus back when work ends — a control is disabled while the
  * work it started runs, which takes the focus from it, and without
  * this a failed attempt would leave nothing focused beside the field
- * to correct. When the control is gone (the form was replaced
- * meanwhile), the container’s content takes the focus instead
+ * to correct. When the control is gone, the focus falls back, in
+ * order, on:
+ *
+ * - the control named by what started the work — for work started from
+ *   a modal that closes as it starts (a confirmation), whose button is
+ *   gone by the time the work ends: the control that led to that modal
+ * - the container’s content — for a form that was replaced meanwhile,
+ *   with its outline when that is a field, as it is the one to correct
  * @param busy work is under way
- * @param containerRef container to fall back on
+ * @param fallback `focusReturn` holding a named control and `containerRef` for a container, both optional
  */
 export const useRestoreFocusAfter = (
   busy: boolean,
-  containerRef?: RefObject<null | HTMLElement>
+  fallback?: {
+    containerRef?: RefObject<null | HTMLElement>
+    focusReturn?: FocusReturnTarget
+  }
 ): void => {
+  const containerRef = fallback?.containerRef
+  const focusReturn = fallback?.focusReturn
   const elementRef = useRef<null | HTMLElement>(null)
   const startedRef = useRef(false)
   // Before paint, so the focus is read before the browser takes it from
@@ -470,10 +653,15 @@ export const useRestoreFocusAfter = (
     startedRef.current = false
     const element = elementRef.current
     elementRef.current = null
+    // Taken whether it is used or not, so it does not outlive the work
+    // it was named for
+    const named = focusReturn === undefined ? null : focusReturn.take()
     if (element !== null && element.isConnected === true) {
       element.focus()
+    } else if (focusNamedControl(named) === true) {
+      return
     } else if (containerRef !== undefined) {
-      focusContent(containerRef.current)
+      focusContent(containerRef.current, { outlined: true })
     }
-  }, [busy, containerRef])
+  }, [busy, containerRef, focusReturn])
 }

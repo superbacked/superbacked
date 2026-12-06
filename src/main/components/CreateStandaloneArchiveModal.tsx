@@ -19,6 +19,7 @@ import YubiKeyProtection from "@/src/main/components/YubiKeyProtection"
 import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
 import {
   focusFirstInvalidField,
+  useFocusReturnTarget,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { useActiveKdfProfile } from "@/src/main/utilities/useActiveKdfProfile"
@@ -101,7 +102,7 @@ const CreateStandaloneArchiveModal: FunctionComponent<
   // A failed creation gives the focus back to where it was, or to the
   // filename field when the touch step took the form’s place meanwhile
   const formRef = useRef<HTMLFormElement>(null)
-  useRestoreFocusAfter(props.isLoading === true, formRef)
+  useRestoreFocusAfter(props.isLoading === true, { containerRef: formRef })
   useEffect(() => {
     return window.api.events.yubikeyTouchRequired(() => {
       setTouchAwaited(true)
@@ -144,6 +145,7 @@ const CreateStandaloneArchiveModal: FunctionComponent<
   // feature moves to a route of its own and the form becomes a page
   const [weakPassphraseDisclaimerOpened, setWeakPassphraseDisclaimerOpened] =
     useState(false)
+  const weakPassphraseFocusReturn = useFocusReturnTarget()
   // Which warning the disclaimer shows — apart from whether it is open,
   // so the text holds while the modal fades
   const [weakPassphraseEasyToBruteForce, setWeakPassphraseEasyToBruteForce] =
@@ -155,11 +157,13 @@ const CreateStandaloneArchiveModal: FunctionComponent<
     setWeakPassphraseDisclaimerOpened(false)
   }, [form])
   const handleWeakPassphraseEdit = useCallback(() => {
+    // The passphrase field takes the focus when the disclaimer closes —
+    // with its outline, as the field was asked for
+    weakPassphraseFocusReturn.set(passphraseInputRef.current?.input() ?? null, {
+      outlined: true,
+    })
     setWeakPassphraseDisclaimerOpened(false)
-    // Without waiting for the close transition — the trap only scopes
-    // Tab, so it does not pull focus back while the modal fades
-    passphraseInputRef.current?.focus()
-  }, [])
+  }, [weakPassphraseFocusReturn])
   const handleWeakPassphraseReset = useCallback(() => {
     form.setFieldValue("weakPassphraseAllowedFor", null)
   }, [form])
@@ -229,6 +233,10 @@ const CreateStandaloneArchiveModal: FunctionComponent<
           }}
         >
           <TextInput
+            // Marked although the rule would pick it while it is empty:
+            // after a failed creation that took the form away it is
+            // filled, and the mark is what puts the caret back in it
+            data-autofocus
             label={t("components.createStandaloneArchiveModal.filename")}
             placeholder={t(
               "components.createStandaloneArchiveModal.typeFilename"
@@ -302,6 +310,7 @@ const CreateStandaloneArchiveModal: FunctionComponent<
       )}
       <WeakPassphraseDisclaimerModal
         easyToBruteForce={weakPassphraseEasyToBruteForce}
+        focusReturn={weakPassphraseFocusReturn}
         onAllow={handleWeakPassphraseAllow}
         onEditPassphrase={handleWeakPassphraseEdit}
         opened={weakPassphraseDisclaimerOpened}

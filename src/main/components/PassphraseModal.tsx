@@ -73,7 +73,7 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
   // A failed unlock puts the caret back in the passphrase field, which
   // was disabled (or replaced by the touch step) while it ran
   const formRef = useRef<HTMLFormElement>(null)
-  useRestoreFocusAfter(props.isUnlocking, formRef)
+  useRestoreFocusAfter(props.isUnlocking, { containerRef: formRef })
   useEffect(() => {
     return window.api.events.yubikeyTouchRequired(() => {
       setTouchAwaited(true)
@@ -144,6 +144,10 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
       ) : (
         <form noValidate onSubmit={form.onSubmit(handleUnlock)} ref={formRef}>
           <PasswordInput
+            // Marked although the rule would pick it while it is empty:
+            // after a failed unlock that took the form away it is
+            // filled, and the mark is what puts the caret back in it
+            data-autofocus
             disabled={props.isUnlocking}
             label={t("common.passphrase")}
             placeholder={t("common.typePassphrase")}

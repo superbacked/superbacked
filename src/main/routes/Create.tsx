@@ -65,6 +65,7 @@ import {
 } from "@/src/main/utilities/concealedSecrets"
 import {
   focusFirstInvalidField,
+  focusOutlined,
   useFocusOnShow,
   useFocusReturnTarget,
   useRestoreFocusAfter,
@@ -286,6 +287,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   >(null)
   const [weakPassphraseDisclaimerOpened, setWeakPassphraseDisclaimerOpened] =
     useState(false)
+  const weakPassphraseFocusReturn = useFocusReturnTarget()
   // Which warning the disclaimer shows — apart from whether it is open,
   // so the text holds while the modal fades
   const [weakPassphraseEasyToBruteForce, setWeakPassphraseEasyToBruteForce] =
@@ -512,12 +514,20 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   // changes or a secret is added, switched to or removed, which takes
   // the control that had the focus away. It goes to the first required
   // field still empty or to the marked button, else to the frame, when
-  // nothing is left to fill in. A creation that fails gives the focus
-  // back to where it was (see src/main/utilities/focus.ts)
+  // nothing is left to fill in (see src/main/utilities/focus.ts)
   const frameRef = useFocusOnShow<HTMLDivElement>(
     `${step}:${secretIndex}:${form.values.secrets.length}`
   )
-  useRestoreFocusAfter(isCreating)
+  // Work that ends gives the focus back to where it was. Creating and
+  // printing both start from a modal that closes as they start, so its
+  // button is gone by then — each names the button that led to that
+  // modal instead (create, print), which is where the user was
+  const createButtonRef = useRef<HTMLButtonElement>(null)
+  const createFocusReturn = useFocusReturnTarget()
+  useRestoreFocusAfter(isCreating, { focusReturn: createFocusReturn })
+  const printButtonRef = useRef<HTMLButtonElement>(null)
+  const printFocusReturn = useFocusReturnTarget()
+  useRestoreFocusAfter(isPrinting, { focusReturn: printFocusReturn })
   // The determine scale modal swaps its two steps, and its focus
   // follows too — its initial focus comes with the modal (see
   // src/main/components/Modal.tsx)
@@ -675,11 +685,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     setWeakPassphraseDisclaimerOpened(false)
   }, [form, secretIndex])
   const handleWeakPassphraseEdit = useCallback(() => {
+    // The passphrase field takes the focus when the disclaimer closes —
+    // with its outline, as the field was asked for
+    weakPassphraseFocusReturn.set(passphraseInputRef.current?.input() ?? null, {
+      outlined: true,
+    })
     setWeakPassphraseDisclaimerOpened(false)
-    // Without waiting for the close transition — the trap only scopes
-    // Tab, so it does not pull focus back while the modal fades
-    passphraseInputRef.current?.focus()
-  }, [])
+  }, [weakPassphraseFocusReturn])
   const handleWeakPassphraseReset = useCallback(() => {
     form.setFieldValue(`secrets.${secretIndex}.weakPassphraseAllowedFor`, null)
   }, [form, secretIndex])
@@ -1158,7 +1170,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         setStep("secrets")
       } else {
         // The caret goes to the field at fault
-        form.getInputNode("label")?.focus()
+        focusOutlined(form.getInputNode("label"))
       }
     }
     return (
@@ -1592,6 +1604,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 onClick={() => {
                   void handleCreate()
                 }}
+                ref={createButtonRef}
                 size="sm"
                 style={{ flex: 1 }}
                 variant="signatureGradient"
@@ -1661,6 +1674,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           onClose={() => setShowDisclaimer(false)}
           onConfirm={() => {
             setShowDisclaimer(false)
+            createFocusReturn.set(createButtonRef)
             void handleCreate(true)
           }}
         />
@@ -1712,6 +1726,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         />
         <WeakPassphraseDisclaimerModal
           easyToBruteForce={weakPassphraseEasyToBruteForce}
+          focusReturn={weakPassphraseFocusReturn}
           onAllow={handleWeakPassphraseAllow}
           onEditPassphrase={handleWeakPassphraseEdit}
           opened={weakPassphraseDisclaimerOpened}
@@ -1742,6 +1757,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     const printBlocks = () => {
       if (selectedPrinter && paperSize) {
         setShowPrintModal(false)
+        printFocusReturn.set(printButtonRef)
         void handlePrint(selectedPrinter, paperSize)
       }
     }
@@ -1822,6 +1838,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 data-autofocus
                 disabled={isPrinting}
                 loading={isPrinting}
+                ref={printButtonRef}
                 variant="default"
                 onClick={async () => {
                   const printers = await window.api.invoke.getPrinters()
@@ -2013,15 +2030,18 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             </Fragment>
           ) : null}
           <Space h="xl" />
-          <Button
-            data-autofocus={printReady === true ? true : undefined}
-            fullWidth
-            disabled={printReady === false}
-            variant="signatureGradient"
-            onClick={printBlocks}
-          >
-            {t("routes.create.print")}
-          </Button>
+          {/* At the right like every action modal’s, and like those of
+              the determine scale modal that opens over this one */}
+          <Group justify="flex-end">
+            <Button
+              data-autofocus={printReady === true ? true : undefined}
+              disabled={printReady === false}
+              variant="signatureGradient"
+              onClick={printBlocks}
+            >
+              {t("routes.create.print")}
+            </Button>
+          </Group>
         </Modal>
         {/* Opens over the print modal, which shows again as this one
             closes — by its cancel button, its close button or Escape

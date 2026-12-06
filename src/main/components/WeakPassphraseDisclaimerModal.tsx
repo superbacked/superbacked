@@ -3,15 +3,19 @@ import { FunctionComponent } from "react"
 import { useTranslation } from "react-i18next"
 
 import Modal from "@/src/main/components/Modal"
+import { FocusReturnTarget } from "@/src/main/utilities/focus"
 
 interface WeakPassphraseDisclaimerModalProps {
   // Which of the two warnings shows — the wording is the only
   // difference, both kinds need the same answer (see
   // computeEasyToBruteForce in src/shared/utilities/zxcvbn.ts)
   easyToBruteForce: boolean
+  // Where the focus goes when the modal closes — the host names the
+  // passphrase field when the answer is to change the passphrase
+  focusReturn: FocusReturnTarget
   onAllow: () => void
-  // Also the dismissal (Escape, click outside) — nothing is cancelled,
-  // the user returns to the field
+  // Also the dismissal (Escape, the close button, click outside) —
+  // nothing is cancelled, the user returns to the field
   onEditPassphrase: () => void
   opened: boolean
 }
@@ -25,7 +29,7 @@ interface WeakPassphraseDisclaimerModalProps {
 // what a failed validation does elsewhere (the caret to the field at
 // fault, see focusFirstInvalidField in src/main/utilities/focus.ts): a
 // weak passphrase is a question, not a fault. Changing it puts the
-// caret in the passphrase field (the host does). Using it as it is
+// caret in the passphrase field (the host names it). Using it as it is
 // gives the focus back to where it was when the question came up — the
 // button that was clicked, or the field Enter was pressed in — and
 // never moves it to a field the user has just declined to change
@@ -39,9 +43,8 @@ const WeakPassphraseDisclaimerModal: FunctionComponent<
       layer="decision"
       onClose={props.onEditPassphrase}
       opened={props.opened}
-      // Back to where the focus was, unless the host has moved it by
-      // then (to the passphrase field, when the answer is to change it)
-      returnFocusTo="opener"
+      // To the field the host named, else back to where the focus was
+      returnFocusTo={props.focusReturn}
       size="sm"
       title={t("components.weakPassphraseDisclaimerModal.weakPassphrase")}
     >

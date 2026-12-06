@@ -18,6 +18,7 @@ import {
 } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { focusOutlined } from "@/src/main/utilities/focus"
 import { KdfProfile } from "@/src/shared/kdfProfiles"
 import zxcvbn, {
   ZxcvbnTranslationKey,
@@ -71,8 +72,10 @@ const attackTimeScenariosKey = (
 }
 
 export interface PassphraseInputWithStrengthRef {
-  // Cancelling the disclaimer returns focus to the field for editing
-  focus: () => void
+  // The field itself — changing the passphrase from the disclaimer
+  // names it as where the focus goes when the disclaimer closes (see
+  // src/main/components/WeakPassphraseDisclaimerModal.tsx)
+  input: () => null | HTMLElement
   // Requests the weak passphrase disclaimer when the current passphrase
   // is weak and not allowed — the submit path, as Enter inside the field
   // submits without blurring it
@@ -187,8 +190,8 @@ export const PassphraseInputWithStrength = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      focus: () => {
-        textInputRef.current?.focus()
+      input: () => {
+        return textInputRef.current
       },
       promptWeakPassphrase: promptWeakPassphrase,
     }),
@@ -320,9 +323,7 @@ export const PassphraseInputWithStrength = forwardRef<
                 event.preventDefault()
               }}
               onClick={async () => {
-                if (textInputRef.current) {
-                  textInputRef.current.focus()
-                }
+                focusOutlined(textInputRef.current)
                 const passphrase = await generatePassphrase()
                 withdrawOverride(passphrase)
                 updatePopover(passphrase)

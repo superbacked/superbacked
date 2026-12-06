@@ -1,3 +1,5 @@
+import { focusOutlined } from "@/src/main/utilities/focus"
+
 export type SelectionWithElement = {
   element: HTMLTextAreaElement
   start: number
@@ -18,7 +20,7 @@ export const captureSelection = (): SelectionWithElement => {
 }
 
 export const restoreSelection = (selection: SelectionWithElement) => {
-  selection.element.focus()
+  focusOutlined(selection.element)
   selection.element.setSelectionRange(selection.start, selection.end)
 }
 
@@ -32,5 +34,5 @@ export const insertAtCursor = (text: string) => {
   const event = new Event("change", { bubbles: true })
   activeElement.dispatchEvent(event)
   activeElement.blur()
-  activeElement.focus()
+  focusOutlined(activeElement)
 }
