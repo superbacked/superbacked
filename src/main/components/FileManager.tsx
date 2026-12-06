@@ -31,9 +31,10 @@ import Dropzone, { FileWithPath } from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import FileList from "@/src/main/components/FileList"
 import { useLeavePrompt } from "@/src/main/components/MenuEvents"
-import { isModalKey, isModalOpened } from "@/src/main/components/Modal"
+import { isModalOpened } from "@/src/main/components/Modal"
 import Overlay from "@/src/main/components/Overlay"
 import RestoreStandaloneArchiveModal from "@/src/main/components/RestoreStandaloneArchiveModal"
+import { useEscape } from "@/src/main/utilities/layerKeys"
 import { layers } from "@/src/main/utilities/layers"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import { ValidateTranslationKeys } from "@/src/shared/types/i18n"
@@ -228,27 +229,18 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
 
     // Escape cancels the overlay like its Cancel button, the way it
     // closes the front modal — a modal showing over the overlay takes
-    // the key instead, and so does the file list while it is open
-    useEffect(() => {
-      if (overlayOpened === false) {
-        return
+    // the key instead, and so does the file list while it is open: it
+    // closes itself when the key is pressed inside it (which is then
+    // not the overlay’s to act on, see src/main/utilities/layerKeys.ts),
+    // and is closed here otherwise
+    useEscape(overlayOpened, () => {
+      if (popoverOpened === true) {
+        closePopover()
+      } else {
+        hideOverlay()
+        reset()
       }
-      const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key !== "Escape" || isModalKey(event) === true) {
-          return
-        }
-        if (popoverOpened === true) {
-          closePopover()
-        } else {
-          hideOverlay()
-          reset()
-        }
-      }
-      window.addEventListener("keydown", handleKeyDown)
-      return () => {
-        window.removeEventListener("keydown", handleKeyDown)
-      }
-    }, [closePopover, hideOverlay, overlayOpened, popoverOpened, reset])
+    })
 
     const removeFile = useCallback(
       (fileToRemove: FileWithAbsolutePath) => {

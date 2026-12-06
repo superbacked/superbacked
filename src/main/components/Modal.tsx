@@ -104,42 +104,14 @@ const isInFront = (id: string): boolean => {
   return front !== null && front.id === id
 }
 
-// Key presses that began while a modal was showing. Escape closes the
-// front modal before the press reaches what listens to keys further on
-// (Mantine listens first, and the modal is gone by the time its
-// handler returns), so asking whether a modal is showing would then say
-// no — and one press would close the modal and act under it too (see
-// isModalKey).
-// Recorded here, before Mantine’s own listeners: this one is added as
-// the module loads, theirs as modals mount
-const modalKeyEvents = new WeakSet<Event>()
-
-window.addEventListener(
-  "keydown",
-  (event) => {
-    if (openedModals.length > 0) {
-      modalKeyEvents.add(event)
-    }
-  },
-  true
-)
-
 /**
- * Tell whether any modal is showing
+ * Tell whether any modal is showing — what handles a key press asks
+ * about the press instead, as a modal may have closed on it by then
+ * (see src/main/utilities/layerKeys.ts)
  * @returns `true` when a modal is showing
  */
 export const isModalOpened = (): boolean => {
   return openedModals.length > 0
-}
-
-/**
- * Tell whether a key press belongs to a modal — for what listens to
- * keys of its own and must leave them to a modal
- * @param event key press being handled
- * @returns `true` when a modal is showing, or was when the key press began
- */
-export const isModalKey = (event: Event): boolean => {
-  return openedModals.length > 0 || modalKeyEvents.has(event) === true
 }
 
 // Every modal of the window — Mantine’s, placed by role rather than by a

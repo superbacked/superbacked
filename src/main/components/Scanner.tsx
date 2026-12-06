@@ -30,11 +30,11 @@ import Dropzone from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import { framePadding } from "@/src/main/components/Frame"
 import Loading from "@/src/main/components/Loading"
-import { isModalKey } from "@/src/main/components/Modal"
 import confirmationSound from "@/src/main/confirmation.wav"
 import { useDebounce } from "@/src/main/utilities/debounce"
 import { fileToImageData } from "@/src/main/utilities/fileToImageData"
 import { focusContent } from "@/src/main/utilities/focus"
+import { useEscape } from "@/src/main/utilities/layerKeys"
 
 const audio = new Audio(confirmationSound)
 
@@ -646,25 +646,10 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   }, [autoStart, start])
 
   // Escape cancels the scan — the stream stops and the idle state (the
-  // button that starts it) returns. Listening only while streaming keeps
-  // Escape free for the source settings, whose select closes its dropdown
-  // on Escape, and for the modals that open after a capture
-  useEffect(() => {
-    if (stopOnEscape === false || isStreaming === false) {
-      return
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // A modal showing over the scan (one raised from the menu, say)
-      // is what Escape is for then
-      if (event.key === "Escape" && isModalKey(event) === false) {
-        cancel()
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown)
-    }
-  }, [cancel, isStreaming, stopOnEscape])
+  // button that starts it) returns. Only while streaming, and never a
+  // press that is for a modal showing over the scan (see
+  // src/main/utilities/layerKeys.ts)
+  useEscape(stopOnEscape === true && isStreaming === true, cancel)
 
   useEffect(() => {
     return () => {
@@ -716,26 +701,9 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   // Escape cancels the source settings in the full view, the way it
   // closes the front modal — unless a modal shows over them, or a
   // select is open and takes the key to close its dropdown
-  useEffect(() => {
-    if (stopOnEscape === false || showSourceSettings === false) {
-      return
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === "Escape" &&
-        isModalKey(event) === false &&
-        (event.target instanceof Element &&
-          event.target.getAttribute("data-mantine-stop-propagation") ===
-            "true") === false
-      ) {
-        setShowSourceSettings(false)
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown)
-    }
-  }, [showSourceSettings, stopOnEscape])
+  useEscape(stopOnEscape === true && showSourceSettings === true, () => {
+    setShowSourceSettings(false)
+  })
 
   if (showSourceSettings === true) {
     const deviceData: ComboboxItem[] = []
