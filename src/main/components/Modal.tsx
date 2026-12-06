@@ -107,7 +107,7 @@ const isInFront = (id: string): boolean => {
 /**
  * Tell whether any modal is showing — what handles a key press asks
  * about the press instead, as a modal may have closed on it by then
- * (see src/main/utilities/layerKeys.ts)
+ * (see src/main/utilities/escape.ts)
  * @returns `true` when a modal is showing
  */
 export const isModalOpened = (): boolean => {

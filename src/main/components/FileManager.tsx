@@ -34,7 +34,7 @@ import { useLeavePrompt } from "@/src/main/components/MenuEvents"
 import { isModalOpened } from "@/src/main/components/Modal"
 import Overlay from "@/src/main/components/Overlay"
 import RestoreStandaloneArchiveModal from "@/src/main/components/RestoreStandaloneArchiveModal"
-import { useEscape } from "@/src/main/utilities/layerKeys"
+import { useEscape } from "@/src/main/utilities/escape"
 import { layers } from "@/src/main/utilities/layers"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import { ValidateTranslationKeys } from "@/src/shared/types/i18n"
@@ -231,7 +231,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     // closes the front modal — a modal showing over the overlay takes
     // the key instead, and so does the file list while it is open: it
     // closes itself when the key is pressed inside it (which is then
-    // not the overlay’s to act on, see src/main/utilities/layerKeys.ts),
+    // not the overlay’s to act on, see src/main/utilities/escape.ts),
     // and is closed here otherwise
     useEscape(overlayOpened, () => {
       if (popoverOpened === true) {

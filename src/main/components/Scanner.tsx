@@ -32,12 +32,12 @@ import { framePadding } from "@/src/main/components/Frame"
 import Loading from "@/src/main/components/Loading"
 import confirmationSound from "@/src/main/confirmation.wav"
 import { useDebounce } from "@/src/main/utilities/debounce"
+import { useEscape } from "@/src/main/utilities/escape"
 import { fileToImageData } from "@/src/main/utilities/fileToImageData"
 import {
   useFocusOnShow,
   useFocusReturnTarget,
 } from "@/src/main/utilities/focus"
-import { useEscape } from "@/src/main/utilities/layerKeys"
 
 const audio = new Audio(confirmationSound)
 
@@ -652,7 +652,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   // Escape cancels the scan — the stream stops and the idle state (the
   // button that starts it) returns. Only while streaming, and never a
   // press that is for a modal showing over the scan (see
-  // src/main/utilities/layerKeys.ts)
+  // src/main/utilities/escape.ts)
   useEscape(stopOnEscape === true && isStreaming === true, cancel)
 
   useEffect(() => {
@@ -694,7 +694,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   // Both ways of cancelling the source settings: their button, and
   // Escape in the full view, the way it closes the front modal — unless
   // a modal shows over them, or a select is open and takes the key to
-  // close its dropdown (see src/main/utilities/layerKeys.ts)
+  // close its dropdown (see src/main/utilities/escape.ts)
   const cancelSettings = () => {
     settingsFocusReturn.set(sourceSettingsButtonRef)
     setShowSourceSettings(false)
