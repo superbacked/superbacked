@@ -673,12 +673,15 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     isUsingCamera === false &&
     imageDataUrl === null
 
-  // Focus follows what the scanner shows: the source settings take it
-  // when they open, and the start button takes it back when they close
-  // or a scan is stopped — the control that had it is gone each time
-  // (see src/main/utilities/focus.ts). Not as the scanner first shows:
-  // that is for the view or modal holding it to decide
+  // Focus follows what the scanner shows, as the control that had it is
+  // gone each time (see src/main/utilities/focus.ts): the source
+  // settings take it when they open, the cog that opened them takes it
+  // back when they are cancelled (back to where it was, like a modal
+  // that is cancelled), and the start button takes it when a scan is
+  // stopped. Not as the scanner first shows: that is for the view or
+  // modal holding it to decide
   const settingsRef = useRef<HTMLDivElement>(null)
+  const sourceSettingsButtonRef = useRef<HTMLButtonElement>(null)
   const startButtonRef = useRef<HTMLButtonElement>(null)
   const shownRef = useRef<null | string>(null)
   const shown =
@@ -692,7 +695,11 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     if (shown === "settings") {
       focusContent(settingsRef.current)
     } else if (shown === "idle") {
-      startButtonRef.current?.focus()
+      if (previous === "settings") {
+        sourceSettingsButtonRef.current?.focus()
+      } else {
+        startButtonRef.current?.focus()
+      }
     }
   }, [shown])
 
@@ -870,6 +877,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
                   onClick={() => {
                     setShowSourceSettings(true)
                   }}
+                  ref={sourceSettingsButtonRef}
                   size="input-sm"
                   variant="default"
                 >
