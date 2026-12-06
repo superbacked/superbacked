@@ -1,5 +1,6 @@
 import styled from "@emotion/styled"
 import {
+  Anchor,
   Box,
   Button,
   CloseButton,
@@ -14,7 +15,6 @@ import {
   Switch,
   Text,
   TextInput,
-  UnstyledButton,
   rgba,
 } from "@mantine/core"
 import { useForm } from "@mantine/form"
@@ -501,27 +501,37 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       },
     },
   })
-  // Leaving the route asks first while anything is not yet in a block
-  // (see src/main/components/MenuEvents.tsx) — any change to the form
-  // counts, a backup type alone included, so the rule needs no learning.
-  // A handed-over secret is an initial value the form does not see as a
-  // change and a detached archive lives outside the form, so both count
-  // on their own. Once blocks are created the form is reset and what
-  // there is to lose is the blocks themselves, which exist nowhere but
-  // in this view until they are printed or saved — and with them the
-  // only way into detached archives already written
   // Focus follows what the view shows — as it opens, and as a step
-  // changes or a secret is added, switched to or removed, which takes
-  // the control that had the focus away. It goes to the first required
-  // field still empty or to the marked button, else to the frame, when
-  // nothing is left to fill in (see src/main/utilities/focus.ts)
+  // changes, a secret is added, switched to or removed or a detached
+  // archive is provisioned or emptied, each of which takes the control
+  // that had the focus away. It goes to the first required field still
+  // empty or to the marked button, else to the frame, when nothing is
+  // left to fill in (see src/main/utilities/focus.ts). One of these
+  // names where it goes, provisioning a detached archive. It is a side
+  // task to filling in a secret, so a field that had the caret when the
+  // files came in gets it back, as it was — the modal that confirms the
+  // archive returns it, and the view is told to leave it there. With no
+  // field to go back to (the hint’s link was tabbed to, and is gone
+  // with the hint), the focus goes to the archive’s name, which shows
+  // where the hint did
+  const archiveButtonRef = useRef<HTMLButtonElement>(null)
+  const archiveFlowFieldRef = useRef<null | HTMLElement>(null)
+  const archiveModalFocusReturn = useFocusReturnTarget()
+  const viewFocusReturn = useFocusReturnTarget()
   const frameRef = useFocusOnShow<HTMLDivElement>(
-    `${step}:${secretIndex}:${form.values.secrets.length}`
+    `${step}:${secretIndex}:${form.values.secrets.length}:${
+      (secrets[secretIndex]?.detachedArchive ?? null) !== null
+    }`,
+    true,
+    viewFocusReturn
   )
   // Work that ends gives the focus back to where it was. Creating and
   // printing both start from a modal that closes as they start, so its
   // button is gone by then — each names the button that led to that
-  // modal instead (create, print), which is where the user was
+  // modal instead (create, print). The create button also when Enter
+  // in a field started it: a creation that fails says why above that
+  // button, and the passphrase field’s strength popover, which opens
+  // as the field takes the focus, would cover the error
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const createFocusReturn = useFocusReturnTarget()
   useRestoreFocusAfter(isCreating, { focusReturn: createFocusReturn })
@@ -543,6 +553,15 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   // src/main/components/Modal.tsx)
   const determineScaleFocusReturn = useFocusReturnTarget()
   const scaleInputRef = useRef<HTMLInputElement>(null)
+  // Leaving the route asks first while anything is not yet in a block
+  // (see src/main/components/MenuEvents.tsx) — any change to the form
+  // counts, a backup type alone included, so the rule needs no learning.
+  // A handed-over secret is an initial value the form does not see as a
+  // change and a detached archive lives outside the form, so both count
+  // on their own. Once blocks are created the form is reset and what
+  // there is to lose is the blocks themselves, which exist nowhere but
+  // in this view until they are printed or saved — and with them the
+  // only way into detached archives already written
   const previewing = step === "preview"
   const blockset = qrs.length > 1
   useLeavePrompt(
@@ -1266,7 +1285,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             in view while the secret is typed. Set like the description
             under the backup type on the setup step: sm text, tight
             under its field. Both states are one line of that text (the
-            archive’s name is a text button, at the line’s own size), so
+            archive’s name is a link, at the line’s own size), so
             provisioning an archive does not move the form */}
         {currentSecret?.detachedArchive ? (
           <Group gap="xs" mt="xs">
@@ -1287,11 +1306,21 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               withArrow
             >
               <Popover.Target>
-                <UnstyledButton fz="sm" onClick={toggleDetachedArchivePopover}>
-                  <Text fw="bold" size="sm" span variant="signatureGradient">
+                {/* A link like the ones in hints (see
+                    src/main/components/HintLink.tsx), so it draws the
+                    same rounded focus ring and underlines on hover */}
+                <Anchor
+                  c="inherit"
+                  component="button"
+                  fz="sm"
+                  onClick={toggleDetachedArchivePopover}
+                  ref={archiveButtonRef}
+                  type="button"
+                >
+                  <Text fw="bold" inherit span variant="signatureGradient">
                     {currentSecret.detachedArchive.filename}.superbacked
                   </Text>
-                </UnstyledButton>
+                </Anchor>
               </Popover.Target>
               <Popover.Dropdown>
                 <ScrollArea.Autosize
@@ -1447,6 +1476,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 handledFiles.length > 0 &&
                 (currentSecret?.detachedArchive ?? null) === null
               ) {
+                // The field being typed in, if any — read before the
+                // disclaimer takes the focus (see archiveFlowFieldRef)
+                archiveFlowFieldRef.current =
+                  document.activeElement instanceof HTMLInputElement ||
+                  document.activeElement instanceof HTMLTextAreaElement
+                    ? document.activeElement
+                    : null
                 setPendingArchiveFiles(handledFiles)
                 return
               }
@@ -1700,6 +1736,18 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             // when asked for
             closeDetachedArchivePopover()
             if (pendingArchiveFiles !== null) {
+              // Both the modal closing and the view changing move the
+              // focus, so both are told where it goes: back to the
+              // field that had the caret (the modal returns it there
+              // on its own, nothing named), else to the archive’s name
+              const field = archiveFlowFieldRef.current
+              archiveFlowFieldRef.current = null
+              if (field !== null && field.isConnected === true) {
+                viewFocusReturn.set(field)
+              } else {
+                archiveModalFocusReturn.set(archiveButtonRef)
+                viewFocusReturn.set(archiveButtonRef)
+              }
               updateSecretsState(form.values, {
                 [secretIndex]: pendingArchiveFiles,
               })
@@ -1707,6 +1755,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             setPendingArchiveFiles(null)
           }}
           opened={pendingArchiveFiles !== null}
+          returnFocusTo={archiveModalFocusReturn}
           title={t("routes.create.provisionDetachedArchive")}
         />
         {/* Asked before removing a concealed secret that holds anything

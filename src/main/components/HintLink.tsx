@@ -10,11 +10,12 @@ interface HintLinkProps {
 // src/main/components/Disclaimer.tsx): bold, in the signature gradient
 // and underlined on hover, at the size of the hint it is part of.
 //
-// A click does not take the focus from a field: a hint is often beside
+// A click does not take the focus from a field (or any other input —
+// a switch keeps it too, which does no harm): a hint is often beside
 // one being typed in, whose caret it would take — and leaving a weak
 // passphrase opens its disclaimer, in place of what the link does (see
 // the buttons beside the create form in src/main/routes/Create.tsx).
-// With no field to leave, the link takes the focus like any button
+// With no input to leave, the link takes the focus like any button
 // that is clicked, so Enter presses it again and Tab goes on from it
 const HintLink: FunctionComponent<HintLinkProps> = (props) => {
   return (

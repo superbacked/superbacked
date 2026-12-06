@@ -819,7 +819,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         <Dropzone
           accept={["application/pdf", "image/jpeg"]}
           // Not while a scan is under way — the camera has the scanner
-          // then, and the hint shown offers Escape only
+          // then, and the hint shown offers to cancel only
           active={dropzone === true && isStreaming === false}
           maxFiles={1}
           maxSize={1 * 1024 ** 2} // 1 MB
@@ -886,7 +886,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
           discovery hints — a capture always sets imageDataUrl (camera and
           dropzone alike) and clear() resets it, so the next-block badge
           reappears when a blockset restart clears the scanner. While
-          streaming, the streaming badge (which can mention Escape) takes
+          streaming, the streaming badge (which can offer to cancel) takes
           over when given */}
         {props.badge && error === null && imageDataUrl === null ? (
           <ActionBadge color="dark">

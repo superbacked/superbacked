@@ -49,6 +49,7 @@ import {
   FocusReturnTarget,
   useFocusOnShow,
   useFocusReturnTarget,
+  useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import {
@@ -1049,13 +1050,13 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       />
     )
   }
-  // What a scan under way shows: Escape cancels it, and so does the
-  // word for it, for the pointer (see
+  // What a scan under way shows: what to scan, and the way to cancel —
+  // the word for it is a link that does what Escape does (see
   // src/main/components/EscapeHint.tsx)
   const cancelHint = (
     key:
-      | "routes.restore.pressEscToCancel"
-      | "routes.restore.scanNextBlockOrPressEscToCancel"
+      | "routes.restore.scanBlockOrCancel"
+      | "routes.restore.scanNextBlockOrCancel"
   ) => {
     return (
       <EscapeHint
@@ -1067,11 +1068,33 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     )
   }
   // The notification that asks for the next block — the camera scans
-  // on when it is in use, so the hint is the one of a scan under way
-  const nextBlockHint = () => {
-    return scannerRef.current?.isUsingCamera() === true
-      ? cancelHint("routes.restore.scanNextBlockOrPressEscToCancel")
-      : scanHint("routes.restore.scanDropOrChooseNextBlock")
+  // on when it is in use, so the sentence is the one of a scan under
+  // way. Like every notification that offers an action, it says the
+  // sentence in plain text and offers the action as a button (see
+  // src/main/utilities/notificationWithButton.tsx): the same sentence
+  // as the scanner’s badge, whose word for the action is a link
+  const showNextBlockNotification = () => {
+    if (scannerRef.current?.isUsingCamera() === true) {
+      showNotificationWithButton({
+        buttonLabel: t("common.cancel"),
+        buttonOnClick: () => {
+          scannerRef.current?.cancel()
+        },
+        id: "scanOrDropNextBlock",
+        message: <EscapeHint i18nKey="routes.restore.scanNextBlockOrCancel" />,
+      })
+    } else {
+      showNotificationWithButton({
+        buttonLabel: t("common.choose"),
+        buttonOnClick: () => {
+          void scannerRef.current?.chooseFile()
+        },
+        id: "scanOrDropNextBlock",
+        message: (
+          <ChooseHint i18nKey="routes.restore.scanDropOrChooseNextBlock" />
+        ),
+      })
+    }
   }
   const passphraseRef = useRef<string>("")
   // Slot for YubiKey-protected blocks — persists alongside the passphrase
@@ -1105,6 +1128,10 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     useState<null | DetachedArchive>(null)
   const [isRestoringDetachedArchive, setIsRestoringDetachedArchive] =
     useState(false)
+  // The view is out of reach while the archive is restored (the loading
+  // cover makes it inert), which takes the focus from the control that
+  // started it — it gets the focus back once the restoration ends
+  useRestoreFocusAfter(isRestoringDetachedArchive)
   // A detached archive being restored when the view is left is stopped
   // by the main process — what it extracted stays (see
   // src/utilities/ipc/senderRun.ts)
@@ -1139,10 +1166,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       return
     } else if (scannedCodesRef.current.has(code) === true) {
       // Code already computed
-      notifications.show({
-        id: "scanOrDropNextBlock",
-        message: nextBlockHint(),
-      })
+      showNextBlockNotification()
       scannerRef.current?.clear()
       if (scannerRef.current?.isUsingCamera()) {
         scannerRef.current?.start()
@@ -1182,10 +1206,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       } else if (
         result.error.match(/shares did not combine to a valid secret/i)
       ) {
-        notifications.show({
-          id: "scanOrDropNextBlock",
-          message: nextBlockHint(),
-        })
+        showNextBlockNotification()
         scannerRef.current?.clear()
         if (scannerRef.current?.isUsingCamera()) {
           scannerRef.current?.start()
@@ -1479,8 +1500,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           stopOnEscape={true}
           streamingBadge={
             showScanNextBlockBadge === true
-              ? cancelHint("routes.restore.scanNextBlockOrPressEscToCancel")
-              : cancelHint("routes.restore.pressEscToCancel")
+              ? cancelHint("routes.restore.scanNextBlockOrCancel")
+              : cancelHint("routes.restore.scanBlockOrCancel")
           }
         />
         <PassphraseModal

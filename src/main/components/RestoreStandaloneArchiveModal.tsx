@@ -15,6 +15,7 @@ import Modal from "@/src/main/components/Modal"
 import YubiKeyProtection from "@/src/main/components/YubiKeyProtection"
 import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
 import {
+  FocusReturn,
   focusFirstInvalidField,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
@@ -33,6 +34,10 @@ interface RestoreStandaloneArchiveModalProps {
   ) => void
   isUnlocking: boolean
   error?: null | TranslationKey
+  // Where the focus goes as the modal closes, when a way out of it
+  // leaves something showing that should take it (see
+  // src/main/components/Modal.tsx)
+  returnFocusTo?: FocusReturn
 }
 
 const initialValues = (slot: "1" | "2") => {
@@ -142,6 +147,7 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
       layer="task"
       onClose={handleClose}
       opened={props.opened}
+      returnFocusTo={props.returnFocusTo}
       title={t(
         "components.restoreStandaloneArchiveModal.restoreStandaloneArchive"
       )}

@@ -195,7 +195,7 @@
       "unlock": "Unlock"
     },
     "qrCodeModal": {
-      "pressEscToClose": "Press Esc to <action>close</action>"
+      "close": "<action>Close</action>"
     },
     "restoreStandaloneArchiveModal": {
       "restoreStandaloneArchive": "Restore standalone archive",
@@ -266,6 +266,7 @@
   "common": {
     "back": "Back",
     "cancel": "Cancel",
+    "choose": "Choose",
     "close": "Close",
     "copiedToClipboard_one": "Copied to clipboard, clearing in {{count}} second…",
     "copiedToClipboard_other": "Copied to clipboard, clearing in {{count}} seconds…",
@@ -419,8 +420,8 @@
       "restoringDetachedArchive": "Restoring detached archive",
       "scanDropOrChooseBlock": "Scan, drop or <file>choose</file> block",
       "scanDropOrChooseNextBlock": "Scan, drop or <file>choose</file> next block",
-      "pressEscToCancel": "Press Esc to <action>cancel</action>",
-      "scanNextBlockOrPressEscToCancel": "Scan next block or press Esc to <action>cancel</action>",
+      "scanBlockOrCancel": "Scan block or <action>cancel</action>",
+      "scanNextBlockOrCancel": "Scan next block or <action>cancel</action>",
       "showAsQrCode": "Show as QR code",
       "showSecret": "Show secret",
       "token": "Token",

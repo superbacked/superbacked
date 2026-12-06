@@ -35,6 +35,7 @@ import { isModalOpened } from "@/src/main/components/Modal"
 import Overlay from "@/src/main/components/Overlay"
 import RestoreStandaloneArchiveModal from "@/src/main/components/RestoreStandaloneArchiveModal"
 import { useEscape } from "@/src/main/utilities/escape"
+import { useFocusReturnTarget } from "@/src/main/utilities/focus"
 import { layers } from "@/src/main/utilities/layers"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import { ValidateTranslationKeys } from "@/src/shared/types/i18n"
@@ -212,9 +213,13 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     // The overlay is a surface of its own: the view behind it is told so
     // it can step out of reach, and focus moves to the overlay’s first
     // button — unless a modal opened along with it (an archive dropped
-    // to be restored), which takes the focus itself
+    // to be restored), which takes the focus itself. That modal can
+    // close and leave the overlay showing (the archive is added to a
+    // new one instead of restored), and names the overlay’s first
+    // button as it does, so the overlay is not left with nothing focused
     const { onOverlayChange } = props
     const overlayButtonRef = useRef<HTMLButtonElement>(null)
+    const archivePromptFocusReturn = useFocusReturnTarget()
     useEffect(() => {
       onOverlayChange?.(overlayOpened)
       if (overlayOpened === true && isModalOpened() === false) {
@@ -619,7 +624,9 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             />
             <RestoreStandaloneArchiveModal
               opened={passphraseModalOpened}
+              returnFocusTo={archivePromptFocusReturn}
               onAddToArchive={() => {
+                archivePromptFocusReturn.set(overlayButtonRef)
                 closePassphraseModal()
               }}
               onClose={() => {

@@ -457,8 +457,19 @@ const App = () => {
                 title: {
                   color: "var(--mantine-color-text)",
                 },
+                // Neither the body nor the message clips, as Mantine’s
+                // do: a message may hold a button (see
+                // src/main/utilities/notificationWithButton.tsx), whose
+                // focus ring reaches past it — same reason as the badge
+                // that holds hints (see
+                // src/main/components/ActionBadge.tsx). The toast’s own
+                // padding leaves the ring room inside its edge
+                body: {
+                  overflow: "visible",
+                },
                 description: {
                   color: "var(--mantine-color-text)",
+                  overflow: "visible",
                 },
                 closeButton: {
                   "&:hover": {

@@ -3,6 +3,7 @@ import { FunctionComponent, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import Modal from "@/src/main/components/Modal"
+import { FocusReturn } from "@/src/main/utilities/focus"
 import { ModalLayer } from "@/src/main/utilities/layers"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 
@@ -22,6 +23,10 @@ interface ConfirmationModalProps {
   // The confirmed action is under way — it shows on the confirm button
   // and the modal can no longer be answered or dismissed
   pending?: boolean
+  // Where the focus goes as the modal closes, when confirming changes
+  // what is under it and the focus should follow (see
+  // src/main/components/Modal.tsx) — back to where it was otherwise
+  returnFocusTo?: FocusReturn
   title: string
 }
 
@@ -47,6 +52,7 @@ const ConfirmationModal: FunctionComponent<ConfirmationModalProps> = (
       layer={props.layer}
       onClose={props.onCancel}
       opened={props.opened}
+      returnFocusTo={props.returnFocusTo}
       size="sm"
       title={props.title}
       trapFocus={trapFocus}

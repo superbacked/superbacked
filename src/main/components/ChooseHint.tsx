@@ -33,7 +33,10 @@ const ChooseLink: FunctionComponent<ChooseWordProps> = (props) => {
   return <HintLink onClick={props.onChoose}>{props.children}</HintLink>
 }
 
-// A tagged word that is not a link on this platform reads as plain text
+// A tagged word that is not a link reads as plain text — on a platform
+// whose dialog another word opens, or where the hint is given nothing
+// to open (a notification, which says the sentence and offers the
+// action as a button, see src/main/utilities/notificationWithButton.tsx)
 const ChooseWord: FunctionComponent<ChooseWordProps> = (props) => {
   return <Fragment>{props.children}</Fragment>
 }
@@ -60,13 +63,13 @@ const ChooseHint: FunctionComponent<ChooseHintProps> = (props) => {
             <ChooseWord />
           ),
         file:
-          together === true ? (
+          together === true || props.onChooseFile === undefined ? (
             <ChooseWord />
           ) : (
             <ChooseLink onChoose={props.onChooseFile} />
           ),
         folder:
-          together === true ? (
+          together === true || props.onChooseFolder === undefined ? (
             <ChooseWord />
           ) : (
             <ChooseLink onChoose={props.onChooseFolder} />

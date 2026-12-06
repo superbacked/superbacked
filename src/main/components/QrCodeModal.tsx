@@ -35,9 +35,9 @@ const QrCodeModal: FunctionComponent<QrCodeModalProps> = (props) => {
       opened={props.opened}
       padding={0}
       size={`${size}px`}
-      // The modal has no header or close button, so a badge says how to
-      // leave and holds the link that does — same hint as the scanner’s
-      // (see src/main/components/EscapeHint.tsx), but under the tile
+      // The modal has no header or close button, so a badge holds the
+      // link that closes it — same kind of hint as the scanner’s (see
+      // src/main/components/EscapeHint.tsx), but under the tile
       // rather than over it, as nothing may cover a QR code. The
       // content is transparent so the badge floats on the overlay, and
       // does not clip (it scrolls by default), so the tile’s shadow
@@ -59,7 +59,7 @@ const QrCodeModal: FunctionComponent<QrCodeModalProps> = (props) => {
       <Space h="md" />
       <ActionBadge color="dark" inline>
         <EscapeHint
-          i18nKey="components.qrCodeModal.pressEscToClose"
+          i18nKey="components.qrCodeModal.close"
           onAction={props.onClose}
         />
       </ActionBadge>
