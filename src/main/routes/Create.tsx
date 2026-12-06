@@ -1915,32 +1915,33 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   })}
                 </Text>
                 <Space h="xl" />
-                <Button
-                  data-autofocus
-                  fullWidth
-                  disabled={!selectedPrinter || !paperSize || isPrinting}
-                  loading={isPrinting}
-                  variant="signatureGradient"
-                  onClick={() => {
-                    if (selectedPrinter && paperSize) {
-                      void printCalibration(selectedPrinter, paperSize)
-                    }
-                  }}
-                >
-                  {t("routes.create.print")}
-                </Button>
-                <Space h="md" />
-                <Button
-                  fullWidth
-                  disabled={isPrinting}
-                  size="sm"
-                  variant="signatureTextGradient"
-                  onClick={() => {
-                    setDetermineScaleMode(false)
-                  }}
-                >
-                  {t("common.back")}
-                </Button>
+                {/* Both steps end like every action modal — cancel then
+                    the action, at the right. Cancel gives up determining
+                    the scale and returns to the print options */}
+                <Group justify="flex-end">
+                  <Button
+                    disabled={isPrinting}
+                    variant="default"
+                    onClick={() => {
+                      setDetermineScaleMode(false)
+                    }}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    data-autofocus
+                    disabled={!selectedPrinter || !paperSize || isPrinting}
+                    loading={isPrinting}
+                    variant="signatureGradient"
+                    onClick={() => {
+                      if (selectedPrinter && paperSize) {
+                        void printCalibration(selectedPrinter, paperSize)
+                      }
+                    }}
+                  >
+                    {t("routes.create.print")}
+                  </Button>
+                </Group>
               </Fragment>
             ) : (
               <Fragment>
@@ -1967,16 +1968,25 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   }}
                 />
                 <Space h="xl" />
-                <Button
-                  fullWidth
-                  disabled={
-                    typeof measuredWidth !== "number" || measuredWidth <= 0
-                  }
-                  variant="signatureGradient"
-                  onClick={applyMeasuredWidth}
-                >
-                  {t("common.done")}
-                </Button>
+                <Group justify="flex-end">
+                  <Button
+                    variant="default"
+                    onClick={() => {
+                      setDetermineScaleMode(false)
+                    }}
+                  >
+                    {t("common.cancel")}
+                  </Button>
+                  <Button
+                    disabled={
+                      typeof measuredWidth !== "number" || measuredWidth <= 0
+                    }
+                    variant="signatureGradient"
+                    onClick={applyMeasuredWidth}
+                  >
+                    {t("common.done")}
+                  </Button>
+                </Group>
               </Fragment>
             )
           ) : (
