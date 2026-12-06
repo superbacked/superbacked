@@ -191,7 +191,7 @@
       "unlock": "Déverrouiller"
     },
     "qrCodeModal": {
-      "clickOrPressEscToClose": "Cliquer ou appuyer sur Échap pour fermer"
+      "pressEscToClose": "Appuyer sur Échap pour <action>fermer</action>"
     },
     "restoreStandaloneArchiveModal": {
       "restoreStandaloneArchive": "Restaurer une archive autonome",
@@ -417,8 +417,8 @@
       "restoringDetachedArchive": "Restauration de l’archive détachée",
       "scanDropOrChooseBlock": "Scanner, déposer ou <file>choisir</file> le bloc",
       "scanDropOrChooseNextBlock": "Scanner, déposer ou <file>choisir</file> le bloc suivant",
-      "pressEscToCancel": "Appuyer sur Échap pour annuler",
-      "scanNextBlockOrPressEscToCancel": "Scanner le bloc suivant ou appuyer sur Échap pour annuler",
+      "pressEscToCancel": "Appuyer sur Échap pour <action>annuler</action>",
+      "scanNextBlockOrPressEscToCancel": "Scanner le bloc suivant ou appuyer sur Échap pour <action>annuler</action>",
       "showAsQrCode": "Afficher en code QR",
       "showSecret": "Afficher le secret",
       "token": "Jeton",

@@ -143,6 +143,9 @@ export interface Code {
 
 export interface ScannerRef {
   beep: () => void
+  // What Escape does to a scan under way, for the host’s hint to offer
+  // the pointer too (see src/main/components/EscapeHint.tsx)
+  cancel: () => void
   chooseFile: () => Promise<void>
   clear: () => void
   start: () => void
@@ -588,6 +591,13 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     return isUsingCamera
   }, [isUsingCamera])
 
+  // Back to the idle state — a scan stopped by the user, not one
+  // paused for a capture, so the camera is no longer in use
+  const cancel = useCallback(() => {
+    stop()
+    setIsUsingCamera(false)
+  }, [stop])
+
   // The keyboard’s way to what is otherwise dropped on the scanner: a
   // block saved as a file, chosen with the system’s dialog, read by the
   // main process (see src/handlers/chooseFiles.ts) and decoded here
@@ -615,13 +625,14 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     ref,
     () => ({
       beep,
+      cancel,
       chooseFile,
       clear,
       start,
       stop,
       isUsingCamera: getIsUsingCamera,
     }),
-    [beep, chooseFile, clear, start, stop, getIsUsingCamera]
+    [beep, cancel, chooseFile, clear, start, stop, getIsUsingCamera]
   )
 
   useEffect(() => {
@@ -646,15 +657,14 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       // A modal showing over the scan (one raised from the menu, say)
       // is what Escape is for then
       if (event.key === "Escape" && isModalKey(event) === false) {
-        stop()
-        setIsUsingCamera(false)
+        cancel()
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => {
       window.removeEventListener("keydown", handleKeyDown)
     }
-  }, [isStreaming, stop, stopOnEscape])
+  }, [cancel, isStreaming, stopOnEscape])
 
   useEffect(() => {
     return () => {

@@ -1,10 +1,10 @@
 import styled from "@emotion/styled"
-import { Box, Space } from "@mantine/core"
+import { Space } from "@mantine/core"
 import { FunctionComponent } from "react"
-import { useTranslation } from "react-i18next"
 
 import QrCode from "@/src/block/components/QrCode"
 import ActionBadge from "@/src/main/components/ActionBadge"
+import EscapeHint from "@/src/main/components/EscapeHint"
 import Modal from "@/src/main/components/Modal"
 
 const size = 330
@@ -27,7 +27,6 @@ interface QrCodeModalProps {
 }
 
 const QrCodeModal: FunctionComponent<QrCodeModalProps> = (props) => {
-  const { t } = useTranslation()
   return (
     <Modal
       centered
@@ -37,8 +36,9 @@ const QrCodeModal: FunctionComponent<QrCodeModalProps> = (props) => {
       padding={0}
       size={`${size}px`}
       // The modal has no header or close button, so a badge says how to
-      // leave — same visual language as the scanner’s, but under the
-      // tile rather than over it, as nothing may cover a QR code. The
+      // leave and holds the link that does — same hint as the scanner’s
+      // (see src/main/components/EscapeHint.tsx), but under the tile
+      // rather than over it, as nothing may cover a QR code. The
       // content is transparent so the badge floats on the overlay, and
       // does not clip (it scrolls by default), so the tile’s shadow
       // spreads past its edges
@@ -51,20 +51,18 @@ const QrCodeModal: FunctionComponent<QrCodeModalProps> = (props) => {
       }}
       withCloseButton={false}
     >
-      {/* Nothing here is interactive, so a click anywhere closes — on
-          the tile and badge as well as on the overlay around them, which
-          is what keeps the badge’s “click” true wherever it lands */}
-      <Box onClick={props.onClose}>
-        <ModalContainer>
-          {/* Deliberately independent of qrCodeEcc — selection QR codes
-              are displayed on screen, not printed or saved as files */}
-          <QrCode ecc="low" value={props.value} />
-        </ModalContainer>
-        <Space h="md" />
-        <ActionBadge color="dark" inline>
-          {t("components.qrCodeModal.clickOrPressEscToClose")}
-        </ActionBadge>
-      </Box>
+      <ModalContainer>
+        {/* Deliberately independent of qrCodeEcc — selection QR codes
+            are displayed on screen, not printed or saved as files */}
+        <QrCode ecc="low" value={props.value} />
+      </ModalContainer>
+      <Space h="md" />
+      <ActionBadge color="dark" inline>
+        <EscapeHint
+          i18nKey="components.qrCodeModal.pressEscToClose"
+          onAction={props.onClose}
+        />
+      </ActionBadge>
     </Modal>
   )
 }

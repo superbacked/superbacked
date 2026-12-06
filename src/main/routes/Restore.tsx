@@ -33,6 +33,7 @@ import ActionBadge from "@/src/main/components/ActionBadge"
 import ChooseHint from "@/src/main/components/ChooseHint"
 import Dropzone from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
+import EscapeHint from "@/src/main/components/EscapeHint"
 import Frame from "@/src/main/components/Frame"
 import Loading from "@/src/main/components/Loading"
 import {
@@ -1048,11 +1049,28 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       />
     )
   }
+  // What a scan under way shows: Escape cancels it, and so does the
+  // word for it, for the pointer (see
+  // src/main/components/EscapeHint.tsx)
+  const cancelHint = (
+    key:
+      | "routes.restore.pressEscToCancel"
+      | "routes.restore.scanNextBlockOrPressEscToCancel"
+  ) => {
+    return (
+      <EscapeHint
+        i18nKey={key}
+        onAction={() => {
+          scannerRef.current?.cancel()
+        }}
+      />
+    )
+  }
   // The notification that asks for the next block — the camera scans
   // on when it is in use, so the hint is the one of a scan under way
   const nextBlockHint = () => {
     return scannerRef.current?.isUsingCamera() === true
-      ? t("routes.restore.scanNextBlockOrPressEscToCancel")
+      ? cancelHint("routes.restore.scanNextBlockOrPressEscToCancel")
       : scanHint("routes.restore.scanDropOrChooseNextBlock")
   }
   const passphraseRef = useRef<string>("")
@@ -1461,8 +1479,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           stopOnEscape={true}
           streamingBadge={
             showScanNextBlockBadge === true
-              ? t("routes.restore.scanNextBlockOrPressEscToCancel")
-              : t("routes.restore.pressEscToCancel")
+              ? cancelHint("routes.restore.scanNextBlockOrPressEscToCancel")
+              : cancelHint("routes.restore.pressEscToCancel")
           }
         />
         <PassphraseModal

@@ -1,6 +1,7 @@
-import { Anchor, Text } from "@mantine/core"
 import { Fragment, FunctionComponent, ReactNode } from "react"
 import { Trans } from "react-i18next"
+
+import HintLink from "@/src/main/components/HintLink"
 
 interface ChooseHintProps {
   // A sentence whose tags mark the words that open the dialog: `<file>`
@@ -26,28 +27,10 @@ interface ChooseWordProps {
   onChoose?: () => void
 }
 
-// A link inside a hint — set like the link in the launch terms (see
-// src/main/components/Disclaimer.tsx): bold, in the signature gradient
-// and underlined on hover, at the size of the hint it is part of. A
-// click leaves the focus where it is (it is often beside a field being
-// typed in), like the buttons beside the create form
+// A tagged word that opens a dialog (see
+// src/main/components/HintLink.tsx)
 const ChooseLink: FunctionComponent<ChooseWordProps> = (props) => {
-  return (
-    <Anchor
-      c="inherit"
-      component="button"
-      fz="inherit"
-      onClick={props.onChoose}
-      onMouseDown={(event) => {
-        event.preventDefault()
-      }}
-      type="button"
-    >
-      <Text fw="bold" inherit span variant="signatureGradient">
-        {props.children}
-      </Text>
-    </Anchor>
-  )
+  return <HintLink onClick={props.onChoose}>{props.children}</HintLink>
 }
 
 // A tagged word that is not a link on this platform reads as plain text
