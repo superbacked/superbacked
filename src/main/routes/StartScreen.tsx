@@ -94,14 +94,18 @@ const StartScreen: FunctionComponent = () => {
             // 1px border), made pressable — the whole card is the
             // button, so the description is a target too. No hover
             // state, as the website’s cards have none — the focus ring
-            // is the one every other control draws
+            // is the one every other control draws. Padding and type
+            // are the app’s rather than the website’s: padding equal
+            // to the gap between cards and titles at the size of every
+            // other label, so the view keeps the scale of the views
+            // around it
             <Card
               component="button"
               key={route.to}
               onClick={() => {
                 trigger(route.to)
               }}
-              p="xl"
+              p="lg"
               radius={10}
               sx={{
                 display: "flex",
@@ -125,7 +129,7 @@ const StartScreen: FunctionComponent = () => {
               <Group justify="space-between" mb="sm" wrap="nowrap">
                 <Text
                   fw="bold"
-                  size="md"
+                  size="sm"
                   style={{
                     backgroundImage: gradientSlice(index, routes.length),
                   }}
