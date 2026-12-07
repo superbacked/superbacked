@@ -318,7 +318,7 @@ export const createTarExtractor = async (outputDir: string) => {
   }
 
   return {
-    extractor,
+    extractor: extractor,
     getExtractedFiles: () => extractedFiles,
   }
 }

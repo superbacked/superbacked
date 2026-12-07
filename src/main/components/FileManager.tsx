@@ -347,7 +347,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
           }
           return {
             ...result,
-            archivePath,
+            archivePath: archivePath,
           }
         } finally {
           setIsCreatingArchive(false)
@@ -405,7 +405,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
         }
         return {
           ...result,
-          outputDir,
+          outputDir: outputDir,
         }
       },
       [selectedFiles, t]
@@ -439,8 +439,8 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
           const isSuperbackedArchive =
             selectedFiles.length === 0 &&
             deduplicatedFiles.length === 1 &&
-            deduplicatedFiles[0]?.name.endsWith(".superbacked")
-          if (isSuperbackedArchive) {
+            deduplicatedFiles[0]?.name.endsWith(".superbacked") === true
+          if (isSuperbackedArchive === true) {
             showOverlay()
             openPassphraseModal()
           } else if (overlayOpened === true) {

@@ -133,7 +133,7 @@ export const PassphraseInputWithStrength = forwardRef<
   })
   const [time, setTime] = useState<null | Time>(null)
   const color =
-    strength && strength >= minimumPassphraseStrength ? "pink" : "red"
+    strength !== null && strength >= minimumPassphraseStrength ? "pink" : "red"
   // Handled where the value changes (typing, generating) rather than in
   // an effect, which would set host state during render
   const withdrawOverride = useCallback(

@@ -1300,13 +1300,10 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       const saveDialogReturnValue = await window.api.invoke.chooseDirectory(
         t("handlers.restoreDetachedArchive.chooseWhereToRestoreDetachedArchive")
       )
-      if (saveDialogReturnValue.canceled || leftRef.current === true) {
+      if (saveDialogReturnValue.canceled === true || leftRef.current === true) {
         return
       }
       const outputDir = saveDialogReturnValue.filePath
-      if (!outputDir) {
-        return
-      }
       setIsRestoringDetachedArchive(true)
       try {
         const result = await window.api.invoke.restoreDetachedArchive(
@@ -1373,7 +1370,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
                       `${detachedArchive.filename}.superbacked`
                     )
                   }) ?? files[0]
-                if (file) {
+                if (file !== undefined) {
                   await restoreArchive(
                     file.name,
                     window.api.getPathForFile(file)

@@ -186,12 +186,12 @@ type SecretState = {
   // The keys never reach the renderer — creation and restoration derive
   // them from the master key inside the handlers (see
   // src/handlers/detachedArchive.ts)
-  detachedArchive: {
+  detachedArchive: null | {
     files: FileWithAbsolutePath[]
     masterKey: string
     filename: string
     blockContent: string
-  } | null
+  }
 }
 
 // First entry is the primary secret — the others are concealed secrets
@@ -311,11 +311,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   const [touchAwaited, setTouchAwaited] = useState(false)
   const [printerData, setPrinterData] = useState<ComboboxItem[]>([])
   const [showPrintModal, setShowPrintModal] = useState(false)
-  const [selectedPrinter, setSelectedPrinter] = useState<string | null>(null)
+  const [selectedPrinter, setSelectedPrinter] = useState<null | string>(null)
   const [supportedPaperSizes, setSupportedPaperSizes] = useState<PaperSize[]>(
     []
   )
-  const [paperSize, setPaperSize] = useState<PaperSize | null>(null)
+  const [paperSize, setPaperSize] = useState<null | PaperSize>(null)
   const [heavyweight, setHeavyweight] = useState(false)
   // The driver shrinks media on macOS but not on Linux, so default the custom
   // scale on for macOS only (still a manual toggle).
@@ -1208,7 +1208,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   if (step === "setup") {
     // Next and Enter in the label field do the same
     const goToSecrets = () => {
-      if (!form.values.backupType) {
+      if (form.values.backupType === null) {
         return
       }
       if (form.validateField("label").hasError === false) {
@@ -1239,7 +1239,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           ]}
           {...form.getInputProps("backupType")}
         />
-        {form.values.backupType ? (
+        {form.values.backupType !== null ? (
           <Text size="sm" mt="xs">
             {t(`routes.create.${form.values.backupType}Description`)}
           </Text>
@@ -1260,7 +1260,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         />
         <Space h="xl" />
         <Button
-          disabled={!form.values.backupType}
+          disabled={form.values.backupType === null}
           fullWidth
           size="sm"
           variant="signatureGradient"
@@ -1887,7 +1887,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     // fields does the same as the button under them
     const printReady = selectedPrinter !== null && paperSize !== null
     const printBlocks = () => {
-      if (selectedPrinter && paperSize) {
+      if (selectedPrinter !== null && paperSize !== null) {
         setShowPrintModal(false)
         printFocusReturn.set(printButtonRef)
         void handlePrint(selectedPrinter, paperSize)
@@ -1897,7 +1897,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       if (typeof measuredWidth !== "number" || measuredWidth <= 0) {
         return
       }
-      if (selectedPrinter && paperSize) {
+      if (selectedPrinter !== null && paperSize !== null) {
         // scale = true width ÷ measured width, rounded to the
         // precision of the scale field.
         const computedScale =
@@ -2072,7 +2072,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             required
             value={selectedPrinter}
             onChange={(value) => {
-              if (value) {
+              if (value !== null) {
                 window.api.invokeSync.setConfig("printer", value)
                 void selectPrinter(value)
               }
@@ -2081,7 +2081,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           <Space h="md" />
           <Select
             comboboxProps={{ keepMounted: false }}
-            disabled={!selectedPrinter || supportedPaperSizes.length === 0}
+            disabled={
+              selectedPrinter === null || supportedPaperSizes.length === 0
+            }
             label={t("routes.create.paper")}
             placeholder={`${t("routes.create.selectPaper")}…`}
             required
@@ -2093,7 +2095,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               }))}
             value={paperSize}
             onChange={(value) => {
-              if (value && selectedPrinter) {
+              if (value !== null && selectedPrinter !== null) {
                 setPaperSize(value as PaperSize)
                 applyPrintSettings(selectedPrinter, value as PaperSize)
               }
@@ -2104,7 +2106,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               a print is possible — same gate as the Print button */}
           <Switch
             checked={heavyweight}
-            disabled={!selectedPrinter || !paperSize}
+            disabled={printReady === false}
             label={t("routes.create.heavyweight")}
             withThumbIndicator={false}
             onChange={(event) => setHeavyweight(event.currentTarget.checked)}
@@ -2112,7 +2114,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           <Space h="md" />
           <Switch
             checked={customScale}
-            disabled={!selectedPrinter || !paperSize}
+            disabled={printReady === false}
             label={t("routes.create.customScale")}
             withThumbIndicator={false}
             onChange={(event) => setCustomScale(event.currentTarget.checked)}
@@ -2146,7 +2148,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               <Space h="xs" />
               <Button
                 fullWidth
-                disabled={!selectedPrinter || !paperSize || isPrinting}
+                disabled={printReady === false || isPrinting === true}
                 size="sm"
                 variant="signatureTextGradient"
                 onClick={() => {
@@ -2195,9 +2197,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             <Fragment>
               <Text size="sm">
                 {t("routes.create.determineScalePrint", {
-                  paper: selectedPaperOption
-                    ? t(`routes.create.${selectedPaperOption.label}`)
-                    : "",
+                  paper:
+                    selectedPaperOption !== undefined
+                      ? t(`routes.create.${selectedPaperOption.label}`)
+                      : "",
                   printer: selectedPrinterLabel,
                 })}
               </Text>
@@ -2212,11 +2215,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 </Button>
                 <Button
                   data-autofocus
-                  disabled={!selectedPrinter || !paperSize || isPrinting}
+                  disabled={printReady === false || isPrinting === true}
                   loading={isPrinting}
                   variant="signatureGradient"
                   onClick={() => {
-                    if (selectedPrinter && paperSize) {
+                    if (selectedPrinter !== null && paperSize !== null) {
                       void printCalibration(selectedPrinter, paperSize)
                     }
                   }}

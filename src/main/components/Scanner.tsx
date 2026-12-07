@@ -645,12 +645,12 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   useImperativeHandle(
     ref,
     () => ({
-      beep,
-      cancel,
-      chooseFile,
-      clear,
-      start,
-      stop,
+      beep: beep,
+      cancel: cancel,
+      chooseFile: chooseFile,
+      clear: clear,
+      start: start,
+      stop: stop,
       isUsingCamera: getIsUsingCamera,
     }),
     [beep, cancel, chooseFile, clear, start, stop, getIsUsingCamera]

@@ -5,7 +5,7 @@ import {
   minimumClipboardClearSeconds,
   nearestClipboardClearSeconds,
 } from "@/src/shared/clipboardClearSeconds"
-import type { PaperSize, PrintSetting } from "@/src/shared/types/print"
+import { PaperSize, PrintSetting } from "@/src/shared/types/print"
 
 // width/height are the window’s *content* size (createWindow consumes them
 // with useContentSize: true); x/y are the outer window position.
