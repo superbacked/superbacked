@@ -32,7 +32,6 @@ import { DetachedArchive } from "@/src/handlers/detachedArchive"
 import ActionBadge from "@/src/main/components/ActionBadge"
 import ChooseHint from "@/src/main/components/ChooseHint"
 import Dropzone from "@/src/main/components/Dropzone"
-import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import EscapeHint from "@/src/main/components/EscapeHint"
 import Frame from "@/src/main/components/Frame"
 import Loading from "@/src/main/components/Loading"
@@ -1156,10 +1155,16 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     "common.stopRestoreDescription",
     "common.stop"
   )
-  const [error, setError] = useState<null | ErrorState<
-    | "routes.restore.couldNotRestoreArchive"
+  // Why the archive was not restored, said in red under the view’s
+  // buttons like a form’s error — it describes the last attempt, so it
+  // goes as the next one starts
+  const [archiveError, setArchiveError] = useState<
+    | null
     | "routes.restore.archiveRequiresNewerVersion"
-  >>(null)
+    | "routes.restore.couldNotRestoreArchive"
+    | "routes.restore.fileNotAnArchive"
+    | "routes.restore.fileNotExpectedArchive"
+  >(null)
   useEffect(() => {
     return () => {
       window.api.invoke.restoreReset()
@@ -1246,17 +1251,29 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       }
     }
   }
-  if (secret) {
+  // Unlocked is a secret in hand, whatever it holds — an empty one is
+  // still a block that unlocked
+  if (secret !== null) {
     // Restore the detached archive from a file, dropped or chosen
     // alike — only the archive the block points at is taken, and one
     // restoration at a time, as a second would stop the first (see
     // src/utilities/ipc/senderRun.ts)
     const restoreArchive = async (name: string, filePath: string) => {
-      if (
-        detachedArchive === null ||
-        isRestoringDetachedArchive === true ||
-        name.replace(/\.superbacked$/, "") !== detachedArchive.filename
-      ) {
+      if (detachedArchive === null || isRestoringDetachedArchive === true) {
+        return
+      }
+      setArchiveError(null)
+      // Any other file is refused out loud — one that is no archive,
+      // or an archive that is not this block’s (renamed, a copy,
+      // another block’s), whose expected name the badge shows. Either
+      // would otherwise be taken in silence, as if nothing had been
+      // dropped or chosen
+      if (name.endsWith(".superbacked") === false) {
+        setArchiveError("routes.restore.fileNotAnArchive")
+        return
+      }
+      if (name.replace(/\.superbacked$/, "") !== detachedArchive.filename) {
+        setArchiveError("routes.restore.fileNotExpectedArchive")
         return
       }
       const saveDialogReturnValue = await window.api.invoke.chooseDirectory(
@@ -1277,12 +1294,11 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           detachedArchive.blockContent
         )
         if (result.success === false && result.error) {
-          setError({
-            message:
-              result.unsupportedVersion === true
-                ? "routes.restore.archiveRequiresNewerVersion"
-                : "routes.restore.couldNotRestoreArchive",
-          })
+          setArchiveError(
+            result.unsupportedVersion === true
+              ? "routes.restore.archiveRequiresNewerVersion"
+              : "routes.restore.couldNotRestoreArchive"
+          )
         } else if (result.success) {
           showNotificationWithButton({
             message: t("routes.restore.archiveRestored"),
@@ -1293,9 +1309,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           })
         }
       } catch {
-        setError({
-          message: "routes.restore.couldNotRestoreArchive",
-        })
+        setArchiveError("routes.restore.couldNotRestoreArchive")
       } finally {
         setIsRestoringDetachedArchive(false)
       }
@@ -1313,8 +1327,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     }
     // What restores the archive, there for as long as the block is
     // open — whether its secret is shown or not: the drop target and
-    // its hint, and what a restoration shows as it runs and when it
-    // fails
+    // its hint, and what a restoration shows as it runs (why one
+    // failed is said under the buttons, see archiveError)
     const archiveElements = (
       <Fragment>
         {detachedArchive === null ? null : (
@@ -1341,7 +1355,6 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             </ActionBadge>
           </Fragment>
         )}
-        <ErrorModal error={error} onClose={() => setError(null)} />
         <Loading
           visible={isRestoringDetachedArchive}
           dialog="routes.restore.restoringArchive"
@@ -1349,6 +1362,15 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         />
       </Fragment>
     )
+    const archiveErrorElement =
+      archiveError === null ? null : (
+        <Fragment>
+          <Space h="md" />
+          <Text c="red" role="alert" size="sm">
+            {t(archiveError)}
+          </Text>
+        </Fragment>
+      )
     if (showSecret === true) {
       const nodes: ReactNode[] = []
       // Mnemonics feed the passphrase applet, which shows the
@@ -1439,6 +1461,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
                 {t("common.done")}
               </Button>
             </Button.Group>
+            {archiveErrorElement}
           </Container>
           <AppletModal
             applet={applet}
@@ -1464,16 +1487,16 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               <Button.Group sx={{ display: "inline-block" }}>
                 <Button
                   data-autofocus
-                  variant="default"
                   onClick={chooseArchive}
+                  variant="default"
                 >
                   {t("routes.restore.chooseAndRestoreArchive")}
                 </Button>
                 <Button
-                  variant="default"
                   onClick={() => {
                     trigger(startScreenPath)
                   }}
+                  variant="default"
                 >
                   {t("common.done")}
                 </Button>
@@ -1507,6 +1530,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
                 </Button>
               </Button.Group>
             )}
+            {archiveErrorElement}
           </Container>
         </Fragment>
       )

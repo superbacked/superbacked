@@ -31,7 +31,7 @@ import Dropzone, { FileWithPath } from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import FileList from "@/src/main/components/FileList"
 import { useLeavePrompt } from "@/src/main/components/MenuEvents"
-import { isModalOpened, useModalOpened } from "@/src/main/components/Modal"
+import { isModalOpened } from "@/src/main/components/Modal"
 import Overlay from "@/src/main/components/Overlay"
 import RestoreArchiveModal from "@/src/main/components/RestoreArchiveModal"
 import { useEscape } from "@/src/main/utilities/escape"
@@ -147,9 +147,6 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     const popoverContentRef =
       usePopoverFocusReturn<HTMLDivElement>(popoverOpened)
     const popoverTrapFocus = useTrapFocusOnceWindowFocused(popoverOpened)
-    // Nothing is dropped while a modal shows — what is in front is to
-    // be answered first, and a drop would change what is behind it
-    const modalOpened = useModalOpened()
     // The file list goes with the overlay, so it never shows already
     // open over the next archive
     const hideOverlay = useCallback(() => {
@@ -508,7 +505,6 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     return (
       <Fragment>
         <Dropzone
-          active={modalOpened === false}
           onDrop={(files) => {
             try {
               const droppedFiles: FileWithAbsolutePath[] = []

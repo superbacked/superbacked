@@ -253,15 +253,36 @@ suite("block", () => {
         secret: archiveOnlySecret,
       }
     )
+    // Nor does the declaration hide a secret it is set over
+    assert.deepStrictEqual(
+      decodeBlockContent(
+        JSON.stringify({
+          secret: "text",
+          masterKey: masterKey,
+          archiveOnly: true,
+        })
+      ),
+      { archiveOnly: false, masterKey: masterKey, secret: "text" }
+    )
+    // An empty secret under the declaration is archive-only too — what
+    // a build that drops the stand-in would write
+    assert.deepStrictEqual(
+      decodeBlockContent(
+        JSON.stringify({ secret: "", masterKey: masterKey, archiveOnly: true })
+      ),
+      { archiveOnly: true, masterKey: masterKey, secret: "" }
+    )
     // The declaration means nothing without a master key, or unless true
     assert.strictEqual(
-      decodeBlockContent('{"secret":"text","archiveOnly":true}').archiveOnly,
+      decodeBlockContent(
+        JSON.stringify({ secret: archiveOnlySecret, archiveOnly: true })
+      ).archiveOnly,
       false
     )
     assert.strictEqual(
       decodeBlockContent(
         JSON.stringify({
-          secret: "text",
+          secret: archiveOnlySecret,
           masterKey: masterKey,
           archiveOnly: "true",
         })
@@ -279,5 +300,19 @@ suite("block", () => {
       masterKey: null,
       secret: jsonSecret,
     })
+    // Nor is one with a field named like the content’s — the encoder
+    // never writes a secret without a master key, so this is a secret
+    // someone typed (an API key pair, say)
+    for (const typedSecret of [
+      '{"key":"AKIA","secret":"abc"}',
+      '{"secret":"abc","masterKey":123}',
+      '{"secret":"abc","archiveOnly":true}',
+    ]) {
+      assert.deepStrictEqual(decodeBlockContent(typedSecret), {
+        archiveOnly: false,
+        masterKey: null,
+        secret: typedSecret,
+      })
+    }
   })
 })

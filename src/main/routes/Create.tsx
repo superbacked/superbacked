@@ -1824,6 +1824,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               updateSecretsState(form.values, {
                 [secretIndex]: pendingArchiveFiles,
               })
+              // An empty secret is no longer an error with an archive
+              // bound — one raised by an earlier attempt goes
+              if (form.values.secrets[secretIndex]?.secret === "") {
+                form.clearFieldError(`secrets.${secretIndex}.secret`)
+              }
             }
             setPendingArchiveFiles(null)
           }}

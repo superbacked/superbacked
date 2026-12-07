@@ -5,6 +5,7 @@ import {
 } from "@mantine/dropzone"
 import { FunctionComponent } from "react"
 
+import { useModalOpened } from "@/src/main/components/Modal"
 import { useLaunchTermsAccepted } from "@/src/main/utilities/cover"
 
 export type FileWithPath = MantineFileWithPath
@@ -18,12 +19,16 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
   // Nothing is dropped before the launch terms are accepted — what a
   // drop opens would open behind them (see src/main/utilities/cover.ts)
   const launchTermsAccepted = useLaunchTermsAccepted()
+  // Nor while a modal shows — what is in front is to be answered first,
+  // and a drop would change what is behind it
+  const modalOpened = useModalOpened()
   if (launchTermsAccepted === false) {
     return null
   }
   return (
     <MantineDropzone.FullScreen
       {...props}
+      active={props.active !== false && modalOpened === false}
       // The overlay is in the page at all times, invisible until a file
       // is dragged over the window — left to its defaults it is also a
       // tab stop, where focus vanishes and Enter opens a file dialog.

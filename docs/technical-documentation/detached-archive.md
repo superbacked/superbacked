@@ -50,6 +50,8 @@ The master key is embedded as block content — JSON binding the secret and the 
 }
 ```
 
+Content of any other shape is the secret itself — a secret that happens to be JSON is never partly unwrapped.
+
 A secret left empty makes the block archive-only. The block content then declares it and carries a fixed text as its secret:
 
 ```json
@@ -60,7 +62,7 @@ A secret left empty makes the block archive-only. The block content then declare
 }
 ```
 
-The app reads the declaration and offers the archive alone, with no secret to show or copy. Versions that predate the declaration ignore it and show the text as the secret — an empty secret would read to them as a block that failed to unlock. The declaration counts only alongside a master key, so the same text typed as a secret is a secret like any other.
+The app reads the declaration and offers the archive alone, with no secret to show or copy. Versions that predate the declaration ignore it and show the text as the secret — an empty secret would read to them as a block that failed to unlock. The declaration counts only alongside a master key and over that text or an empty secret, so it can never keep a secret from being shown — and the same text typed as a secret is a secret like any other.
 
 ### Security characteristics
 
@@ -158,9 +160,9 @@ Verification follows extraction: the GCM tag and the HMAC authenticate whole str
 With the app in create mode:
 
 1. Select the backup type and optionally enter a label.
-2. Enter the block or blockset secret and passphrase.
+2. Enter the block or blockset secret and passphrase — the secret can be left empty once files are added, which makes the block [archive-only](#block-content).
 3. Drag and drop or choose files and/or folders.
-4. Click “Continue” — the secret can then be left empty, which makes the block [archive-only](#block-content).
+4. Click “Continue”.
 5. Click “Create block and archive” or “Create blockset and archive”, then “Create” to confirm.
 6. Choose where to save the detached archive.
 7. The app creates the block or blockset.
@@ -174,7 +176,7 @@ With the app in restore mode:
 1. Scan, drag and drop or choose one or more blocks.
 2. Enter the block or blockset passphrase.
 3. The app derives the archive filename from the embedded master key — through the block era’s chain, as the file must be located by name before it can be probed.
-4. Drag and drop or choose the detached archive with the filename matching the derived filename.
+4. Drag and drop or choose the detached archive with the filename matching the derived filename — for an archive-only block, “Choose and restore archive…” does the same.
 5. Choose where to save the detached archive content.
 6. The app probes the archive — restoring through the current scheme on a match and falling back to the [legacy scheme](legacy/detached-archive.md) when no probe matches — then decrypts and saves the content.
 7. The app verifies the HMAC binding the detached archive to the block content and reports success only when it matches.

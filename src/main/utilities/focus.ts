@@ -556,9 +556,6 @@ export const useFocusOnShow = <T extends HTMLElement>(
   return containerRef
 }
 
-// Where the focus goes as a modal closes, for a modal whose outcome has
-// a say (see useModalFocusReturn): back to where it was when the modal
-// opened, or to the control a way out of the modal names
 /**
  * Return the focus as a popover closes, in place of Mantine’s own
  * return — which gives the focus back to where it was whatever closed
@@ -617,6 +614,9 @@ export const usePopoverFocusReturn = <T extends HTMLElement>(
   return contentRef
 }
 
+// Where the focus goes as a modal closes, for a modal whose outcome has
+// a say (see useModalFocusReturn): back to where it was when the modal
+// opened, or to the control a way out of the modal names
 export type FocusReturn = "opener" | FocusReturnTarget
 
 /**

@@ -432,6 +432,8 @@
       "deriveBip85Mnemonic": "Derive BIP85 mnemonic",
       "deriveBip85MnemonicFrom": "Derive BIP85 mnemonic from {{mnemonic}}",
       "dropOrChooseArchiveToRestore": "Drop or <file>choose</file> {{filename}} to restore archive",
+      "fileNotAnArchive": "File is not an archive",
+      "fileNotExpectedArchive": "File is not the expected archive",
       "index": "Index",
       "notProvisionedOnYubiKey": "Not provisioned on connected YubiKey",
       "provision": "Provision",

@@ -434,6 +434,8 @@
       "deriveBip85Mnemonic": "Dériver la mnémonique BIP85",
       "deriveBip85MnemonicFrom": "Dériver la mnémonique BIP85 à partir de {{mnemonic}}",
       "dropOrChooseArchiveToRestore": "Déposer ou <file>choisir</file> {{filename}} pour restaurer l’archive",
+      "fileNotAnArchive": "Le fichier n’est pas une archive",
+      "fileNotExpectedArchive": "Le fichier n’est pas l’archive attendue",
       "index": "Index",
       "notProvisionedOnYubiKey": "Non provisionné sur la YubiKey connectée",
       "provision": "Provisionner",

@@ -106,9 +106,11 @@ export const encodeBlockContent = (
 
 /**
  * Decode block content into the secret and, when present, the detached
- * archive master key — plain (non-JSON) content is the secret itself.
- * A block is archive-only when its content says so and carries a master
- * key, whatever its secret reads (see archiveOnlySecret)
+ * archive master key — any other content is the secret itself, JSON or
+ * not. A block is archive-only when its content says so, carries a master
+ * key and holds no secret of its own — the stand-in or nothing (see
+ * archiveOnlySecret). Content that says so over any other text is not,
+ * so the declaration can never keep a secret from being shown
  * @param blockContent decrypted block content
  * @returns secret, base64-encoded master key (`null` when the block
  * carries none) and whether the block is archive-only
@@ -118,22 +120,27 @@ export const decodeBlockContent = (
 ): { archiveOnly: boolean; masterKey: null | string; secret: string } => {
   try {
     const parsed: unknown = JSON.parse(blockContent)
+    // Content is JSON only in the shapes the encoder writes — one so
+    // far: a secret bound to a master key, never a secret on its own.
+    // Anything else is a secret that happens to be JSON and is returned
+    // whole, never partly unwrapped. A shape added later is recognized
+    // here by what marks it, alongside this one — block content has no
+    // version of its own, so each shape has to tell itself apart from
+    // text a user could have typed
     if (
       parsed !== null &&
       typeof parsed === "object" &&
       "secret" in parsed &&
-      typeof parsed.secret === "string"
+      typeof parsed.secret === "string" &&
+      "masterKey" in parsed &&
+      typeof parsed.masterKey === "string"
     ) {
-      const masterKey =
-        "masterKey" in parsed && typeof parsed.masterKey === "string"
-          ? parsed.masterKey
-          : null
       return {
         archiveOnly:
-          masterKey !== null &&
           "archiveOnly" in parsed &&
-          parsed.archiveOnly === true,
-        masterKey: masterKey,
+          parsed.archiveOnly === true &&
+          (parsed.secret === archiveOnlySecret || parsed.secret === ""),
+        masterKey: parsed.masterKey,
         secret: parsed.secret,
       }
     }
