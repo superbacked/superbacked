@@ -39,6 +39,29 @@ Finally, the app creates the detached archive and saves it using the `.superback
 
 The master key is generated when files or folders are first added to a block or blockset (see `generateMasterKey` in [src/handlers/archive.ts](../../src/handlers/archive.ts)).
 
+### Block content
+
+The master key is embedded as block content — JSON binding the secret and the base64-encoded master key (see `encodeBlockContent` in [src/utilities/core/block.ts](../../src/utilities/core/block.ts)):
+
+```json
+{
+  "secret": "…",
+  "masterKey": "…"
+}
+```
+
+A secret left empty makes the block archive-only. The block content then declares it and carries a fixed text as its secret:
+
+```json
+{
+  "secret": "No secret — archive only",
+  "masterKey": "…",
+  "archiveOnly": true
+}
+```
+
+The app reads the declaration and offers the archive alone, with no secret to show or copy. Versions that predate the declaration ignore it and show the text as the secret — an empty secret would read to them as a block that failed to unlock. The declaration counts only alongside a master key, so the same text typed as a secret is a secret like any other.
+
 ### Security characteristics
 
 - **Key strength**: 256-bit — provides strong security against brute-force attacks
@@ -137,8 +160,8 @@ With the app in create mode:
 1. Select the backup type and optionally enter a label.
 2. Enter the block or blockset secret and passphrase.
 3. Drag and drop or choose files and/or folders.
-4. Click “Continue”.
-5. Click “Create block and archive” or “Create blockset and archive”.
+4. Click “Continue” — the secret can then be left empty, which makes the block [archive-only](#block-content).
+5. Click “Create block and archive” or “Create blockset and archive”, then “Create” to confirm.
 6. Choose where to save the detached archive.
 7. The app creates the block or blockset.
 8. The app creates, encrypts and saves the detached archive with its HMAC using the `.superbacked` extension.

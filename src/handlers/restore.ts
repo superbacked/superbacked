@@ -80,6 +80,10 @@ export type Result =
       yubikeyErrorCode?: YubiKeyErrorCode
     }
   | {
+      // Present when the block was created for its detached archive
+      // alone — the message is then a stand-in, not a secret to show
+      // (see archiveOnlySecret in src/utilities/core/block.ts)
+      archiveOnly?: boolean
       // Present when the block content carries a master key — what the
       // renderer needs to prompt for the paired detached archive (see
       // src/handlers/detachedArchive.ts)
@@ -95,12 +99,13 @@ const assembleSuccess = (
   blockContent: string,
   legacy: boolean
 ): Extract<Result, { success: true }> => {
-  const { secret } = decodeBlockContent(blockContent)
+  const { archiveOnly, secret } = decodeBlockContent(blockContent)
   const detachedArchive = describeDetachedArchive(blockContent, legacy)
   if (detachedArchive === null) {
     return { message: secret, success: true }
   }
   return {
+    archiveOnly: archiveOnly === true ? true : undefined,
     detachedArchive: detachedArchive,
     message: secret,
     success: true,

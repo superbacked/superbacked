@@ -7,6 +7,8 @@ import {
   useRef,
 } from "react"
 
+import { useCovered } from "@/src/main/utilities/cover"
+
 // Where keyboard focus goes when the app moves it, and whether it
 // shows — two questions, answered apart.
 //
@@ -735,6 +737,11 @@ export const useModalFocusReturn = (
  *   still there
  * - the container’s content — for a form that was replaced meanwhile,
  *   with its outline when that is a field, as it is the one to correct
+ *
+ * Work that covers the window (see src/main/utilities/cover.ts) leaves
+ * the views inert for a moment after it ends — the cover lifts once the
+ * frame that ended the work has been painted — and nothing inert takes
+ * the focus, so the focus is given back as the cover lifts
  * @param busy work is under way
  * @param fallback `focusReturn` holding a named control and `containerRef` for a container, both optional
  */
@@ -749,20 +756,25 @@ export const useRestoreFocusAfter = (
   const focusReturn = fallback?.focusReturn
   const elementRef = useRef<null | HTMLElement>(null)
   const startedRef = useRef(false)
+  const covered = useCovered()
   // Before paint, so the focus is read before the browser takes it from
   // the control that was just disabled, and given back with the frame
   // that enables it again
   useLayoutEffect(() => {
     if (busy === true) {
-      startedRef.current = true
-      elementRef.current =
-        document.activeElement instanceof HTMLElement &&
-        document.activeElement !== document.body
-          ? document.activeElement
-          : null
+      // Read once, as the work starts — a cover showing later would
+      // otherwise have the focus read again, after it took it
+      if (startedRef.current === false) {
+        startedRef.current = true
+        elementRef.current =
+          document.activeElement instanceof HTMLElement &&
+          document.activeElement !== document.body
+            ? document.activeElement
+            : null
+      }
       return
     }
-    if (startedRef.current === false) {
+    if (startedRef.current === false || covered === true) {
       return
     }
     startedRef.current = false
@@ -789,5 +801,5 @@ export const useRestoreFocusAfter = (
     } else if (containerRef !== undefined) {
       focusContent(containerRef.current, { outlined: true })
     }
-  }, [busy, containerRef, focusReturn])
+  }, [busy, containerRef, covered, focusReturn])
 }

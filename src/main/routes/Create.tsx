@@ -462,11 +462,18 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     },
     validate: {
       secrets: {
-        secret: (value, values) => {
+        secret: (value, values, path) => {
           // Every secret is validated, shown or not — any of them can be
-          // returned to and edited (see validateSecrets below)
+          // returned to and edited (see validateSecrets below). A
+          // secret with a detached archive can be left empty, which
+          // makes its block archive-only (see archiveOnlySecret in
+          // src/utilities/core/block.ts)
+          const index = Number(path.split(".")[1])
           const blockUsage = getBlockUsage(values.backupType, secrets)
-          if (!value || value === "") {
+          if (
+            value === "" &&
+            (secrets[index]?.detachedArchive ?? null) === null
+          ) {
             return t("routes.create.secretRequired")
           } else if (blockUsage.remainingSpace < 0) {
             return t("routes.create.secretTooLong")
@@ -1282,8 +1289,14 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           // so the step fits the window whatever is typed
           maxRows={3}
           minRows={2}
-          placeholder={t("routes.create.typeSecret")}
-          required
+          // With a detached archive the secret can be left empty (see
+          // the secret’s validation above)
+          placeholder={t(
+            (currentSecret?.detachedArchive ?? null) === null
+              ? "routes.create.typeSecret"
+              : "routes.create.typeSecretOptional"
+          )}
+          required={(currentSecret?.detachedArchive ?? null) === null}
           onFocus={() => {
             void window.api.invoke.enableModes(["insert"])
           }}
@@ -1744,10 +1757,20 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           </Modal>
         </Frame>
         <CreateDisclaimerModal
+          archiveOnly={
+            detachedArchiveCount > 0 &&
+            secrets.every((secretState) => secretState.secret === "")
+          }
           backupType={backupType}
           detachedArchiveCount={detachedArchiveCount}
           secretCount={
-            secrets.filter((secretState) => secretState.secret !== "").length
+            // A secret left empty for its detached archive counts too
+            secrets.filter((secretState) => {
+              return (
+                secretState.secret !== "" ||
+                secretState.detachedArchive !== null
+              )
+            }).length
           }
           yubikeyProtectedPositions={
             isBlockset

@@ -58,11 +58,20 @@ export interface Payload {
   metadata: Metadata
 }
 
+// What an archive-only block carries as its secret — a block created
+// for its detached archive alone, the secret left empty. The block
+// content declares as much (`archiveOnly`), which is what this build
+// reads; the text is there for builds that predate the declaration,
+// which ignore it and would otherwise show an empty secret as a block
+// that failed to unlock. Frozen: blocks in the wild carry it
+export const archiveOnlySecret = "No secret — archive only"
+
 /**
  * Encode block content — the plaintext a block secret carries: the
  * secret itself, or, when a detached archive is paired, JSON binding the
  * secret and the archive master key (see
- * src/handlers/detachedArchive.ts)
+ * src/handlers/detachedArchive.ts). An empty secret paired with an
+ * archive makes the block archive-only (see archiveOnlySecret)
  * @param secret secret text
  * @param masterKey optional base64-encoded detached archive master key
  * @returns block content
@@ -73,6 +82,17 @@ export const encodeBlockContent = (
 ): string => {
   if (masterKey === undefined) {
     return secret
+  }
+  if (secret === "") {
+    return JSON.stringify(
+      {
+        secret: archiveOnlySecret,
+        masterKey: masterKey,
+        archiveOnly: true,
+      },
+      null,
+      2
+    )
   }
   return JSON.stringify(
     {
@@ -86,14 +106,16 @@ export const encodeBlockContent = (
 
 /**
  * Decode block content into the secret and, when present, the detached
- * archive master key — plain (non-JSON) content is the secret itself
+ * archive master key — plain (non-JSON) content is the secret itself.
+ * A block is archive-only when its content says so and carries a master
+ * key, whatever its secret reads (see archiveOnlySecret)
  * @param blockContent decrypted block content
- * @returns secret and base64-encoded master key (`null` when the block
- * carries none)
+ * @returns secret, base64-encoded master key (`null` when the block
+ * carries none) and whether the block is archive-only
  */
 export const decodeBlockContent = (
   blockContent: string
-): { masterKey: null | string; secret: string } => {
+): { archiveOnly: boolean; masterKey: null | string; secret: string } => {
   try {
     const parsed: unknown = JSON.parse(blockContent)
     if (
@@ -102,18 +124,23 @@ export const decodeBlockContent = (
       "secret" in parsed &&
       typeof parsed.secret === "string"
     ) {
+      const masterKey =
+        "masterKey" in parsed && typeof parsed.masterKey === "string"
+          ? parsed.masterKey
+          : null
       return {
-        masterKey:
-          "masterKey" in parsed && typeof parsed.masterKey === "string"
-            ? parsed.masterKey
-            : null,
+        archiveOnly:
+          masterKey !== null &&
+          "archiveOnly" in parsed &&
+          parsed.archiveOnly === true,
+        masterKey: masterKey,
         secret: parsed.secret,
       }
     }
   } catch {
     // Not JSON — the content is the secret itself
   }
-  return { masterKey: null, secret: blockContent }
+  return { archiveOnly: false, masterKey: null, secret: blockContent }
 }
 
 // Frozen format constants — blocks encrypted under these derivations must

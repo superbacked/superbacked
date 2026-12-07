@@ -1109,6 +1109,11 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   )
   const [showScanNextBlockBadge, setShowScanNextBlockBadge] = useState(false)
   const [secret, setSecret] = useState<null | string>(null)
+  // A block created for its detached archive alone — what it carries as
+  // its secret is a stand-in, so the view offers the archive in place
+  // of showing or copying a secret (see archiveOnlySecret in
+  // src/utilities/core/block.ts)
+  const [archiveOnly, setArchiveOnly] = useState(false)
   const [showSecret, setShowSecret] = useState(false)
   // Focus follows what the view shows: the scanner’s start button takes
   // it as the view opens, the result takes it from the scanner it
@@ -1234,6 +1239,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       scannedCodesRef.current.clear()
 
       setSecret(result.message)
+      setArchiveOnly(result.archiveOnly === true)
 
       if (result.detachedArchive) {
         setDetachedArchive(result.detachedArchive)
@@ -1241,6 +1247,108 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     }
   }
   if (secret) {
+    // Restore the detached archive from a file, dropped or chosen
+    // alike — only the archive the block points at is taken, and one
+    // restoration at a time, as a second would stop the first (see
+    // src/utilities/ipc/senderRun.ts)
+    const restoreArchive = async (name: string, filePath: string) => {
+      if (
+        detachedArchive === null ||
+        isRestoringDetachedArchive === true ||
+        name.replace(/\.superbacked$/, "") !== detachedArchive.filename
+      ) {
+        return
+      }
+      const saveDialogReturnValue = await window.api.invoke.chooseDirectory(
+        t("handlers.restoreDetachedArchive.chooseWhereToRestoreDetachedArchive")
+      )
+      if (saveDialogReturnValue.canceled || leftRef.current === true) {
+        return
+      }
+      const outputDir = saveDialogReturnValue.filePath
+      if (!outputDir) {
+        return
+      }
+      setIsRestoringDetachedArchive(true)
+      try {
+        const result = await window.api.invoke.restoreDetachedArchive(
+          filePath,
+          outputDir,
+          detachedArchive.blockContent
+        )
+        if (result.success === false && result.error) {
+          setError({
+            message:
+              result.unsupportedVersion === true
+                ? "routes.restore.archiveRequiresNewerVersion"
+                : "routes.restore.couldNotRestoreArchive",
+          })
+        } else if (result.success) {
+          showNotificationWithButton({
+            message: t("routes.restore.archiveRestored"),
+            buttonLabel: t("common.show"),
+            buttonOnClick: () => {
+              void window.api.invoke.openPath(outputDir)
+            },
+          })
+        }
+      } catch {
+        setError({
+          message: "routes.restore.couldNotRestoreArchive",
+        })
+      } finally {
+        setIsRestoringDetachedArchive(false)
+      }
+    }
+    // The keyboard’s way to what is otherwise dropped: the system’s
+    // dialog, whose answer is taken like a drop (see
+    // src/main/components/ChooseHint.tsx). An archive-only block
+    // offers it as a button too, as restoring the archive is then
+    // all there is to do
+    const chooseArchive = async () => {
+      const [file] = await window.api.invoke.chooseFiles("archive")
+      if (file !== undefined) {
+        await restoreArchive(file.name, file.absolutePath)
+      }
+    }
+    // What restores the archive, there for as long as the block is
+    // open — whether its secret is shown or not: the drop target and
+    // its hint, and what a restoration shows as it runs and when it
+    // fails
+    const archiveElements = (
+      <Fragment>
+        {detachedArchive === null ? null : (
+          <Fragment>
+            <Dropzone
+              onDrop={async (files: FileWithPath[]) => {
+                const file = files[0]
+                if (file) {
+                  await restoreArchive(
+                    file.name,
+                    window.api.getPathForFile(file)
+                  )
+                }
+              }}
+            />
+            <ActionBadge color="dark">
+              <ChooseHint
+                i18nKey="routes.restore.dropOrChooseArchiveToRestore"
+                onChooseFile={chooseArchive}
+                values={{
+                  filename: `${detachedArchive.filename}.superbacked`,
+                }}
+              />
+            </ActionBadge>
+          </Fragment>
+        )}
+        <ErrorModal error={error} onClose={() => setError(null)} />
+        <Loading
+          visible={isRestoringDetachedArchive}
+          dialog="routes.restore.restoringArchive"
+          count={1}
+        />
+      </Fragment>
+    )
     if (showSecret === true) {
       const nodes: ReactNode[] = []
       // Mnemonics feed the passphrase applet, which shows the
@@ -1299,6 +1407,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       }
       return (
         <Fragment>
+          {archiveElements}
           <Container ref={viewRef}>
             <Text
               size="sm"
@@ -1345,131 +1454,60 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         </Fragment>
       )
     } else {
-      // Restore the detached archive from a file, dropped or chosen
-      // alike — only the archive the block points at is taken, and one
-      // restoration at a time, as a second would stop the first (see
-      // src/utilities/ipc/senderRun.ts)
-      const restoreArchive = async (name: string, filePath: string) => {
-        if (
-          detachedArchive === null ||
-          isRestoringDetachedArchive === true ||
-          name.replace(/\.superbacked$/, "") !== detachedArchive.filename
-        ) {
-          return
-        }
-        const saveDialogReturnValue = await window.api.invoke.chooseDirectory(
-          t(
-            "handlers.restoreDetachedArchive.chooseWhereToRestoreDetachedArchive"
-          )
-        )
-        if (saveDialogReturnValue.canceled || leftRef.current === true) {
-          return
-        }
-        const outputDir = saveDialogReturnValue.filePath
-        if (!outputDir) {
-          return
-        }
-        setIsRestoringDetachedArchive(true)
-        try {
-          const result = await window.api.invoke.restoreDetachedArchive(
-            filePath,
-            outputDir,
-            detachedArchive.blockContent
-          )
-          if (result.success === false && result.error) {
-            setError({
-              message:
-                result.unsupportedVersion === true
-                  ? "routes.restore.archiveRequiresNewerVersion"
-                  : "routes.restore.couldNotRestoreArchive",
-            })
-          } else if (result.success) {
-            showNotificationWithButton({
-              message: t("routes.restore.archiveRestored"),
-              buttonLabel: t("common.show"),
-              buttonOnClick: () => {
-                void window.api.invoke.openPath(outputDir)
-              },
-            })
-          }
-        } catch {
-          setError({
-            message: "routes.restore.couldNotRestoreArchive",
-          })
-        } finally {
-          setIsRestoringDetachedArchive(false)
-        }
-      }
       return (
         <Fragment>
-          {detachedArchive ? (
-            <Fragment>
-              <Dropzone
-                onDrop={async (files: FileWithPath[]) => {
-                  const file = files[0]
-                  if (file) {
-                    await restoreArchive(
-                      file.name,
-                      window.api.getPathForFile(file)
-                    )
-                  }
-                }}
-              />
-              {/* The keyboard’s way to the same: the system’s dialog,
-                  whose answer is taken like a drop (see
-                  src/main/components/ChooseHint.tsx) */}
-              <ActionBadge color="dark">
-                <ChooseHint
-                  i18nKey="routes.restore.dropOrChooseArchiveToRestore"
-                  onChooseFile={async () => {
-                    const [file] =
-                      await window.api.invoke.chooseFiles("archive")
-                    if (file !== undefined) {
-                      await restoreArchive(file.name, file.absolutePath)
-                    }
-                  }}
-                  values={{
-                    filename: `${detachedArchive.filename}.superbacked`,
-                  }}
-                />
-              </ActionBadge>
-            </Fragment>
-          ) : null}
+          {archiveElements}
           <Container ref={viewRef}>
-            <Button.Group sx={{ display: "inline-block" }}>
-              <Button
-                data-autofocus
-                variant="default"
-                onClick={async () => {
-                  await copySecretText(secret)
-                }}
-              >
-                {t("common.copy")}
-              </Button>
-              <Button
-                variant="default"
-                onClick={() => {
-                  setShowSecret(true)
-                }}
-              >
-                {t("routes.restore.showSecret")}
-              </Button>
-              <Button
-                variant="default"
-                onClick={() => {
-                  trigger(startScreenPath)
-                }}
-              >
-                {t("common.done")}
-              </Button>
-            </Button.Group>
+            {archiveOnly === true ? (
+              // Restoring the archive is what the view is for, so its
+              // button comes first and takes the focus
+              <Button.Group sx={{ display: "inline-block" }}>
+                <Button
+                  data-autofocus
+                  variant="default"
+                  onClick={chooseArchive}
+                >
+                  {t("routes.restore.chooseAndRestoreArchive")}
+                </Button>
+                <Button
+                  variant="default"
+                  onClick={() => {
+                    trigger(startScreenPath)
+                  }}
+                >
+                  {t("common.done")}
+                </Button>
+              </Button.Group>
+            ) : (
+              <Button.Group sx={{ display: "inline-block" }}>
+                <Button
+                  data-autofocus
+                  variant="default"
+                  onClick={async () => {
+                    await copySecretText(secret)
+                  }}
+                >
+                  {t("common.copy")}
+                </Button>
+                <Button
+                  variant="default"
+                  onClick={() => {
+                    setShowSecret(true)
+                  }}
+                >
+                  {t("routes.restore.showSecret")}
+                </Button>
+                <Button
+                  variant="default"
+                  onClick={() => {
+                    trigger(startScreenPath)
+                  }}
+                >
+                  {t("common.done")}
+                </Button>
+              </Button.Group>
+            )}
           </Container>
-          <ErrorModal error={error} onClose={() => setError(null)} />
-          <Loading
-            visible={isRestoringDetachedArchive}
-            dialog="routes.restore.restoringArchive"
-            count={1}
-          />
         </Fragment>
       )
     }

@@ -6,6 +6,10 @@ import Modal from "@/src/main/components/Modal"
 import { TranslationKey } from "@/src/shared/types/i18n"
 
 interface CreateDisclaimerModalProps {
+  // No secret holds text — each is there for its detached archive
+  // alone, so the requirement reads for archives only (see
+  // archiveOnlySecret in src/utilities/core/block.ts)
+  archiveOnly?: boolean
   backupType: "singleBlock" | "2of3" | "3of5" | "4of7"
   detachedArchiveCount?: number
   secretCount?: number
@@ -30,7 +34,28 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
   // Drives plural selection — the secret count everywhere, except the
   // mixed-protection sentences whose plural noun is the protected secrets
   let descriptionCount = secretCount
-  if (
+  if (props.archiveOnly === true) {
+    // Every secret has an archive and nothing else, so archives are
+    // what the sentences count — the same three cases as below
+    descriptionCount = detachedArchiveCount
+    if (
+      props.backupType === "singleBlock" &&
+      yubikeyProtectedCount > 0 &&
+      yubikeyProtectedCount === secretCount
+    ) {
+      descriptionKey =
+        "components.createDisclaimerModal.singleBlockArchiveOnlyWithYubiKeyDescription"
+    } else if (
+      props.backupType === "singleBlock" &&
+      yubikeyProtectedCount > 0
+    ) {
+      descriptionCount = yubikeyProtectedCount
+      descriptionKey =
+        "components.createDisclaimerModal.singleBlockArchiveOnlyWithSomeYubiKeyDescription"
+    } else {
+      descriptionKey = `components.createDisclaimerModal.${props.backupType}ArchiveOnlyDescription`
+    }
+  } else if (
     props.backupType === "singleBlock" &&
     yubikeyProtectedCount > 0 &&
     yubikeyProtectedCount === secretCount
