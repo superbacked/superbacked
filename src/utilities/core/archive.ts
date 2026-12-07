@@ -230,6 +230,14 @@ export const createTarStream = (filePaths: string[]) => {
   return Readable.fromWeb(
     create(
       {
+        // tar stores a second name of a file (a hard link) as a link to
+        // the first, named from this folder, while a path given in full
+        // is stored without its root — from the root, the two agree and
+        // the link restores. From the folder the process runs in, the
+        // default, a link to a file under that folder names a path
+        // restoration never creates, and fails there. Paths are given
+        // in full, so nothing else depends on this folder
+        cwd: "/",
         // A path that vanished or changed while it was being read is
         // only a warning to tar, which leaves the entry out of an
         // archive that still completes — the stream fails instead, as

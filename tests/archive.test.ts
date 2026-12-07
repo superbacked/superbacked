@@ -1,9 +1,11 @@
 import assert from "assert"
 import {
+  link as hardLink,
   mkdir,
   mkdtemp,
   readFile,
   readlink,
+  stat,
   symlink,
   writeFile,
 } from "fs/promises"
@@ -135,6 +137,43 @@ suite("archive", () => {
       await readFile(join(restored, "nested", "toParentFile"), "utf-8"),
       "file content"
     )
+  })
+
+  test("restores a file with two names from any working directory", async () => {
+    // tar names the target of a hard link from its working directory —
+    // left to the folder the process runs in, a link to a file under
+    // that folder names a path restoration never creates
+    const { directory, folder } = await createSource()
+    await hardLink(
+      join(folder, "file.txt"),
+      join(folder, "nested", "linked.txt")
+    )
+    const workingDirectory = process.cwd()
+    process.chdir(directory)
+    let archive: Buffer[]
+    try {
+      archive = (await createTarStream([folder]).toArray()) as Buffer[]
+    } finally {
+      process.chdir(workingDirectory)
+    }
+    const outputDir = await mkdtemp(
+      join(tmpdir(), "superbacked-test-restored-")
+    )
+    const { extractor } = await createTarExtractor(outputDir)
+    await extractor(
+      (async function* () {
+        for (const chunk of archive) {
+          yield chunk
+        }
+      })()
+    )
+    const restored = join(outputDir, folder)
+    assert.strictEqual(
+      await readFile(join(restored, "nested", "linked.txt"), "utf-8"),
+      "file content"
+    )
+    // Still one file under two names, as it was
+    assert.strictEqual((await stat(join(restored, "file.txt"))).nlink, 2)
   })
 
   test("fails to create archive when a file is missing", async () => {
