@@ -45,8 +45,15 @@ const isLayerKey = (event: Event): boolean => {
 // last is the one on top
 const escapeHandlers: { handle: () => void }[] = []
 
+// A key held down repeats, and each repeat would dismiss the next thing
+// under the one the press dismissed — a modal, then the files gathered
+// behind it. One press is one dismissal, however long it is held
 window.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || isLayerKey(event) === true) {
+  if (
+    event.key !== "Escape" ||
+    event.repeat === true ||
+    isLayerKey(event) === true
+  ) {
     return
   }
   escapeHandlers[escapeHandlers.length - 1]?.handle()

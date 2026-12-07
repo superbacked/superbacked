@@ -1021,6 +1021,31 @@ export type HandlePayload = (
   payload: Payload | LegacyPayload
 ) => Promise<boolean>
 
+// What a scanned code holds, when it is a block — any QR code can be
+// scanned or dropped, and only a block is worth a passphrase. Legacy
+// payloads carry iv and headers as well; salt and data are what every
+// payload shares
+const parsePayload = (code: string): null | Payload | LegacyPayload => {
+  try {
+    const payload: unknown = JSON.parse(code)
+    if (
+      payload !== null &&
+      typeof payload === "object" &&
+      "salt" in payload &&
+      typeof payload.salt === "string" &&
+      payload.salt !== "" &&
+      "data" in payload &&
+      typeof payload.data === "string" &&
+      payload.data !== ""
+    ) {
+      return payload as Payload | LegacyPayload
+    }
+  } catch {
+    // Not JSON, so not a block
+  }
+  return null
+}
+
 interface RestoreProps {
   exportMode?: boolean
   handlePayload?: HandlePayload
@@ -1213,17 +1238,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       }
       return
     }
-    let payload: Payload | LegacyPayload
-    try {
-      payload = JSON.parse(code)
-      // Legacy payloads carry iv and headers as well — salt and data are
-      // what every payload shares
-      if (!payload.salt || !payload.data) {
-        // Payload not Superbacked-compatible
-        return
-      }
-    } catch {
-      // Payload not valid JSON
+    const payload = parsePayload(code)
+    if (payload === null) {
       return
     }
     if (props.exportMode === true && props.handlePayload) {
@@ -1618,6 +1634,14 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         <Scanner
           ref={scannerRef}
           handleCode={(code) => {
+            // A code that is not a block is passed over before
+            // anything is asked — a passphrase could unlock nothing.
+            // The scanner lets go of the image it took of it, and a
+            // camera goes on looking for one that is
+            if (parsePayload(code) === null) {
+              scannerRef.current?.clear()
+              return
+            }
             codeRef.current = code
             scannerRef.current?.beep()
             scannerRef.current?.stop()
@@ -1669,7 +1693,13 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
                 : undefined
             setPassphraseError(null)
             setIsUnlocking(true)
-            await compute()
+            // Whatever way the attempt ends — the modal cannot be
+            // closed while it says it is unlocking
+            try {
+              await compute()
+            } finally {
+              setIsUnlocking(false)
+            }
           }}
           isUnlocking={isUnlocking}
         />
