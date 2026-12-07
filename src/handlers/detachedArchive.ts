@@ -219,6 +219,10 @@ export async function createDetachedArchives(
   }
 }
 
+// The archive itself failed, as opposed to reading or writing it (see
+// verificationFailed below)
+class VerificationError extends Error {}
+
 export type RestoreDetachedArchiveResult =
   | {
       error: string
@@ -227,6 +231,13 @@ export type RestoreDetachedArchiveResult =
       // implement — the keys are correct, so the error must never read
       // as corruption
       unsupportedVersion?: boolean
+      // Present when the archive itself is what failed — damaged,
+      // tampered with or bound to other block content — rather than
+      // reading it or writing what it holds. Verification comes after
+      // extraction, so what was restored is there and not to be trusted
+      // (see the restoration sections of
+      // docs/technical-documentation/detached-archive.md)
+      verificationFailed?: boolean
     }
   | { files: RestoredFilePath[]; success: true }
 
@@ -262,28 +273,49 @@ export async function restoreDetachedArchive(
     )
     if (version !== null && version !== schemeVersion) {
       throw new UnsupportedVersionError(
-        "Detached archive requires a newer version of Superbacked"
+        "Restoring detached archive requires a newer version of Superbacked"
       )
     }
     let files: RestoredFilePath[]
-    if (version === schemeVersion) {
-      files = await restoreDetachedArchiveUtility(
-        filePath,
-        outputDir,
-        keys.encryptionKey,
-        keys.hmacKey,
-        blockContentBuffer,
-        signal
-      )
-    } else {
-      const legacyKeys = deriveLegacyDetachedArchiveKeys(masterKey)
-      files = await restoreLegacyDetachedArchive(
-        filePath,
-        outputDir,
-        legacyKeys.encryptionKey,
-        legacyKeys.hmacKey,
-        blockContentBuffer,
-        signal
+    try {
+      if (version === schemeVersion) {
+        files = await restoreDetachedArchiveUtility(
+          filePath,
+          outputDir,
+          keys.encryptionKey,
+          keys.hmacKey,
+          blockContentBuffer,
+          signal
+        )
+      } else {
+        const legacyKeys = deriveLegacyDetachedArchiveKeys(masterKey)
+        files = await restoreLegacyDetachedArchive(
+          filePath,
+          outputDir,
+          legacyKeys.encryptionKey,
+          legacyKeys.hmacKey,
+          blockContentBuffer,
+          signal
+        )
+      }
+    } catch (error) {
+      // What stopped the restoration tells an archive that failed from
+      // one that could not be read or written, as it does for standalone
+      // archives (see restoreStandaloneArchive in
+      // src/utilities/core/standaloneArchive.ts): a stopped run and an
+      // unsupported version are neither, a failure of the file system
+      // carries a syscall, and anything else is the archive — the tar
+      // parser or the cipher refusing what it was given, or the HMAC
+      // not matching
+      if (
+        signal?.aborted === true ||
+        error instanceof UnsupportedVersionError ||
+        (error instanceof Error && "syscall" in error)
+      ) {
+        throw error
+      }
+      throw new VerificationError(
+        error instanceof Error ? error.message : "Could not restore archive"
       )
     }
     return {
@@ -297,6 +329,7 @@ export async function restoreDetachedArchive(
       success: false,
       unsupportedVersion:
         error instanceof UnsupportedVersionError ? true : undefined,
+      verificationFailed: error instanceof VerificationError ? true : undefined,
     }
   }
 }

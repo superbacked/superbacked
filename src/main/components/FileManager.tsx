@@ -64,7 +64,7 @@ type FileManagerErrorMessage =
       | "components.fileManager.couldNotHandleDroppedFiles"
       | "components.fileManager.couldNotCreateArchive"
       | "components.fileManager.couldNotRestoreArchive"
-      | "components.fileManager.archiveRequiresNewerVersion"
+      | "components.fileManager.restoringArchiveRequiresNewerVersion"
       | "components.fileManager.wrongPassphraseOrCorruptedArchive"
       | "components.fileManager.wrongPassphraseYubiKeyOrCorruptedArchive"
       | "components.fileManager.archiveBoundToBlockOrBlockset"
@@ -395,7 +395,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             result.yubikeyErrorCode !== undefined
               ? yubikeyErrorMessage(result.yubikeyErrorCode)
               : result.unsupportedVersion === true
-                ? "components.fileManager.archiveRequiresNewerVersion"
+                ? "components.fileManager.restoringArchiveRequiresNewerVersion"
                 : result.authenticationFailed
                   ? slot === undefined
                     ? "components.fileManager.wrongPassphraseOrCorruptedArchive"
@@ -419,8 +419,8 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
         // asking for a passphrase, as no passphrase restores it —
         // recognized by filename (see
         // src/shared/utilities/detachedArchiveFilename.ts). Alongside
-        // other files, or once an archive is being put together, it is
-        // one more file to archive
+        // other files, or added to files already held, it is one more
+        // file to archive
         if (
           mode === "standalone" &&
           selectedFiles.length === 0 &&

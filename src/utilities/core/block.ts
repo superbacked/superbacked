@@ -104,6 +104,14 @@ export const encodeBlockContent = (
   )
 }
 
+// A master key as block content carries it — 32 bytes in canonical
+// base64, which a field of that name in a secret someone typed (a
+// credential pair, say) will not be
+const isMasterKey = (value: string): boolean => {
+  const decoded = Buffer.from(value, "base64")
+  return decoded.length === 32 && decoded.toString("base64") === value
+}
+
 /**
  * Decode block content into the secret and, when present, the detached
  * archive master key — any other content is the secret itself, JSON or
@@ -121,7 +129,8 @@ export const decodeBlockContent = (
   try {
     const parsed: unknown = JSON.parse(blockContent)
     // Content is JSON only in the shapes the encoder writes — one so
-    // far: a secret bound to a master key, never a secret on its own.
+    // far: a secret bound to a master key (32 bytes, base64-encoded, as
+    // every version has generated it), never a secret on its own.
     // Anything else is a secret that happens to be JSON and is returned
     // whole, never partly unwrapped. A shape added later is recognized
     // here by what marks it, alongside this one — block content has no
@@ -133,7 +142,8 @@ export const decodeBlockContent = (
       "secret" in parsed &&
       typeof parsed.secret === "string" &&
       "masterKey" in parsed &&
-      typeof parsed.masterKey === "string"
+      typeof parsed.masterKey === "string" &&
+      isMasterKey(parsed.masterKey) === true
     ) {
       return {
         archiveOnly:
@@ -299,7 +309,7 @@ const decodeVersionedMessage = (plaintext: Buffer): Buffer => {
   }
   if (decoded.version !== schemeVersion) {
     throw new UnsupportedVersionError(
-      "Block requires a newer version of Superbacked"
+      "Restoring block requires a newer version of Superbacked"
     )
   }
   return decoded.message

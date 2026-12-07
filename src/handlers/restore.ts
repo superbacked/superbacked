@@ -81,8 +81,8 @@ export type Result =
     }
   | {
       // Present when the block was created for its detached archive
-      // alone — the message is then a stand-in, not a secret to show
-      // (see archiveOnlySecret in src/utilities/core/block.ts)
+      // alone — the message is then a stand-in or empty, not a secret
+      // to show (see archiveOnlySecret in src/utilities/core/block.ts)
       archiveOnly?: boolean
       // Present when the block content carries a master key — what the
       // renderer needs to prompt for the paired detached archive (see
@@ -93,8 +93,8 @@ export type Result =
     }
 
 // Unwrap the block content into the secret and, when a master key is
-// present, the detached archive description — plain (non-JSON) messages
-// are the secret itself
+// present, the detached archive description — any other message is the
+// secret itself, JSON or not (see decodeBlockContent)
 const assembleSuccess = (
   blockContent: string,
   legacy: boolean

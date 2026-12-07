@@ -1109,7 +1109,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   const [showScanNextBlockBadge, setShowScanNextBlockBadge] = useState(false)
   const [secret, setSecret] = useState<null | string>(null)
   // A block created for its detached archive alone — what it carries as
-  // its secret is a stand-in, so the view offers the archive in place
+  // its secret is a stand-in or nothing, so the view offers the archive
+  // in place
   // of showing or copying a secret (see archiveOnlySecret in
   // src/utilities/core/block.ts)
   const [archiveOnly, setArchiveOnly] = useState(false)
@@ -1156,15 +1157,25 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     "common.stop"
   )
   // Why the archive was not restored, said in red under the view’s
-  // buttons like a form’s error — it describes the last attempt, so it
-  // goes as the next one starts
-  const [archiveError, setArchiveError] = useState<
-    | null
-    | "routes.restore.archiveRequiresNewerVersion"
-    | "routes.restore.couldNotRestoreArchive"
-    | "routes.restore.fileNotAnArchive"
-    | "routes.restore.fileNotExpectedArchive"
-  >(null)
+  // buttons like a form’s error — a file refused and a restoration
+  // that failed alike, so there is one place to look. It describes the
+  // last attempt: it stays until the next one starts, where a modal
+  // would be gone once closed, and each attempt’s error is an element
+  // of its own, so the same error twice is said twice. A restoration
+  // that fails has already written what it extracted, which is to be
+  // deleted (see the restoration sections of
+  // docs/technical-documentation/detached-archive.md) — the error is
+  // scrolled into view as it shows, so a long secret cannot hide it
+  const [archiveError, setArchiveError] = useState<null | {
+    attempt: number
+    message:
+      | "routes.restore.archiveFailedVerification"
+      | "routes.restore.couldNotRestoreArchive"
+      | "routes.restore.fileNotAnArchive"
+      | "routes.restore.fileNotExpectedArchive"
+      | "routes.restore.restoringArchiveRequiresNewerVersion"
+  }>(null)
+  const archiveAttemptRef = useRef(0)
   useEffect(() => {
     return () => {
       window.api.invoke.restoreReset()
@@ -1230,7 +1241,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         setShowScanNextBlockBadge(false)
         setPassphraseError(
           result.unsupportedVersion === true
-            ? "routes.restore.blockRequiresNewerVersion"
+            ? "routes.restore.restoringBlockRequiresNewerVersion"
             : yubikeySlotRef.current === undefined
               ? "routes.restore.couldNotUnlockBlock"
               : "routes.restore.couldNotUnlockBlockYubiKey"
@@ -1262,6 +1273,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       if (detachedArchive === null || isRestoringDetachedArchive === true) {
         return
       }
+      archiveAttemptRef.current += 1
+      const attempt = archiveAttemptRef.current
       setArchiveError(null)
       // Any other file is refused out loud — one that is no archive,
       // or an archive that is not this block’s (renamed, a copy,
@@ -1269,11 +1282,17 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       // would otherwise be taken in silence, as if nothing had been
       // dropped or chosen
       if (name.endsWith(".superbacked") === false) {
-        setArchiveError("routes.restore.fileNotAnArchive")
+        setArchiveError({
+          attempt: attempt,
+          message: "routes.restore.fileNotAnArchive",
+        })
         return
       }
       if (name.replace(/\.superbacked$/, "") !== detachedArchive.filename) {
-        setArchiveError("routes.restore.fileNotExpectedArchive")
+        setArchiveError({
+          attempt: attempt,
+          message: "routes.restore.fileNotExpectedArchive",
+        })
         return
       }
       const saveDialogReturnValue = await window.api.invoke.chooseDirectory(
@@ -1294,11 +1313,17 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           detachedArchive.blockContent
         )
         if (result.success === false && result.error) {
-          setArchiveError(
-            result.unsupportedVersion === true
-              ? "routes.restore.archiveRequiresNewerVersion"
-              : "routes.restore.couldNotRestoreArchive"
-          )
+          setArchiveError({
+            attempt: attempt,
+            // An archive that failed verification has been extracted
+            // by then — said apart, as what it left is to be deleted
+            message:
+              result.unsupportedVersion === true
+                ? "routes.restore.restoringArchiveRequiresNewerVersion"
+                : result.verificationFailed === true
+                  ? "routes.restore.archiveFailedVerification"
+                  : "routes.restore.couldNotRestoreArchive",
+          })
         } else if (result.success) {
           showNotificationWithButton({
             message: t("routes.restore.archiveRestored"),
@@ -1309,7 +1334,10 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           })
         }
       } catch {
-        setArchiveError("routes.restore.couldNotRestoreArchive")
+        setArchiveError({
+          attempt: attempt,
+          message: "routes.restore.couldNotRestoreArchive",
+        })
       } finally {
         setIsRestoringDetachedArchive(false)
       }
@@ -1334,8 +1362,19 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         {detachedArchive === null ? null : (
           <Fragment>
             <Dropzone
+              // Not while an archive is being restored — a second
+              // restoration would stop the first, so none is taken
+              active={isRestoringDetachedArchive === false}
               onDrop={async (files: FileWithPath[]) => {
-                const file = files[0]
+                // Of several files, the archive the block points at is
+                // the one taken — else the first, to say why not
+                const file =
+                  files.find((droppedFile) => {
+                    return (
+                      droppedFile.name ===
+                      `${detachedArchive.filename}.superbacked`
+                    )
+                  }) ?? files[0]
                 if (file) {
                   await restoreArchive(
                     file.name,
@@ -1366,8 +1405,16 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       archiveError === null ? null : (
         <Fragment>
           <Space h="md" />
-          <Text c="red" role="alert" size="sm">
-            {t(archiveError)}
+          <Text
+            c="red"
+            key={archiveError.attempt}
+            ref={(element: null | HTMLElement) => {
+              element?.scrollIntoView({ block: "nearest" })
+            }}
+            role="alert"
+            size="sm"
+          >
+            {t(archiveError.message)}
           </Text>
         </Fragment>
       )

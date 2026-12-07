@@ -96,10 +96,7 @@ suite("cliValidators", () => {
         rejectDetachedArchive(
           "/tmp/0123456789abcdef0123456789abcdef.superbacked"
         ),
-      {
-        message:
-          "Archive is bound to block or blockset — restore block or blockset first",
-      }
+      { message: "Archive is bound to block or blockset" }
     )
   })
 })

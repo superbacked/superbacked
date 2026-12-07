@@ -48,7 +48,7 @@ export const decodeBlocksetShare = (message: Buffer): Buffer => {
   }
   if (version !== schemeVersion) {
     throw new UnsupportedVersionError(
-      "Blockset requires a newer version of Superbacked"
+      "Restoring blockset requires a newer version of Superbacked"
     )
   }
   return message.subarray(1)

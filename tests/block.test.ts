@@ -307,6 +307,18 @@ suite("block", () => {
       '{"key":"AKIA","secret":"abc"}',
       '{"secret":"abc","masterKey":123}',
       '{"secret":"abc","archiveOnly":true}',
+      // A master key is 32 bytes in canonical base64 — a field of that
+      // name holding anything else is part of a typed secret
+      '{"secret":"abc","masterKey":"xyz"}',
+      '{"secret":"abc","masterKey":""}',
+      `{"secret":"abc","masterKey":"${Buffer.alloc(31, 5).toString("base64")}"}`,
+      `{"secret":"abc","masterKey":"${Buffer.alloc(32, 5).toString("base64")} "}`,
+      '{"secret":{"nested":"abc"},"masterKey":"xyz"}',
+      // JSON that is no object at all
+      "123",
+      "null",
+      "[]",
+      '"abc"',
     ]) {
       assert.deepStrictEqual(decodeBlockContent(typedSecret), {
         archiveOnly: false,
@@ -314,5 +326,15 @@ suite("block", () => {
         secret: typedSecret,
       })
     }
+  })
+
+  test("decodes empty secret bound to master key without declaration", () => {
+    // Not something the app writes, but not archive-only either — the
+    // declaration is what says so
+    const masterKey = Buffer.alloc(32, 5).toString("base64")
+    assert.deepStrictEqual(
+      decodeBlockContent(JSON.stringify({ secret: "", masterKey: masterKey })),
+      { archiveOnly: false, masterKey: masterKey, secret: "" }
+    )
   })
 })

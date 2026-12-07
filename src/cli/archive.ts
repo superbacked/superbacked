@@ -64,16 +64,42 @@ const printTouchNotice = (): void => {
   console.error(localeText("common.touchYubiKey"))
 }
 
-// YubiKey failures travel through handler results as codes — rethrown as
-// YubiKeyError so errorText resolves them like directly-thrown ones
-const resultError = (result: {
-  error: string
-  yubikeyErrorCode?: YubiKeyError["code"]
-}): Error => {
-  if (result.yubikeyErrorCode === undefined) {
-    return new Error(result.error)
+// Handler results say what failed in a form each surface words for
+// itself — the app from its locale, and so here, from the same strings
+// (see src/cli/utilities/localeText.ts), so the two cannot drift.
+// YubiKey failures travel as codes, rethrown as YubiKeyError so
+// errorText resolves them like directly-thrown ones; an archive from a
+// newer version and a failed authentication travel as flags, worded as
+// the start screen words them (see restoreArchive in
+// src/main/components/FileManager.tsx). Anything else keeps the
+// handler’s own message, which names what went wrong
+const resultError = (
+  result: {
+    authenticationFailed?: boolean
+    error: string
+    unsupportedVersion?: boolean
+    yubikeyErrorCode?: YubiKeyError["code"]
+  },
+  yubikey = false
+): Error => {
+  if (result.yubikeyErrorCode !== undefined) {
+    return new YubiKeyError(result.yubikeyErrorCode, result.error)
   }
-  return new YubiKeyError(result.yubikeyErrorCode, result.error)
+  if (result.unsupportedVersion === true) {
+    return new Error(
+      localeText("components.fileManager.restoringArchiveRequiresNewerVersion")
+    )
+  }
+  if (result.authenticationFailed === true) {
+    return new Error(
+      localeText(
+        yubikey === true
+          ? "components.fileManager.wrongPassphraseYubiKeyOrCorruptedArchive"
+          : "components.fileManager.wrongPassphraseOrCorruptedArchive"
+      )
+    )
+  }
+  return new Error(result.error)
 }
 
 export const createArchiveAction = async (
@@ -185,7 +211,7 @@ export const restoreArchiveAction = async (
       printTouchNotice
     )
     if (result.success === false) {
-      throw resultError(result)
+      throw resultError(result, options.yubikey === true)
     }
     process.stdout.write(`${destination}\n`)
     process.exit(0)

@@ -50,7 +50,7 @@ The master key is embedded as block content — JSON binding the secret and the 
 }
 ```
 
-Content of any other shape is the secret itself — a secret that happens to be JSON is never partly unwrapped.
+The master key is 32 bytes in canonical base64. Content of any other shape is the secret itself — a secret that happens to be JSON, even with fields of the same names, is never partly unwrapped.
 
 A secret left empty makes the block archive-only. The block content then declares it and carries a fixed text as its secret:
 
@@ -179,4 +179,4 @@ With the app in restore mode:
 4. Drag and drop or choose the detached archive with the filename matching the derived filename — for an archive-only block, “Choose and restore archive…” does the same.
 5. Choose where to save the detached archive content.
 6. The app probes the archive — restoring through the current scheme on a match and falling back to the [legacy scheme](legacy/detached-archive.md) when no probe matches — then decrypts and saves the content.
-7. The app verifies the HMAC binding the detached archive to the block content and reports success only when it matches.
+7. The app verifies the HMAC binding the detached archive to the block content and reports success only when it matches — an archive that fails is reported as “Archive failed verification — delete restored files”.

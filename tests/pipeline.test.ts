@@ -403,6 +403,17 @@ suite("detachedArchivePipeline", () => {
     )
     assert.ok(altered.success === false)
     assert.strictEqual(altered.unsupportedVersion, undefined)
+    // It is the archive that failed, not reading or writing it — what
+    // was extracted is there and not to be trusted
+    assert.strictEqual(altered.verificationFailed, true)
+    // An archive that cannot be read fails as the file system’s
+    const missing = await restoreDetachedArchive(
+      join(outputDir, "missing.superbacked"),
+      outputDir,
+      blockContent
+    )
+    assert.ok(missing.success === false)
+    assert.strictEqual(missing.verificationFailed, undefined)
   })
 
   // The probe → legacy fallback is pinned against the real legacy

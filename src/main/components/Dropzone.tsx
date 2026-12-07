@@ -5,7 +5,7 @@ import {
 } from "@mantine/dropzone"
 import { FunctionComponent } from "react"
 
-import { useModalOpened } from "@/src/main/components/Modal"
+import { isModalOpened, useModalOpened } from "@/src/main/components/Modal"
 import { useLaunchTermsAccepted } from "@/src/main/utilities/cover"
 
 export type FileWithPath = MantineFileWithPath
@@ -29,6 +29,14 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
     <MantineDropzone.FullScreen
       {...props}
       active={props.active !== false && modalOpened === false}
+      // Asked again as files land — a modal that opened while they
+      // were being dragged leaves the overlay showing, as it only
+      // stops following drags once it is off
+      onDrop={(files) => {
+        if (isModalOpened() === false) {
+          props.onDrop(files)
+        }
+      }}
       // The overlay is in the page at all times, invisible until a file
       // is dragged over the window — left to its defaults it is also a
       // tab stop, where focus vanishes and Enter opens a file dialog.

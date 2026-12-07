@@ -345,20 +345,26 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     selectedPrinter ??
     ""
   const [isPrinting, setIsPrinting] = useState(false)
+  // What goes wrong printing is said in a modal — the preview has no
+  // form to say it in
   const [error, setError] = useState<null | ErrorState<
-    | "routes.create.couldNotCreateArchive"
-    | "routes.create.couldNotCreateBlock"
-    | "routes.create.couldNotCreateBlockset"
     | "routes.create.pleaseConnectPrinter"
     | "routes.create.printerCommunicationFailed"
     | "routes.create.printerDoesNotSupportPaperSize"
   >>(null)
-  // Recoverable hardware states surface inline beside the YubiKey controls
-  // (matching the archive modals) — the heads-up modal is reserved for
-  // unexpected failures
+  // What stops a creation is said in red above the create button, like
+  // a form’s error (matching the archive modals and the restore view) —
+  // a YubiKey state to put right and a creation that failed alike
   const [yubikeyError, setYubikeyError] = useState<null | YubiKeyErrorMessage>(
     null
   )
+  const [creationError, setCreationError] = useState<null | {
+    count?: number
+    message:
+      | "routes.create.couldNotCreateArchive"
+      | "routes.create.couldNotCreateBlock"
+      | "routes.create.couldNotCreateBlockset"
+  }>(null)
   const [qrs, setQrs] = useState<Qr[]>(initialQrs)
   // Whether the blocks showing exist outside this view — blocks handed
   // in do (they were scanned from one), blocks created here only once
@@ -451,6 +457,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       // An error describes the attempt that raised it — editing the form
       // starts another, so it goes, like a field’s own error does
       setYubikeyError(null)
+      setCreationError(null)
       if (
         values.secrets.length !== previous.secrets.length ||
         values.secrets.some(
@@ -813,6 +820,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         // cannot render, as the step also requires isCreating
         setTouchAwaited(false)
         setYubikeyError(null)
+        setCreationError(null)
         // Define defaults
         let isBlockset = false,
           number = 3,
@@ -900,7 +908,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           if (result.yubikeyErrorCode !== undefined) {
             setYubikeyError(yubikeyErrorMessage(result.yubikeyErrorCode))
           } else {
-            setError({
+            setCreationError({
               message: isBlockset
                 ? "routes.create.couldNotCreateBlockset"
                 : "routes.create.couldNotCreateBlock",
@@ -936,9 +944,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             return
           }
           if (archivesResult.success === false) {
-            setError({
-              message: "routes.create.couldNotCreateArchive",
+            setCreationError({
               count: detachedArchives.length,
+              message: "routes.create.couldNotCreateArchive",
             })
             setIsCreating(false)
             return
@@ -1671,6 +1679,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               <Fragment>
                 <Text c="red" role="alert" size="sm">
                   {t(yubikeyError)}
+                </Text>
+                <Space h="md" />
+              </Fragment>
+            ) : creationError !== null ? (
+              <Fragment>
+                <Text c="red" role="alert" size="sm">
+                  {t(creationError.message, { count: creationError.count })}
                 </Text>
                 <Space h="md" />
               </Fragment>

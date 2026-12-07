@@ -216,7 +216,7 @@ export const restoreDetachedArchive = async (
   if (version !== schemeVersion) {
     await fd.close()
     throw new UnsupportedVersionError(
-      "Detached archive requires a newer version of Superbacked"
+      "Restoring detached archive requires a newer version of Superbacked"
     )
   }
   const ivOffset = probeBlockLength

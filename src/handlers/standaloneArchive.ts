@@ -223,7 +223,7 @@ export async function restoreStandaloneArchive(
       }
       if (version !== schemeVersion) {
         throw new UnsupportedVersionError(
-          "Archive requires a newer version of Superbacked"
+          "Restoring archive requires a newer version of Superbacked"
         )
       }
       files = await restoreStandaloneArchiveUtility(
