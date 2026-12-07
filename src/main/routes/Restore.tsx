@@ -1112,7 +1112,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       })
     } else {
       showNotificationWithButton({
-        buttonLabel: t("common.choose"),
+        buttonLabel: `${t("common.choose")}…`,
         buttonOnClick: () => {
           void scannerRef.current?.chooseFile()
         },
