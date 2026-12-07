@@ -234,8 +234,9 @@ export type RestoreDetachedArchiveResult =
       // Present when the archive itself is what failed — damaged,
       // tampered with or bound to other block content — rather than
       // reading it or writing what it holds. Verification comes after
-      // extraction, so what was restored is there and not to be trusted
-      // (see the restoration sections of
+      // extraction, so whatever was restored by then — nothing, for an
+      // archive too damaged to start on — is not to be trusted (see the
+      // restoration sections of
       // docs/technical-documentation/detached-archive.md)
       verificationFailed?: boolean
     }

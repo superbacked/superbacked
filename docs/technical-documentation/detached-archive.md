@@ -179,4 +179,4 @@ With the app in restore mode:
 4. Drag and drop or choose the detached archive with the filename matching the derived filename — for an archive-only block, “Choose and restore archive…” does the same.
 5. Choose where to save the detached archive content.
 6. The app probes the archive — restoring through the current scheme on a match and falling back to the [legacy scheme](legacy/detached-archive.md) when no probe matches — then decrypts and saves the content.
-7. The app verifies the HMAC binding the detached archive to the block content and reports success only when it matches — an archive that fails is reported as “Archive failed verification — delete restored files”.
+7. The app verifies the HMAC binding the detached archive to the block content and reports success only when it matches — an archive that fails is reported as “Archive failed verification — delete restored files if applicable”.

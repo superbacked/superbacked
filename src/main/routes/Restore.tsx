@@ -29,7 +29,9 @@ import { useNavigate } from "react-router"
 
 import { LegacyPayload, Payload } from "@/src/handlers/create"
 import { DetachedArchive } from "@/src/handlers/detachedArchive"
-import ActionBadge from "@/src/main/components/ActionBadge"
+import ActionBadge, {
+  floatingActionBadgeClearance,
+} from "@/src/main/components/ActionBadge"
 import ChooseHint from "@/src/main/components/ChooseHint"
 import Dropzone from "@/src/main/components/Dropzone"
 import EscapeHint from "@/src/main/components/EscapeHint"
@@ -44,6 +46,7 @@ import PassphraseModal from "@/src/main/components/PassphraseModal"
 import QrCodeModal from "@/src/main/components/QrCodeModal"
 import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
 import { copySecretText } from "@/src/main/utilities/clipboard"
+import { useCovered } from "@/src/main/utilities/cover"
 import {
   FocusReturnTarget,
   useFocusOnShow,
@@ -1110,8 +1113,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   const [secret, setSecret] = useState<null | string>(null)
   // A block created for its detached archive alone — what it carries as
   // its secret is a stand-in or nothing, so the view offers the archive
-  // in place
-  // of showing or copying a secret (see archiveOnlySecret in
+  // in place of showing or copying a secret (see archiveOnlySecret in
   // src/utilities/core/block.ts)
   const [archiveOnly, setArchiveOnly] = useState(false)
   const [showSecret, setShowSecret] = useState(false)
@@ -1165,7 +1167,9 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   // that fails has already written what it extracted, which is to be
   // deleted (see the restoration sections of
   // docs/technical-documentation/detached-archive.md) — the error is
-  // scrolled into view as it shows, so a long secret cannot hide it
+  // scrolled into view once per attempt, after the loading cover has
+  // lifted and the focus has gone back to where it was (which scrolls
+  // to that control), so a long secret does not hide it
   const [archiveError, setArchiveError] = useState<null | {
     attempt: number
     message:
@@ -1176,6 +1180,21 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       | "routes.restore.restoringArchiveRequiresNewerVersion"
   }>(null)
   const archiveAttemptRef = useRef(0)
+  const archiveErrorRef = useRef<HTMLParagraphElement>(null)
+  const covered = useCovered()
+  useEffect(() => {
+    if (archiveError !== null && covered === false) {
+      // Animated, so the eye follows where the view went — unless the
+      // system asks for less motion
+      archiveErrorRef.current?.scrollIntoView({
+        behavior:
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches === true
+            ? "auto"
+            : "smooth",
+        block: "nearest",
+      })
+    }
+  }, [archiveError, covered])
   useEffect(() => {
     return () => {
       window.api.invoke.restoreReset()
@@ -1275,7 +1294,6 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       }
       archiveAttemptRef.current += 1
       const attempt = archiveAttemptRef.current
-      setArchiveError(null)
       // Any other file is refused out loud — one that is no archive,
       // or an archive that is not this block’s (renamed, a copy,
       // another block’s), whose expected name the badge shows. Either
@@ -1305,6 +1323,10 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       if (!outputDir) {
         return
       }
+      // The last attempt’s error goes as this one starts for good — a
+      // folder dialog that is cancelled starts nothing, and leaves a
+      // standing reminder to delete what a failed restoration wrote
+      setArchiveError(null)
       setIsRestoringDetachedArchive(true)
       try {
         const result = await window.api.invoke.restoreDetachedArchive(
@@ -1312,7 +1334,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           outputDir,
           detachedArchive.blockContent
         )
-        if (result.success === false && result.error) {
+        if (result.success === false) {
           setArchiveError({
             attempt: attempt,
             // An archive that failed verification has been extracted
@@ -1401,6 +1423,13 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         />
       </Fragment>
     )
+    // With an archive to restore, the badge is fixed over the window’s
+    // bottom edge — a secret taller than the window scrolls under it,
+    // so the view keeps its last lines and buttons clear of it
+    const archiveViewStyle =
+      detachedArchive === null
+        ? undefined
+        : { paddingBlock: floatingActionBadgeClearance }
     const archiveErrorElement =
       archiveError === null ? null : (
         <Fragment>
@@ -1408,11 +1437,12 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           <Text
             c="red"
             key={archiveError.attempt}
-            ref={(element: null | HTMLElement) => {
-              element?.scrollIntoView({ block: "nearest" })
-            }}
+            ref={archiveErrorRef}
             role="alert"
             size="sm"
+            // Scrolled into view clear of the badge fixed over the
+            // window’s bottom edge, not behind it
+            style={{ scrollMarginBottom: floatingActionBadgeClearance }}
           >
             {t(archiveError.message)}
           </Text>
@@ -1477,7 +1507,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       return (
         <Fragment>
           {archiveElements}
-          <Container ref={viewRef}>
+          <Container ref={viewRef} style={archiveViewStyle}>
             <Text
               size="sm"
               sx={{
@@ -1527,7 +1557,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       return (
         <Fragment>
           {archiveElements}
-          <Container ref={viewRef}>
+          <Container ref={viewRef} style={archiveViewStyle}>
             {archiveOnly === true ? (
               // Restoring the archive is what the view is for, so its
               // button comes first and takes the focus

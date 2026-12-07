@@ -1527,6 +1527,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             ref={fileManagerRef}
             mode="detached"
             handleFiles={(handledFiles) => {
+              // A creation that failed says so until the form changes —
+              // the files of an archive are part of the form
+              setCreationError(null)
               // The first files dropped on a secret wait for the
               // disclaimer that explains detached archives — files added
               // to an archive already bound, or removed from it,
@@ -1699,6 +1702,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               <Button
                 disabled={isCreating}
                 onClick={() => {
+                  // What stopped a creation is not carried to another
+                  // step and back
+                  setYubikeyError(null)
+                  setCreationError(null)
                   setStep("setup")
                 }}
                 // Inside the form, so taking the focus from a weak
@@ -1888,7 +1895,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         >
           <YubiKeyTouchPrompt />
         </Modal>
-        <ErrorModal error={error} onClose={() => setError(null)} />
       </Fragment>
     )
   } else {

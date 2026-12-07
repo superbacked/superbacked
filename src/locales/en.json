@@ -419,7 +419,7 @@
       "continue": "Continue"
     },
     "restore": {
-      "archiveFailedVerification": "Archive failed verification — delete restored files",
+      "archiveFailedVerification": "Archive failed verification — delete restored files if applicable",
       "archiveRestored": "Archive restored",
       "bip32RootFingerprint": "BIP32 root fingerprint",
       "bip39Mnemonic": "BIP39 mnemonic",

@@ -10,17 +10,38 @@ const InlineActionBadgeContainer = styled.div`
   justify-content: center;
 `
 
-// Above the view it floats over: a hint may hold links (see
-// src/main/components/ChooseHint.tsx), and a full-window layer of the
-// view painted over the badge would take their clicks — the frame that
-// follows it (see src/main/components/Frame.tsx) or the scanner’s
-// centered start button (see src/main/components/Scanner.tsx)
+// Where the floating badge sits above the window’s bottom edge and how
+// tall it is (Mantine’s lg badge), in pixels
+const floatingActionBadgeOffset = 30
+const floatingActionBadgeHeight = 26
+
+// What a view that scrolls leaves clear above and below its content, in
+// pixels, so nothing ends behind the floating badge at the bottom of the
+// page — the badge and a gap above it. Both sides, so content that fits
+// the window stays centered
+export const floatingActionBadgeClearance =
+  floatingActionBadgeOffset + floatingActionBadgeHeight + 16
+
+// Fixed to the window, so it stays in place while a view taller than
+// the window scrolls under it. Above the view it floats over: a hint
+// may hold links (see src/main/components/ChooseHint.tsx), and a
+// full-window layer of the view painted over the badge would take
+// their clicks — the frame that follows it (see
+// src/main/components/Frame.tsx) or the scanner’s centered start
+// button (see src/main/components/Scanner.tsx). Only the badge takes
+// clicks: the row it is centered in spans the window, and would
+// otherwise keep them from what scrolls under it beside the badge
 const FloatingActionBadgeContainer = styled(InlineActionBadgeContainer)`
-  position: absolute;
+  position: fixed;
   right: 0;
-  bottom: 30px;
+  bottom: ${floatingActionBadgeOffset}px;
   left: 0;
   z-index: 1;
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
 `
 
 type ActionBadgeProps = {

@@ -421,7 +421,7 @@
       "continue": "Continuer"
     },
     "restore": {
-      "archiveFailedVerification": "La vérification de l’archive a échoué — supprimez les fichiers restaurés",
+      "archiveFailedVerification": "La vérification de l’archive a échoué — supprimez les fichiers restaurés, le cas échéant",
       "archiveRestored": "Archive restaurée",
       "bip32RootFingerprint": "Empreinte racine BIP32",
       "bip39Mnemonic": "Mnémonique BIP39",
