@@ -1578,10 +1578,11 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             // A code that is not a block is passed over before
             // anything is asked — a passphrase could unlock nothing.
             // The scanner lets go of the image it took of it, and a
-            // camera goes on looking for one that is
+            // camera goes on looking for one that is, while a file
+            // dropped or chosen is refused by the scanner
             if (parsePayload(code) === null) {
               scannerRef.current?.clear()
-              return
+              return false
             }
             codeRef.current = code
             scannerRef.current?.beep()
@@ -1592,6 +1593,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             } else {
               setShowPassphraseModal(true)
             }
+            return true
           }}
           autoBeep={false}
           autoStop={false}

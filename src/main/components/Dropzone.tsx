@@ -10,10 +10,15 @@ import { useLaunchTermsAccepted } from "@/src/main/utilities/cover"
 
 export type FileWithPath = MantineFileWithPath
 
+// `onDrop` takes the files that pass the limits set, and `onDropAny`
+// everything dropped with what was turned away and why — a host that
+// says why a drop is refused needs only the second
 export type DropzoneProps = Omit<
   MantineDropzoneFullScreenProps,
-  "getFilesFromEvent" | "styles" | "zIndex"
->
+  "getFilesFromEvent" | "onDrop" | "onReject" | "styles" | "zIndex"
+> & {
+  onDrop?: MantineDropzoneFullScreenProps["onDrop"]
+}
 
 export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
   // Nothing is dropped before the launch terms are accepted — what a
@@ -33,7 +38,7 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
       // were being dragged leaves the overlay showing, as it only
       // stops following drags once it is off
       onDrop={(files) => {
-        if (isModalOpened() === false) {
+        if (isModalOpened() === false && props.onDrop !== undefined) {
           props.onDrop(files)
         }
       }}
@@ -54,7 +59,7 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
       // src/handlers/focusWindow.ts for what each platform makes of it)
       onDropAny={(files, fileRejections) => {
         void window.api.invoke.focusWindow()
-        if (props.onDropAny !== undefined) {
+        if (isModalOpened() === false && props.onDropAny !== undefined) {
           props.onDropAny(files, fileRejections)
         }
       }}

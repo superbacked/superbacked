@@ -146,9 +146,6 @@
       "removeFile": "Remove file"
     },
     "fileManager": {
-      "addToBlock": "Add to block",
-      "addToBlockset": "Add to blockset",
-      "addFiles": "Add files",
       "createArchive": "Create archive…",
       "addToArchive": "Add to archive",
       "showFilesAndFolders": "Show files and folders",
@@ -227,6 +224,8 @@
       "pleaseAllowScreenRecording": "Please allow screen recording",
       "couldNotRunScanner": "Could not run scanner",
       "couldNotHandleFile": "Could not handle file",
+      "fileNotABlock": "File is not a block",
+      "dropOneFileAtATime": "Drop one file at a time",
       "device": "Device",
       "selectDevice": "Select device",
       "source": "Source",

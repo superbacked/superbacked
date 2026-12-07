@@ -95,14 +95,14 @@ With the app in create mode:
 1. Select the single block backup type (blocksets are covered in the [blockset technical documentation](blockset.md)) and optionally enter a label.
 2. Enter a secret and its passphrase — and optionally enable “[Protect with YubiKey](#yubikey-second-factor)”.
 3. Optionally, enable concealed secrets under View → “Enable concealed secrets” and add them using the “Add secret” button — each with its own passphrase — up to three secrets in all, block capacity permitting.
-4. Click “Create”.
+4. Click “Create block”, then “Create” to confirm.
 5. The app encrypts the secret(s) and asks the user to print the block or save it as a JPG or PDF file.
 
 ## Restoration workflow
 
 With the app in restore mode:
 
-1. Scan a block.
+1. Scan, drag and drop or choose a block.
 2. Enter a passphrase — enabling “Protected with YubiKey” for [YubiKey-protected](#yubikey-second-factor) secrets.
 3. Click “Unlock”.
 4. The app decrypts the secret and asks whether to copy or show it. If a block belongs to a blockset, the app asks the user to scan the next block — see the [blockset technical documentation](blockset.md).

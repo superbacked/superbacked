@@ -157,7 +157,7 @@ export interface ScannerRef {
 }
 
 type ScannerProps = {
-  handleCode: (code: string, imageDataUrl?: string) => void
+  handleCode: (code: string, imageDataUrl?: string) => boolean
   autoBeep?: boolean
   autoStart?: boolean
   autoStop?: boolean
@@ -177,7 +177,7 @@ class NoDeviceError extends Error {
 /**
  * Scanner component for detecting QR codes using camera or screen recording or optional dropzone
  *
- * @param handleCode callback function that handles detected codes
+ * @param handleCode callback function that handles detected codes — returns whether it took the code: `false` passes it over, which a camera goes on from and a dropped or chosen file is refused for (as is a file holding no code)
  * @param autoBeep automatically play confirmation sound when code is detected, defaults to `true`
  * @param autoStart automatically start camera on mount, defaults to `false`
  * @param autoStop automatically stop scanning once code is detected, defaults to `true`
@@ -191,7 +191,10 @@ class NoDeviceError extends Error {
  *
  * <Scanner
  *   ref={scannerRef}
- *   handleCode={(code) => console.log(code)}
+ *   handleCode={(code) => {
+ *     console.log(code)
+ *     return true
+ *   }}
  * />
  */
 const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
@@ -232,6 +235,8 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     | "components.scanner.pleaseAllowScreenRecording"
     | "components.scanner.couldNotRunScanner"
     | "components.scanner.couldNotHandleFile"
+    | "components.scanner.fileNotABlock"
+    | "components.scanner.dropOneFileAtATime"
   >>(null)
   const [isUsingCamera, setIsUsingCamera] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
@@ -347,13 +352,21 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
           (videoRef.current !== null && mediaStreamRef.current !== null))
       ) {
         setImageDataUrl(canvas.toDataURL("image/jpeg", 100))
-        handleCodeRef.current(code)
+        const handled = handleCodeRef.current(code)
+        if (handled === false && isUsingDropzone === true) {
+          setError({ message: "components.scanner.fileNotABlock" })
+        }
         if (autoBeep) {
           void play()
         }
         if (autoStop) {
           stop()
         }
+      } else if (isUsingDropzone === true) {
+        // A camera goes on looking when a frame holds no code — a file
+        // dropped or chosen is all there is to look at, so it is
+        // refused like one whose code is passed over
+        setError({ message: "components.scanner.fileNotABlock" })
       }
       computingRef.current = false
     },
@@ -613,6 +626,10 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       if (chosenFile === null) {
         return
       }
+      if (chosenFile.data === null) {
+        setError({ message: "components.scanner.fileNotABlock" })
+        return
+      }
       setIsUsingCamera(false)
       const imageData = await fileToImageData(
         new File([new Uint8Array(chosenFile.data)], chosenFile.name, {
@@ -698,6 +715,20 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   const cancelSettings = () => {
     settingsFocusReturn.set(sourceSettingsButtonRef)
     setShowSourceSettings(false)
+  }
+  // An error of the camera or the screen recording leads to the source
+  // settings, where another source is chosen — one of a file dropped or
+  // chosen has nothing to do with them, and only closes
+  const closeError = () => {
+    if (
+      error !== null &&
+      error.message !== "components.scanner.couldNotHandleFile" &&
+      error.message !== "components.scanner.fileNotABlock" &&
+      error.message !== "components.scanner.dropOneFileAtATime"
+    ) {
+      setShowSourceSettings(true)
+    }
+    setError(null)
   }
   useEscape(
     stopOnEscape === true && showSourceSettings === true,
@@ -801,13 +832,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
             </Button>
           </Box>
         </Container>
-        <ErrorModal
-          error={error}
-          onClose={() => {
-            setError(null)
-            setShowSourceSettings(true)
-          }}
-        />
+        <ErrorModal error={error} onClose={closeError} />
       </Fragment>
     )
   } else {
@@ -823,9 +848,20 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
           active={dropzone === true && isStreaming === false}
           maxFiles={1}
           maxSize={1 * 1024 ** 2} // 1 MB
-          onDrop={async (files) => {
+          // Everything dropped, with what the limits above turned away
+          // — counted here, as several files are turned away for their
+          // number only when each passes the other limits. None of
+          // several is looked into, so they are only said to be too
+          // many, and one turned away is not a block as the app saves
+          // them
+          onDropAny={async (files, fileRejections) => {
+            if (files.length + fileRejections.length > 1) {
+              setError({ message: "components.scanner.dropOneFileAtATime" })
+              return
+            }
             const file = files[0]
             if (file === undefined) {
+              setError({ message: "components.scanner.fileNotABlock" })
               return
             }
             try {
@@ -895,13 +931,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
               : props.badge}
           </ActionBadge>
         ) : null}
-        <ErrorModal
-          error={error}
-          onClose={() => {
-            setError(null)
-            setShowSourceSettings(true)
-          }}
-        />
+        <ErrorModal error={error} onClose={closeError} />
       </div>
     )
   }

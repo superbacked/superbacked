@@ -78,14 +78,14 @@ With the app in create mode:
 1. Select a blockset subtype (2-of-3, 3-of-5 or 4-of-7) and optionally enter a label.
 2. Enter a secret and its passphrase.
 3. Optionally, enable concealed secrets under View → “Enable concealed secrets” and add them using the “Add secret” button — each with its own passphrase — up to three secrets in all, block capacity permitting.
-4. Click “Create”.
+4. Click “Create blockset”, then “Create” to confirm.
 5. The app creates the shares, assembles one block per share and asks the user to print each block or save it as a JPG or PDF file.
 
 ## Restoration workflow
 
 With the app in restore mode:
 
-1. Scan a block.
+1. Scan, drag and drop or choose a block.
 2. Enter a passphrase.
 3. Click “Unlock”.
 4. The app prompts for further blocks until the threshold is met, then reconstructs the secret and asks whether to copy or show it.

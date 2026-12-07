@@ -146,9 +146,6 @@
       "removeFile": "Retirer le fichier"
     },
     "fileManager": {
-      "addToBlock": "Ajouter au bloc",
-      "addToBlockset": "Ajouter à l’ensemble de blocs",
-      "addFiles": "Ajouter des fichiers",
       "createArchive": "Créer une archive…",
       "addToArchive": "Ajouter à une archive",
       "showFilesAndFolders": "Afficher les fichiers et les dossiers",
@@ -227,6 +224,8 @@
       "pleaseAllowScreenRecording": "Veuillez autoriser l’enregistrement de l’écran",
       "couldNotRunScanner": "Impossible d’exécuter le scanner",
       "couldNotHandleFile": "Impossible de traiter le fichier",
+      "fileNotABlock": "Le fichier n’est pas un bloc",
+      "dropOneFileAtATime": "Déposez un fichier à la fois",
       "device": "Appareil",
       "selectDevice": "Sélectionner l’appareil",
       "source": "Source",
@@ -318,7 +317,7 @@
       "secret": "Secret",
       "secretNumbered": "Secret {{number}}",
       "typeSecret": "Taper le secret…",
-      "typeSecretOptional": "Taper le secret (optionnel)…",
+      "typeSecretOptional": "Taper le secret (facultatif)…",
       "secretRequired": "Secret requis",
       "secretTooLong": "Secret trop long",
       "blockProtectedArchive": "Archive protégée par un bloc",

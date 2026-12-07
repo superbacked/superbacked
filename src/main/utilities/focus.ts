@@ -32,38 +32,40 @@ import { useCovered } from "@/src/main/utilities/cover"
 //   as long as the user has not moved it
 //
 // Whether it shows follows how the app is being used. With the keyboard
-// the focused control is outlined, as ever. With the pointer a field
-// the app focused takes the caret without the outline, so nothing looks
-// chosen that was not — until a key is pressed, as the keyboard then
-// acts on that field and it has to show, text goes into it, or the
-// field or a control of its own is clicked. A field the user asked for
-// (the one at fault, the one a button of its own acts on) shows its
-// outline from the start. Leaving the field ends this, as there is then
-// no focus to show — but not leaving the window, which gives the focus
-// back to it.
-// Buttons need no help: the browser already outlines them for the
-// keyboard only.
+// the focused control is outlined, as ever. With the pointer a control
+// the app focused takes the focus (a field, the caret) without the
+// outline, so nothing looks chosen that was not — until a key is
+// pressed, as the keyboard then acts on that control and it has to
+// show, text goes into it, or the field or a control of its own is
+// clicked. A field the user asked for (the one at fault, the one a
+// button of its own acts on) shows its outline from the start. Leaving
+// the control ends this, as there is then no focus to show — but not
+// leaving the window, which gives the focus back to it.
+// Buttons are covered too: the browser outlines them for the keyboard
+// only, but takes a drop for no use of the pointer, and outlines the
+// button the focus goes to from a field.
 
 // Whether the last thing used was the keyboard. Keys held for a
 // shortcut do not count, as they act on the app, not on a control
 let keyboardUsed = false
 
-// The field focused without its outline, if any
-let quietField: null | HTMLElement = null
+// The control focused without its outline, if any
+let quietControl: null | HTMLElement = null
 
 const showOutline = (): void => {
-  if (quietField !== null) {
-    quietField.removeAttribute("data-quiet-focus")
-    quietField = null
+  if (quietControl !== null) {
+    quietControl.removeAttribute("data-quiet-focus")
+    quietControl = null
   }
 }
 
-// The field is quiet for as long as it keeps the focus. Focus leaving
-// the window (switching apps) is not the field losing it: the field has
-// it again when the window does. The listener stays on a field once
-// added (adding it again does nothing) and only acts for the quiet one
-const handleFieldBlur = (event: FocusEvent): void => {
-  if (event.currentTarget !== quietField || document.hasFocus() === false) {
+// The control is quiet for as long as it keeps the focus. Focus leaving
+// the window (switching apps) is not the control losing it: the control
+// has it again when the window does. The listener stays on a control
+// once added (adding it again does nothing) and only acts for the quiet
+// one
+const handleQuietBlur = (event: FocusEvent): void => {
+  if (event.currentTarget !== quietControl || document.hasFocus() === false) {
     return
   }
   showOutline()
@@ -93,9 +95,20 @@ window.addEventListener(
 window.addEventListener(
   "input",
   (event) => {
-    if (event.target === quietField) {
+    if (event.target === quietControl) {
       showOutline()
     }
+  },
+  true
+)
+
+// Files dropped on the window are the pointer in use, whatever was used
+// before them — no button is pressed in the window as they are dragged
+// in from another one
+window.addEventListener(
+  "drop",
+  () => {
+    keyboardUsed = false
   },
   true
 )
@@ -110,8 +123,9 @@ window.addEventListener(
     // either takes the focus from it, which ends the quiet too, or
     // leaves it as it is (the title bar, a button that keeps the focus
     // in place)
-    if (quietField !== null && event.target instanceof Node) {
-      const field = quietField.closest(".mantine-Input-wrapper") ?? quietField
+    if (quietControl !== null && event.target instanceof Node) {
+      const field =
+        quietControl.closest(".mantine-Input-wrapper") ?? quietControl
       if (field.contains(event.target) === true) {
         showOutline()
       }
@@ -185,15 +199,15 @@ const firstFieldToFill = (container: HTMLElement): null | HTMLElement => {
   return null
 }
 
-// Focus a control the way the app is being used: a field takes the
-// caret without the outline while the pointer is in use (see
-// src/main/App.tsx for the style the attribute switches)
+// Focus a control the way the app is being used: it takes the focus
+// without the outline while the pointer is in use (see src/main/App.tsx
+// for the styles the attribute switches)
 const focusControl = (element: HTMLElement): void => {
   showOutline()
-  if (keyboardUsed === false && isField(element) === true) {
+  if (keyboardUsed === false) {
     element.setAttribute("data-quiet-focus", "")
-    element.addEventListener("blur", handleFieldBlur)
-    quietField = element
+    element.addEventListener("blur", handleQuietBlur)
+    quietControl = element
   }
   element.focus()
 }
@@ -300,7 +314,7 @@ const stopParkWatch = (): void => {
 }
 
 // Focus leaving the window is not the focus leaving where it is parked
-// (see handleFieldBlur)
+// (see handleQuietBlur)
 function handleParkBlur(): void {
   if (document.hasFocus() === true) {
     stopParkWatch()
@@ -377,10 +391,13 @@ export const focusModalContent = (park: HTMLElement): void => {
     return
   }
   if (firstShown(body, controls) === null) {
-    park
-      .closest(".mantine-Modal-content")
-      ?.querySelector<HTMLElement>(".mantine-Modal-close")
-      ?.focus()
+    const closeButton =
+      park
+        .closest(".mantine-Modal-content")
+        ?.querySelector<HTMLElement>(".mantine-Modal-close") ?? null
+    if (closeButton !== null) {
+      focusControl(closeButton)
+    }
     return
   }
   focusContent(body)

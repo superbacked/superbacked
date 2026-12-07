@@ -27,9 +27,11 @@ export interface ChosenFile {
 }
 
 // A block saved as a file, read whole — the renderer decodes it like a
-// dropped one (see src/main/utilities/fileToImageData.ts)
+// dropped one (see src/main/utilities/fileToImageData.ts). A file of
+// another type or over the largest size is not read, and has no data —
+// not a block as the app saves them, refused as a dropped one is
 export interface ChosenBlockFile {
-  data: Uint8Array
+  data: null | Uint8Array
   name: string
   type: string
 }
@@ -109,7 +111,11 @@ export const chooseBlockFile = async (): Promise<null | ChosenBlockFile> => {
   const type = blockFileTypes[extname(filePath).toLowerCase()]
   const stats = await stat(filePath)
   if (type === undefined || stats.size > maxBlockFileSize) {
-    throw new Error("Could not handle file")
+    return {
+      data: null,
+      name: basename(filePath),
+      type: type ?? "",
+    }
   }
   return {
     data: await readFile(filePath),

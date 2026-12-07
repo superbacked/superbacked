@@ -138,13 +138,12 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     // The file list opens two ways: asked for, and on its own as files
     // are added, to show what the archive now holds. Either way it takes
     // the focus and keeps Tab within itself like a modal, so Escape
-    // closes it — asked for, the focus goes to its first button, and on
-    // its own to the list as a whole, so nothing pressed next removes a
-    // file. A list opened by a drop takes the focus once the window has
-    // it (see src/main/utilities/windowFocus.ts), and the focus goes
-    // back to where it was as the list closes unless it has moved on
-    // (see usePopoverFocusReturn in src/main/utilities/focus.ts)
-    const [popoverOpenedByAdd, setPopoverOpenedByAdd] = useState(false)
+    // closes it — the focus goes to the list as a whole rather than to
+    // its first button, so nothing pressed next removes a file. A list
+    // opened by a drop takes the focus once the window has it (see
+    // src/main/utilities/windowFocus.ts), and the focus goes back to
+    // where it was as the list closes unless it has moved on (see
+    // usePopoverFocusReturn in src/main/utilities/focus.ts)
     const popoverContentRef =
       usePopoverFocusReturn<HTMLDivElement>(popoverOpened)
     const popoverTrapFocus = useTrapFocusOnceWindowFocused(popoverOpened)
@@ -450,7 +449,6 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             // opens to show what the archive now holds
             showOverlay()
             if (popoverOpened === false) {
-              setPopoverOpenedByAdd(true)
               openPopover()
             }
           } else {
@@ -612,7 +610,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                   {/* The file list keeps Tab within itself while it is
                       open, like a modal — it is portaled, so left alone
                       its buttons would come last in the page’s Tab
-                      order (see popoverOpenedByAdd for where the focus
+                      order (see popoverContentRef for where the focus
                       goes as it opens and closes) */}
                   <Popover
                     onChange={closePopover}
@@ -625,10 +623,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                       <Button
                         color="dark"
                         disabled={selectedFiles.length === 0}
-                        onClick={() => {
-                          setPopoverOpenedByAdd(false)
-                          togglePopover()
-                        }}
+                        onClick={togglePopover}
                         size="xs"
                         styles={{
                           label: {
@@ -643,9 +638,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                     </Popover.Target>
                     <Popover.Dropdown>
                       <div
-                        data-autofocus={
-                          popoverOpenedByAdd === true ? true : undefined
-                        }
+                        data-autofocus
                         ref={popoverContentRef}
                         style={{ outline: "none" }}
                         tabIndex={-1}

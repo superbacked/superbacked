@@ -34,12 +34,9 @@ export const showNotificationWithButton = ({
             event.preventDefault()
           }}
           size="compact-sm"
-          styles={{
-            label: {
-              color: "var(--mantine-color-gradient-0)",
-            },
-          }}
-          variant="transparent"
+          // Set like a link in a hint, which the message beside it may
+          // hold (see src/main/components/HintLink.tsx)
+          variant="signatureTextGradient"
         >
           {buttonLabel}
         </Button>

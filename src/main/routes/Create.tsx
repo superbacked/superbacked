@@ -1,6 +1,5 @@
 import styled from "@emotion/styled"
 import {
-  Anchor,
   Box,
   Button,
   CloseButton,
@@ -45,6 +44,7 @@ import FileManager, {
   FileWithAbsolutePath,
 } from "@/src/main/components/FileManager"
 import Frame from "@/src/main/components/Frame"
+import HintLink from "@/src/main/components/HintLink"
 import {
   useLeavePrompt,
   useMenuTrigger,
@@ -263,12 +263,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     toggle: toggleDetachedArchivePopover,
   } = detachedArchivePopoverHandlers
   // The file list opens asked for or on its own as files are added, and
-  // handles the focus as the start screen’s does (see popoverOpenedByAdd
+  // handles the focus as the start screen’s does (see popoverContentRef
   // in src/main/components/FileManager.tsx)
-  const [
-    detachedArchivePopoverOpenedByAdd,
-    setDetachedArchivePopoverOpenedByAdd,
-  ] = useState(false)
   const detachedArchivePopoverContentRef =
     usePopoverFocusReturn<HTMLDivElement>(detachedArchivePopoverOpened)
   const detachedArchivePopoverTrapFocus = useTrapFocusOnceWindowFocused(
@@ -1339,40 +1335,28 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               }}
               opened={detachedArchivePopoverOpened}
               // The file list keeps Tab within itself while it is open
-              // (see detachedArchivePopoverOpenedByAdd for where the
+              // (see detachedArchivePopoverContentRef for where the
               // focus goes as it opens and closes)
               trapFocus={detachedArchivePopoverTrapFocus}
               width={"440px"}
               withArrow
             >
               <Popover.Target>
-                {/* A link like the ones in hints (see
-                    src/main/components/HintLink.tsx), so it draws the
-                    same rounded focus ring and underlines on hover */}
-                <Anchor
-                  c="inherit"
-                  component="button"
-                  fz="inherit"
+                {/* The link of a hint, so a click while a passphrase
+                    is typed opens the file list rather than the weak
+                    passphrase disclaimer (see
+                    src/main/components/HintLink.tsx) */}
+                <HintLink
                   ml="xs"
-                  onClick={() => {
-                    setDetachedArchivePopoverOpenedByAdd(false)
-                    toggleDetachedArchivePopover()
-                  }}
+                  onClick={toggleDetachedArchivePopover}
                   ref={archiveButtonRef}
-                  type="button"
                 >
-                  <Text fw="bold" inherit span variant="signatureGradient">
-                    {currentSecret.detachedArchive.filename}.superbacked
-                  </Text>
-                </Anchor>
+                  {currentSecret.detachedArchive.filename}.superbacked
+                </HintLink>
               </Popover.Target>
               <Popover.Dropdown>
                 <div
-                  data-autofocus={
-                    detachedArchivePopoverOpenedByAdd === true
-                      ? true
-                      : undefined
-                  }
+                  data-autofocus
                   ref={detachedArchivePopoverContentRef}
                   style={{ outline: "none" }}
                   tabIndex={-1}
@@ -1564,7 +1548,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 // so the file list opens to show what the archive now
                 // holds. A field being typed in gets the focus back as
                 // the list closes
-                setDetachedArchivePopoverOpenedByAdd(true)
                 openDetachedArchivePopover()
               }
               updateSecretsState(form.values, { [secretIndex]: handledFiles })
@@ -1773,6 +1756,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                     insertAtCursor(code)
                   }
                   setShowScanner(false)
+                  return true
                 }}
               />
             </ModalContainer>
@@ -2162,7 +2146,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               <Space h="xs" />
               <Button
                 fullWidth
-                disabled={!selectedPrinter || !paperSize}
+                disabled={!selectedPrinter || !paperSize || isPrinting}
                 size="sm"
                 variant="signatureTextGradient"
                 onClick={() => {
@@ -2197,6 +2181,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             every action modal: cancel then the action, at the right */}
         <Modal
           centered
+          closeButtonProps={{ disabled: isPrinting }}
+          closeOnClickOutside={isPrinting === false}
+          closeOnEscape={isPrinting === false}
           layer="task"
           onClose={cancelDetermineScale}
           opened={showDetermineScaleModal}

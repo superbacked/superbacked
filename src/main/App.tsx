@@ -646,6 +646,13 @@ const App = () => {
               .mantine-Input-input:has([data-quiet-focus]) {
               --input-bd: var(--sb-border);
             }
+            /* Any other control the app focused that way — a button, a
+               link — shows no outline until then. The browser decides
+               on its own whether to draw one, and draws it after a drop
+               or as the focus comes from a field */
+            :is(button, a, [tabindex])[data-quiet-focus]:focus-visible {
+              outline: none;
+            }
           `}
         />
         <TitleBar />

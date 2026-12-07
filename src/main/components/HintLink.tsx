@@ -1,10 +1,9 @@
-import { Anchor, Text } from "@mantine/core"
-import { FunctionComponent, ReactNode } from "react"
+import { Anchor, AnchorProps, ElementProps, Text } from "@mantine/core"
+import { forwardRef } from "react"
 
-interface HintLinkProps {
-  children?: ReactNode
-  onClick?: () => void
-}
+// Whatever else a button takes goes on to it — a margin, and what a
+// popover sets on the link it opens from
+type HintLinkProps = AnchorProps & ElementProps<"button", keyof AnchorProps>
 
 // A link inside a hint — set like the link in the launch terms (see
 // src/main/components/Disclaimer.tsx): bold, in the signature gradient
@@ -17,13 +16,14 @@ interface HintLinkProps {
 // the buttons beside the create form in src/main/routes/Create.tsx).
 // With no input to leave, the link takes the focus like any button
 // that is clicked, so Enter presses it again and Tab goes on from it
-const HintLink: FunctionComponent<HintLinkProps> = (props) => {
+const HintLink = forwardRef<HTMLButtonElement, HintLinkProps>((props, ref) => {
+  const { children, ...otherProps } = props
   return (
     <Anchor
+      {...otherProps}
       c="inherit"
       component="button"
       fz="inherit"
-      onClick={props.onClick}
       onMouseDown={(event) => {
         if (
           document.activeElement instanceof HTMLInputElement ||
@@ -32,13 +32,16 @@ const HintLink: FunctionComponent<HintLinkProps> = (props) => {
           event.preventDefault()
         }
       }}
+      ref={ref}
       type="button"
     >
       <Text fw="bold" inherit span variant="signatureGradient">
-        {props.children}
+        {children}
       </Text>
     </Anchor>
   )
-}
+})
+
+HintLink.displayName = "HintLink"
 
 export default HintLink
