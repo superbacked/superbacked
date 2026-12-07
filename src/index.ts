@@ -13,6 +13,7 @@ import { URL } from "url"
 
 import { Option as CommanderOption, program as cli } from "commander"
 
+import { createArchiveAction, restoreArchiveAction } from "@/src/cli/archive"
 import {
   deriveBitcoinWalletAction,
   parseAddresses,
@@ -23,10 +24,7 @@ import {
   parseLength,
 } from "@/src/cli/derivePassword"
 import { provisionYubikeyAction } from "@/src/cli/provisionYubikey"
-import {
-  createStandaloneArchiveAction,
-  restoreStandaloneArchiveAction,
-} from "@/src/cli/standaloneArchive"
+import { bold } from "@/src/cli/utilities/style"
 import { setLocale as setLocaleI18n } from "@/src/i18n"
 import {
   attachContextMenu,
@@ -142,45 +140,85 @@ cli.option(
   "harden key derivation (requires at least 1 GiB of memory and --paranoid to restore or derive again)"
 )
 
-cli
-  .command("create-standalone-archive")
-  .description("create standalone archive")
-  .argument("<path...>", "one or more files or directories to encrypt")
-  .requiredOption(
-    "-o, --output <archive>",
-    "archive path (.superbacked appended if absent)"
-  )
-  .option(
-    "--allow-weak-passphrase",
-    "allow weak passphrase without confirmation (dangerous)"
-  )
-  .option("-f, --force", "overwrite archive if it already exists")
-  .addOption(
-    new CommanderOption("-s, --slot <slot>", "challenge-response slot")
-      .choices(["1", "2"])
-      .default("2")
-  )
-  .option(
-    "--yubikey",
-    "protect archive with YubiKey (restoring requires a YubiKey provisioned with the same challenge-response secret)"
-  )
-  .action(createStandaloneArchiveAction)
+// Shipped as create-standalone-archive and restore-standalone-archive —
+// both names stay declared, hidden from help, so existing scripts keep
+// working. A deprecated name prints a warning first — to stderr, so the
+// path scripts read from stdout is unchanged
+const archiveCommands: {
+  create: string
+  restore: string
+  deprecated: boolean
+}[] = [
+  { create: "create-archive", restore: "restore-archive", deprecated: false },
+  {
+    create: "create-standalone-archive",
+    restore: "restore-standalone-archive",
+    deprecated: true,
+  },
+]
 
-cli
-  .command("restore-standalone-archive")
-  .description("restore standalone archive")
-  .argument("<archive>", "archive path")
-  .requiredOption(
-    "-o, --output <directory>",
-    "directory archive is extracted to"
-  )
-  .addOption(
-    new CommanderOption("-s, --slot <slot>", "challenge-response slot")
-      .choices(["1", "2"])
-      .default("2")
-  )
-  .option("--yubikey", "restore archive protected with YubiKey")
-  .action(restoreStandaloneArchiveAction)
+const warnDeprecated = (name: string, replacement: string) => {
+  return () => {
+    // A blank line separates the warning from the prompt that follows
+    console.error(
+      `${bold(`Warning: ${name} is deprecated — use ${replacement} instead`)}\n`
+    )
+  }
+}
+
+for (const command of archiveCommands) {
+  const createArchive = cli
+    .command(command.create, { hidden: command.deprecated })
+    .description("create archive")
+    .argument("<path...>", "one or more files or directories to encrypt")
+    .requiredOption(
+      "-o, --output <archive>",
+      "archive path (.superbacked appended if absent)"
+    )
+    .option(
+      "--allow-weak-passphrase",
+      "allow weak passphrase without confirmation (dangerous)"
+    )
+    .option("-f, --force", "overwrite archive if it already exists")
+    .addOption(
+      new CommanderOption("-s, --slot <slot>", "challenge-response slot")
+        .choices(["1", "2"])
+        .default("2")
+    )
+    .option(
+      "--yubikey",
+      "protect archive with YubiKey (restoring requires a YubiKey provisioned with the same challenge-response secret)"
+    )
+    .action(createArchiveAction)
+  if (command.deprecated === true) {
+    createArchive.hook(
+      "preAction",
+      warnDeprecated(command.create, "create-archive")
+    )
+  }
+
+  const restoreArchive = cli
+    .command(command.restore, { hidden: command.deprecated })
+    .description("restore archive")
+    .argument("<archive>", "archive path")
+    .requiredOption(
+      "-o, --output <directory>",
+      "directory archive is extracted to"
+    )
+    .addOption(
+      new CommanderOption("-s, --slot <slot>", "challenge-response slot")
+        .choices(["1", "2"])
+        .default("2")
+    )
+    .option("--yubikey", "restore archive protected with YubiKey")
+    .action(restoreArchiveAction)
+  if (command.deprecated === true) {
+    restoreArchive.hook(
+      "preAction",
+      warnDeprecated(command.restore, "restore-archive")
+    )
+  }
+}
 
 cli
   .command("provision-yubikey")

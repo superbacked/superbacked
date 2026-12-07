@@ -125,7 +125,7 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
   }, [i18n.language])
   return (
     // While the block is being unlocked the modal stays, like the archive
-    // modals (see src/main/components/CreateStandaloneArchiveModal.tsx)
+    // modals (see src/main/components/CreateArchiveModal.tsx)
     // — closing it would leave the unlock running out of sight, to show
     // its secret or its error after it was dismissed
     <Modal

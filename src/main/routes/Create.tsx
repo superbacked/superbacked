@@ -68,6 +68,7 @@ import {
   focusFirstInvalidField,
   useFocusOnShow,
   useFocusReturnTarget,
+  usePopoverFocusReturn,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
@@ -80,6 +81,7 @@ import {
 } from "@/src/main/utilities/selection"
 import { useActiveKdfProfile } from "@/src/main/utilities/useActiveKdfProfile"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
+import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import { PaperSize, PrintSetting } from "@/src/shared/types/print"
 import {
   YubiKeyErrorMessage,
@@ -257,8 +259,21 @@ const Create: FunctionComponent<CreateProps> = (props) => {
 
   const {
     close: closeDetachedArchivePopover,
+    open: openDetachedArchivePopover,
     toggle: toggleDetachedArchivePopover,
   } = detachedArchivePopoverHandlers
+  // The file list opens asked for or on its own as files are added, and
+  // handles the focus as the start screen’s does (see popoverOpenedByAdd
+  // in src/main/components/FileManager.tsx)
+  const [
+    detachedArchivePopoverOpenedByAdd,
+    setDetachedArchivePopoverOpenedByAdd,
+  ] = useState(false)
+  const detachedArchivePopoverContentRef =
+    usePopoverFocusReturn<HTMLDivElement>(detachedArchivePopoverOpened)
+  const detachedArchivePopoverTrapFocus = useTrapFocusOnceWindowFocused(
+    detachedArchivePopoverOpened
+  )
 
   const [secrets, setSecrets] = useState<SecretsState>([
     { secret: handoff?.secret ?? "", detachedArchive: null },
@@ -331,7 +346,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     ""
   const [isPrinting, setIsPrinting] = useState(false)
   const [error, setError] = useState<null | ErrorState<
-    | "routes.create.couldNotCreateDetachedArchive"
+    | "routes.create.couldNotCreateArchive"
     | "routes.create.couldNotCreateBlock"
     | "routes.create.couldNotCreateBlockset"
     | "routes.create.pleaseConnectPrinter"
@@ -503,11 +518,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   })
   // Focus follows what the view shows — as it opens, and as a step
   // changes, a secret is added, switched to or removed or a detached
-  // archive is provisioned or emptied, each of which takes the control
+  // archive is bound or emptied, each of which takes the control
   // that had the focus away. It goes to the first required field still
   // empty or to the marked button, else to the frame, when nothing is
   // left to fill in (see src/main/utilities/focus.ts). One of these
-  // names where it goes, provisioning a detached archive. It is a side
+  // names where it goes, binding a detached archive. It is a side
   // task to filling in a secret, so a field that had the caret when the
   // files came in gets it back, as it was — the modal that confirms the
   // archive returns it, and the view is told to leave it there. With no
@@ -915,14 +930,14 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           }
           if (archivesResult.success === false) {
             setError({
-              message: "routes.create.couldNotCreateDetachedArchive",
+              message: "routes.create.couldNotCreateArchive",
               count: detachedArchives.length,
             })
             setIsCreating(false)
             return
           }
           showNotificationWithButton({
-            message: t("routes.create.detachedArchiveCreated", {
+            message: t("routes.create.archiveCreated", {
               count: detachedArchives.length,
             }),
             buttonLabel: t("common.show"),
@@ -1280,16 +1295,21 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           })}
         />
         {/* One line under the secret for its detached archive — the hint
-            that one can be provisioned until it is, then the archive
+            that one can be bound until it is, then the archive
             itself, so the hint sits where its result appears and stays
             in view while the secret is typed. Set like the description
             under the backup type on the setup step: sm text, tight
-            under its field. Both states are one line of that text (the
-            archive’s name is a link, at the line’s own size), so
-            provisioning an archive does not move the form */}
+            under its field. Both states are one line of that text, laid
+            out the same way — words with a link among them, the link
+            set as the hint’s are — so they are the same height and
+            binding an archive does not move the form */}
         {currentSecret?.detachedArchive ? (
-          <Group gap="xs" mt="xs">
-            <Text size="sm">{t("routes.create.detachedArchive")}</Text>
+          <Text mt="xs" size="sm">
+            {t(
+              isBlockset === true
+                ? "routes.create.blocksetProtectedArchive"
+                : "routes.create.blockProtectedArchive"
+            )}
             <Popover
               onChange={(opened) => {
                 if (opened === false) {
@@ -1298,10 +1318,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               }}
               opened={detachedArchivePopoverOpened}
               // The file list keeps Tab within itself while it is open
-              // and gives the focus back to the filename when it
-              // closes (see src/main/components/FileManager.tsx)
-              returnFocus
-              trapFocus
+              // (see detachedArchivePopoverOpenedByAdd for where the
+              // focus goes as it opens and closes)
+              trapFocus={detachedArchivePopoverTrapFocus}
               width={"440px"}
               withArrow
             >
@@ -1312,8 +1331,12 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 <Anchor
                   c="inherit"
                   component="button"
-                  fz="sm"
-                  onClick={toggleDetachedArchivePopover}
+                  fz="inherit"
+                  ml="xs"
+                  onClick={() => {
+                    setDetachedArchivePopoverOpenedByAdd(false)
+                    toggleDetachedArchivePopover()
+                  }}
                   ref={archiveButtonRef}
                   type="button"
                 >
@@ -1323,25 +1346,40 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 </Anchor>
               </Popover.Target>
               <Popover.Dropdown>
-                <ScrollArea.Autosize
-                  mah={150}
-                  scrollHideDelay={0}
-                  type="scroll"
+                <div
+                  data-autofocus={
+                    detachedArchivePopoverOpenedByAdd === true
+                      ? true
+                      : undefined
+                  }
+                  ref={detachedArchivePopoverContentRef}
+                  style={{ outline: "none" }}
+                  tabIndex={-1}
                 >
-                  <FileList
-                    files={currentSecret.detachedArchive.files}
-                    onRemoveFile={(file) => {
-                      fileManagerRef.current?.removeFile(file)
-                    }}
-                  />
-                </ScrollArea.Autosize>
+                  <ScrollArea.Autosize
+                    mah={150}
+                    scrollHideDelay={0}
+                    type="scroll"
+                  >
+                    <FileList
+                      files={currentSecret.detachedArchive.files}
+                      onRemoveFile={(file) => {
+                        fileManagerRef.current?.removeFile(file)
+                      }}
+                    />
+                  </ScrollArea.Autosize>
+                </div>
               </Popover.Dropdown>
             </Popover>
-          </Group>
+          </Text>
         ) : (
           <Text mt="xs" size="sm">
             <ChooseHint
-              i18nKey="routes.create.dropOrChooseFileOrFolderToProvisionDetachedArchive"
+              i18nKey={
+                isBlockset === true
+                  ? "routes.create.dropOrChooseFileOrFolderToCreateAndBindArchiveToBlockset"
+                  : "routes.create.dropOrChooseFileOrFolderToCreateAndBindArchiveToBlock"
+              }
               onChooseAny={() => {
                 void fileManagerRef.current?.chooseFiles("filesAndFolders")
               }}
@@ -1446,10 +1484,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         : t("routes.create.createBlock")
     } else {
       createButtonLabel = isBlockset
-        ? t("routes.create.createBlocksetAndDetachedArchive", {
+        ? t("routes.create.createBlocksetAndArchive", {
             count: detachedArchiveCount,
           })
-        : t("routes.create.createBlockAndDetachedArchive", {
+        : t("routes.create.createBlockAndArchive", {
             count: detachedArchiveCount,
           })
     }
@@ -1470,7 +1508,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             handleFiles={(handledFiles) => {
               // The first files dropped on a secret wait for the
               // disclaimer that explains detached archives — files added
-              // to an archive already provisioned, or removed from it,
+              // to an archive already bound, or removed from it,
               // go straight through
               if (
                 handledFiles.length > 0 &&
@@ -1489,9 +1527,21 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               // The file list closes with the archive it lists — the
               // list goes from the page when the last file is removed,
               // and left open it would show again, unasked, on the next
-              // archive provisioned
+              // archive bound
               if (handledFiles.length === 0) {
                 closeDetachedArchivePopover()
+              } else if (
+                handledFiles.length >=
+                  (currentSecret?.detachedArchive?.files.length ?? 0) &&
+                detachedArchivePopoverOpened === false
+              ) {
+                // More files for an archive already bound (removing
+                // one leaves fewer) — nothing else on the page changes,
+                // so the file list opens to show what the archive now
+                // holds. A field being typed in gets the focus back as
+                // the list closes
+                setDetachedArchivePopoverOpenedByAdd(true)
+                openDetachedArchivePopover()
               }
               updateSecretsState(form.values, { [secretIndex]: handledFiles })
             }}
@@ -1719,11 +1769,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             takes no YubiKey, so it is described in its own words */}
         <ConfirmationModal
           callToAction="confirm"
-          confirmLabel={t("routes.create.provision")}
+          confirmLabel={t("routes.create.continue")}
           description={t(
             isBlockset === true
-              ? "routes.create.provisionDetachedArchiveBlocksetDescription"
-              : "routes.create.provisionDetachedArchiveBlockDescription"
+              ? "routes.create.createArchiveBlocksetDescription"
+              : "routes.create.createArchiveBlockDescription"
           )}
           layer="decision"
           onCancel={() => {
@@ -1733,7 +1783,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           }}
           onConfirm={() => {
             // A new archive shows its name only — the file list opens
-            // when asked for
+            // when asked for or as more files are added
             closeDetachedArchivePopover()
             if (pendingArchiveFiles !== null) {
               // Both the modal closing and the view changing move the
@@ -1756,7 +1806,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           }}
           opened={pendingArchiveFiles !== null}
           returnFocusTo={archiveModalFocusReturn}
-          title={t("routes.create.provisionDetachedArchive")}
+          title={t("routes.create.createArchive")}
         />
         {/* Asked before removing a concealed secret that holds anything
             (see the secret selector above) */}

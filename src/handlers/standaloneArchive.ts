@@ -36,7 +36,7 @@ import {
 // lives in computeArchiveKeys. The touch notice is injected per surface:
 // the renderer-facing registration broadcasts to windows (see
 // src/registerHandlers.ts) and the command-line interface prints to stderr
-// (see src/cli/standaloneArchive.ts)
+// (see src/cli/archive.ts)
 
 export type CreateStandaloneArchiveResult =
   | {
@@ -124,9 +124,7 @@ export async function createStandaloneArchive(
     }
     return {
       error:
-        error instanceof Error
-          ? error.message
-          : "Could not create standalone archive",
+        error instanceof Error ? error.message : "Could not create archive",
       success: false,
       yubikeyErrorCode: error instanceof YubiKeyError ? error.code : undefined,
     }
@@ -140,7 +138,7 @@ export async function createStandaloneArchive(
 /**
  * Tell whether a standalone archive exists at a path — creation writes
  * over one that does, so the app asks first (the command line refuses
- * unless forced, see src/cli/standaloneArchive.ts). Answers for archive
+ * unless forced, see src/cli/archive.ts). Answers for archive
  * paths only, so the renderer learns nothing about any other path, and
  * for files only — what else stands at the path cannot be replaced, and
  * creation refuses it before doing any work
@@ -256,9 +254,7 @@ export async function restoreStandaloneArchive(
     return {
       authenticationFailed: error instanceof AuthenticationError,
       error:
-        error instanceof Error
-          ? error.message
-          : "Could not restore standalone archive",
+        error instanceof Error ? error.message : "Could not restore archive",
       success: false,
       unsupportedVersion:
         error instanceof UnsupportedVersionError ? true : undefined,

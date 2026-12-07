@@ -25,11 +25,12 @@ import {
 import { useActiveKdfProfile } from "@/src/main/utilities/useActiveKdfProfile"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
 import { TranslationKey } from "@/src/shared/types/i18n"
+import { isDetachedArchiveFilename } from "@/src/shared/utilities/detachedArchiveFilename"
 import zxcvbn, {
   minimumPassphraseStrength,
 } from "@/src/shared/utilities/zxcvbn"
 
-interface CreateStandaloneArchiveModalProps {
+interface CreateArchiveModalProps {
   isLoading?: boolean
   opened: boolean
   onClose: () => void
@@ -57,9 +58,9 @@ const initialValues = (slot: "1" | "2") => {
   }
 }
 
-const CreateStandaloneArchiveModal: FunctionComponent<
-  CreateStandaloneArchiveModalProps
-> = (props) => {
+const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
+  props
+) => {
   const { i18n, t } = useTranslation()
   const { defaultSlot, setDefaultSlot } = useDefaultYubiKeySlot()
   // Scales the estimator display and the passphrase gate to the profile
@@ -76,7 +77,13 @@ const CreateStandaloneArchiveModal: FunctionComponent<
     validate: {
       filename: (value) => {
         if (!value || value === "") {
-          return "Filename required"
+          return t("components.createArchiveModal.filenameRequired")
+        }
+        // Detached archive filenames are reserved — the start screen
+        // would mistake the archive for one (see
+        // src/shared/utilities/detachedArchiveFilename.ts)
+        if (isDetachedArchiveFilename(`${value}.superbacked`) === true) {
+          return t("components.createArchiveModal.filenameReserved")
         }
         return null
       },
@@ -141,8 +148,8 @@ const CreateStandaloneArchiveModal: FunctionComponent<
       passphraseInputRef.current?.promptWeakPassphrase()
     }
   }, [form, props, setDefaultSlot, t])
-  // A modal over this modal — accepted until the standalone archive
-  // feature moves to a route of its own and the form becomes a page
+  // A modal over this modal — accepted until the archive feature moves
+  // to a route of its own and the form becomes a page
   const [weakPassphraseDisclaimerOpened, setWeakPassphraseDisclaimerOpened] =
     useState(false)
   const weakPassphraseFocusReturn = useFocusReturnTarget()
@@ -211,9 +218,7 @@ const CreateStandaloneArchiveModal: FunctionComponent<
       onClose={handleClose}
       onExitTransitionEnd={handleExitTransitionEnd}
       opened={props.opened}
-      title={t(
-        "components.createStandaloneArchiveModal.createStandaloneArchive"
-      )}
+      title={t("components.createArchiveModal.createArchive")}
       styles={{
         title: {
           lineHeight: "24px",
@@ -237,10 +242,8 @@ const CreateStandaloneArchiveModal: FunctionComponent<
             // after a failed creation that took the form away it is
             // filled, and the mark is what puts the caret back in it
             data-autofocus
-            label={t("components.createStandaloneArchiveModal.filename")}
-            placeholder={t(
-              "components.createStandaloneArchiveModal.typeFilename"
-            )}
+            label={t("components.createArchiveModal.filename")}
+            placeholder={t("components.createArchiveModal.typeFilename")}
             required
             rightSection={<Text size="xs">.superbacked</Text>}
             rightSectionPointerEvents="none"
@@ -249,7 +252,7 @@ const CreateStandaloneArchiveModal: FunctionComponent<
           />
           <Space h="lg" />
           <PassphraseInputWithStrength
-            key="standaloneArchivePassphrase"
+            key="archivePassphrase"
             ref={passphraseInputRef}
             kdfProfile={activeKdfProfile}
             label={t("common.passphrase")}
@@ -281,9 +284,7 @@ const CreateStandaloneArchiveModal: FunctionComponent<
             <Fragment>
               <Space h="sm" />
               <Text c="dimmed" size="xs">
-                {t(
-                  "components.createStandaloneArchiveModal.restoringRequiresYubiKey"
-                )}
+                {t("components.createArchiveModal.restoringRequiresYubiKey")}
               </Text>
             </Fragment>
           ) : null}
@@ -303,7 +304,7 @@ const CreateStandaloneArchiveModal: FunctionComponent<
               onClick={handleSubmit}
               variant="signatureGradient"
             >
-              {t("components.createStandaloneArchiveModal.createArchive")}
+              {t("components.createArchiveModal.create")}
             </Button>
           </Group>
         </form>
@@ -319,4 +320,4 @@ const CreateStandaloneArchiveModal: FunctionComponent<
   )
 }
 
-export default CreateStandaloneArchiveModal
+export default CreateArchiveModal

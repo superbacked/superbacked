@@ -114,6 +114,15 @@ export const isModalOpened = (): boolean => {
   return openedModals.length > 0
 }
 
+/**
+ * Follow whether any modal is showing — for what is on or off while one
+ * is, rather than asked as a key is pressed
+ * @returns `true` while a modal is showing
+ */
+export const useModalOpened = (): boolean => {
+  return useSyncExternalStore(subscribe, isModalOpened)
+}
+
 // Every modal of the window — Mantine’s, placed by role rather than by a
 // number of its own. Any modal but a utility one dismisses the utility
 // modal showing as it opens (see src/main/components/ModalLayers.tsx) —

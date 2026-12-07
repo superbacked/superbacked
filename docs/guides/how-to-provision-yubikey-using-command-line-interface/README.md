@@ -11,7 +11,7 @@ Pinned: 1
 
 ## Overview
 
-This guide walks through provisioning a YubiKey with a challenge-response secret using the command-line interface — the secret that YubiKey-protected blocks and standalone archives rely on, as do derived passwords and Bitcoin wallets. That secret is generated once and can be backed up or provisioned to as many YubiKeys as needed, so a lost or broken YubiKey can be replaced. The app offers the same workflow from its start screen and under File → Provision YubiKey, which can hand the generated secret straight to a block backup.
+This guide walks through provisioning a YubiKey with a challenge-response secret using the command-line interface — the secret that YubiKey-protected blocks and archives rely on, as do derived passwords and Bitcoin wallets. That secret is generated once and can be backed up or provisioned to as many YubiKeys as needed, so a lost or broken YubiKey can be replaced. The app offers the same workflow from its start screen and under File → Provision YubiKey, which can hand the generated secret straight to a block backup.
 
 > Heads-up: for high-stakes secrets, use [Superbacked OS](https://superbacked.com/superbacked-os) — a hardened operating system that runs offline and persists nothing to disk.
 
@@ -51,7 +51,7 @@ Use `--no-touch` to provision a slot that answers without touch (weaker).
 
 ### Step 2: back up challenge-response secret
 
-> Heads-up: the challenge-response secret cannot be read back from the YubiKey — without a backup or another YubiKey provisioned with the same secret, every YubiKey-protected block or standalone archive is unrecoverable, as is every derived password and Bitcoin wallet.
+> Heads-up: the challenge-response secret cannot be read back from the YubiKey — without a backup or another YubiKey provisioned with the same secret, every YubiKey-protected block or archive is unrecoverable, as is every derived password and Bitcoin wallet.
 
 Back up the challenge-response secret in a block that is not YubiKey-protected — restoring the backup must never depend on the YubiKey it provisions.
 

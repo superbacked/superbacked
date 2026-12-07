@@ -17,7 +17,7 @@ Files that should stay bound to a block belong in a [detached archive](detached-
 ## Terminology
 
 - **Passphrase**: user-provided passphrase used to derive the encryption key.
-- **Standalone archive**: encrypted tar archive containing files and/or folders.
+- **Standalone archive**: encrypted tar archive containing files and/or folders — named “archive” in the app and the command-line interface (`create-archive` and `restore-archive`).
 
 Block and blockset carry the same meaning as in the [block](block.md) and [blockset](blockset.md) technical documentation.
 
@@ -136,8 +136,8 @@ With the app on its start screen:
 
 1. Drag and drop or choose files and/or folders.
 2. Click “Continue”.
-3. Click “Create standalone archive…”.
-4. Enter a filename and passphrase — and optionally enable “[Protect with YubiKey](#yubikey-second-factor)”.
+3. Click “Create archive…”.
+4. Enter a filename and passphrase — and optionally enable “[Protect with YubiKey](#yubikey-second-factor)”. A filename of 32 lowercase hexadecimal characters is rejected — that format is reserved for [detached archives](detached-archive.md#key-derivation).
 5. Click “Create”.
 6. Choose where to save the standalone archive — when an archive of the same name exists there, click “Replace” to replace it.
 7. The app creates, encrypts and saves the standalone archive using the `.superbacked` extension.
@@ -146,7 +146,7 @@ With the app on its start screen:
 
 With the app on its start screen — standalone archives are created and restored from the same screen:
 
-1. Drag and drop or choose the standalone archive.
+1. Drag and drop or choose the standalone archive — a file with a [detached archive](detached-archive.md#key-derivation) filename is rejected, as it is restored using a block or blockset.
 2. Enter the passphrase — enabling “Protected with YubiKey” for [YubiKey-protected](#yubikey-second-factor) archives.
 3. Click “Restore”.
 4. Choose where to save the standalone archive content.

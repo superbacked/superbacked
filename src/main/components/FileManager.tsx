@@ -26,20 +26,25 @@ import {
 import ActionBadge from "@/src/main/components/ActionBadge"
 import ChooseHint from "@/src/main/components/ChooseHint"
 import ConfirmationModal from "@/src/main/components/ConfirmationModal"
-import CreateStandaloneArchiveModal from "@/src/main/components/CreateStandaloneArchiveModal"
+import CreateArchiveModal from "@/src/main/components/CreateArchiveModal"
 import Dropzone, { FileWithPath } from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import FileList from "@/src/main/components/FileList"
 import { useLeavePrompt } from "@/src/main/components/MenuEvents"
-import { isModalOpened } from "@/src/main/components/Modal"
+import { isModalOpened, useModalOpened } from "@/src/main/components/Modal"
 import Overlay from "@/src/main/components/Overlay"
-import RestoreStandaloneArchiveModal from "@/src/main/components/RestoreStandaloneArchiveModal"
+import RestoreArchiveModal from "@/src/main/components/RestoreArchiveModal"
 import { useEscape } from "@/src/main/utilities/escape"
-import { useFocusReturnTarget } from "@/src/main/utilities/focus"
+import {
+  useFocusReturnTarget,
+  usePopoverFocusReturn,
+} from "@/src/main/utilities/focus"
 import { layers } from "@/src/main/utilities/layers"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
+import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import { ValidateTranslationKeys } from "@/src/shared/types/i18n"
 import CustomError from "@/src/shared/utilities/CustomError"
+import { isDetachedArchiveFilename } from "@/src/shared/utilities/detachedArchiveFilename"
 import {
   YubiKeyErrorMessage,
   yubikeyErrorMessage,
@@ -57,11 +62,12 @@ const deduplicateFiles = (files: FileWithAbsolutePath[]) => {
 type FileManagerErrorMessage =
   | ValidateTranslationKeys<
       | "components.fileManager.couldNotHandleDroppedFiles"
-      | "components.fileManager.couldNotCreateStandaloneArchive"
-      | "components.fileManager.couldNotRestoreStandaloneArchive"
+      | "components.fileManager.couldNotCreateArchive"
+      | "components.fileManager.couldNotRestoreArchive"
       | "components.fileManager.archiveRequiresNewerVersion"
       | "components.fileManager.wrongPassphraseOrCorruptedArchive"
       | "components.fileManager.wrongPassphraseYubiKeyOrCorruptedArchive"
+      | "components.fileManager.archiveBoundToBlockOrBlockset"
     >
   | YubiKeyErrorMessage
 
@@ -122,8 +128,34 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     const [disclaimerModalOpened, disclaimerModalHandlers] =
       useDisclosure(false)
 
-    const { open: showOverlay, close: hideOverlay } = overlayHandlers
-    const { close: closePopover, toggle: togglePopover } = popoverHandlers
+    const { open: showOverlay, close: closeOverlay } = overlayHandlers
+    const {
+      close: closePopover,
+      open: openPopover,
+      toggle: togglePopover,
+    } = popoverHandlers
+    // The file list opens two ways: asked for, and on its own as files
+    // are added, to show what the archive now holds. Either way it takes
+    // the focus and keeps Tab within itself like a modal, so Escape
+    // closes it — asked for, the focus goes to its first button, and on
+    // its own to the list as a whole, so nothing pressed next removes a
+    // file. A list opened by a drop takes the focus once the window has
+    // it (see src/main/utilities/windowFocus.ts), and the focus goes
+    // back to where it was as the list closes unless it has moved on
+    // (see usePopoverFocusReturn in src/main/utilities/focus.ts)
+    const [popoverOpenedByAdd, setPopoverOpenedByAdd] = useState(false)
+    const popoverContentRef =
+      usePopoverFocusReturn<HTMLDivElement>(popoverOpened)
+    const popoverTrapFocus = useTrapFocusOnceWindowFocused(popoverOpened)
+    // Nothing is dropped while a modal shows — what is in front is to
+    // be answered first, and a drop would change what is behind it
+    const modalOpened = useModalOpened()
+    // The file list goes with the overlay, so it never shows already
+    // open over the next archive
+    const hideOverlay = useCallback(() => {
+      closeOverlay()
+      closePopover()
+    }, [closeOverlay, closePopover])
     const { open: openArchiveModal, close: closeArchiveModal } =
       archiveModalHandlers
     const { open: openPassphraseModal, close: closePassphraseModal } =
@@ -313,7 +345,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             throw new FileManagerError(
               result.yubikeyErrorCode !== undefined
                 ? yubikeyErrorMessage(result.yubikeyErrorCode)
-                : "components.fileManager.couldNotCreateStandaloneArchive"
+                : "components.fileManager.couldNotCreateArchive"
             )
           }
           return {
@@ -371,7 +403,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                   ? slot === undefined
                     ? "components.fileManager.wrongPassphraseOrCorruptedArchive"
                     : "components.fileManager.wrongPassphraseYubiKeyOrCorruptedArchive"
-                  : "components.fileManager.couldNotRestoreStandaloneArchive"
+                  : "components.fileManager.couldNotRestoreArchive"
           )
         }
         return {
@@ -386,10 +418,29 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     const addFiles = useCallback(
       (files: FileWithAbsolutePath[]) => {
         const deduplicatedFiles = deduplicateFiles([...selectedFiles, ...files])
+        // A detached archive dropped or chosen alone is rejected before
+        // asking for a passphrase, as no passphrase restores it —
+        // recognized by filename (see
+        // src/shared/utilities/detachedArchiveFilename.ts). Alongside
+        // other files, or once an archive is being put together, it is
+        // one more file to archive
+        if (
+          mode === "standalone" &&
+          selectedFiles.length === 0 &&
+          deduplicatedFiles.length === 1 &&
+          isDetachedArchiveFilename(deduplicatedFiles[0]?.name ?? "") === true
+        ) {
+          setError({
+            message: "components.fileManager.archiveBoundToBlockOrBlockset",
+          })
+          return
+        }
         setSelectedFiles(deduplicatedFiles)
         handleFiles(deduplicatedFiles)
         if (mode === "standalone") {
+          // An archive is restored only when it comes first and alone
           const isSuperbackedArchive =
+            selectedFiles.length === 0 &&
             deduplicatedFiles.length === 1 &&
             deduplicatedFiles[0]?.name.endsWith(".superbacked")
           if (isSuperbackedArchive) {
@@ -397,8 +448,13 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             openPassphraseModal()
           } else if (overlayOpened === true) {
             // More files for the archive already being put
-            // together — nothing to explain twice
+            // together — nothing to explain twice, and the file list
+            // opens to show what the archive now holds
             showOverlay()
+            if (popoverOpened === false) {
+              setPopoverOpenedByAdd(true)
+              openPopover()
+            }
           } else {
             // The first files wait for the disclaimer that
             // explains standalone archives — the overlay opens
@@ -412,7 +468,9 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
         mode,
         openDisclaimerModal,
         openPassphraseModal,
+        openPopover,
         overlayOpened,
+        popoverOpened,
         selectedFiles,
         showOverlay,
       ]
@@ -450,6 +508,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     return (
       <Fragment>
         <Dropzone
+          active={modalOpened === false}
           onDrop={(files) => {
             try {
               const droppedFiles: FileWithAbsolutePath[] = []
@@ -503,7 +562,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                     ref={overlayButtonRef}
                     variant="default"
                   >
-                    {t("components.fileManager.createStandaloneArchive")}
+                    {t("components.fileManager.createArchive")}
                   </Button>
                   <Button
                     onClick={() => {
@@ -517,16 +576,15 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                 </Button.Group>
                 <Space h="xl" />
                 <Group align="center" justify="center">
-                  {/* The file list keeps Tab within itself while it is open
-                      and gives the focus back to its button when it
-                      closes, like a modal — it is portaled, so left
-                      alone its buttons would come last in the page’s
-                      Tab order */}
+                  {/* The file list keeps Tab within itself while it is
+                      open, like a modal — it is portaled, so left alone
+                      its buttons would come last in the page’s Tab
+                      order (see popoverOpenedByAdd for where the focus
+                      goes as it opens and closes) */}
                   <Popover
                     onChange={closePopover}
                     opened={popoverOpened}
-                    returnFocus
-                    trapFocus
+                    trapFocus={popoverTrapFocus}
                     width={"440px"}
                     withArrow
                   >
@@ -534,7 +592,10 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                       <Button
                         color="dark"
                         disabled={selectedFiles.length === 0}
-                        onClick={togglePopover}
+                        onClick={() => {
+                          setPopoverOpenedByAdd(false)
+                          togglePopover()
+                        }}
                         size="xs"
                         styles={{
                           label: {
@@ -548,18 +609,27 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                       </Button>
                     </Popover.Target>
                     <Popover.Dropdown>
-                      <ScrollArea.Autosize
-                        mah={150}
-                        scrollHideDelay={0}
-                        type="scroll"
+                      <div
+                        data-autofocus={
+                          popoverOpenedByAdd === true ? true : undefined
+                        }
+                        ref={popoverContentRef}
+                        style={{ outline: "none" }}
+                        tabIndex={-1}
                       >
-                        <FileList
-                          files={selectedFiles}
-                          onRemoveFile={(file) => {
-                            removeFile(file)
-                          }}
-                        />
-                      </ScrollArea.Autosize>
+                        <ScrollArea.Autosize
+                          mah={150}
+                          scrollHideDelay={0}
+                          type="scroll"
+                        >
+                          <FileList
+                            files={selectedFiles}
+                            onRemoveFile={(file) => {
+                              removeFile(file)
+                            }}
+                          />
+                        </ScrollArea.Autosize>
+                      </div>
                     </Popover.Dropdown>
                   </Popover>
                 </Group>
@@ -579,7 +649,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                 </ActionBadge>
               </Box>
             </Center>
-            <CreateStandaloneArchiveModal
+            <CreateArchiveModal
               error={archiveError}
               isLoading={isCreatingArchive}
               opened={archiveModalOpened}
@@ -599,9 +669,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                   )
                   if (result?.success) {
                     showNotificationWithButton({
-                      message: t(
-                        "components.fileManager.standaloneArchiveCreated"
-                      ),
+                      message: t("components.fileManager.archiveCreated"),
                       buttonLabel: t("common.show"),
                       buttonOnClick: () => {
                         void window.api.invoke.openPath(result.archivePath)
@@ -616,13 +684,13 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                     setArchiveError(onSubmitError.message)
                   } else {
                     setArchiveError(
-                      "components.fileManager.couldNotCreateStandaloneArchive"
+                      "components.fileManager.couldNotCreateArchive"
                     )
                   }
                 }
               }}
             />
-            <RestoreStandaloneArchiveModal
+            <RestoreArchiveModal
               opened={passphraseModalOpened}
               returnFocusTo={archivePromptFocusReturn}
               onAddToArchive={() => {
@@ -649,9 +717,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                   )
                   if (result?.success && result.outputDir) {
                     showNotificationWithButton({
-                      message: t(
-                        "components.fileManager.standaloneArchiveRestored"
-                      ),
+                      message: t("components.fileManager.archiveRestored"),
                       buttonLabel: t("common.show"),
                       buttonOnClick: () => {
                         void window.api.invoke.openPath(result.outputDir)
@@ -666,7 +732,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                     setRestoreError(onSubmitError.message)
                   } else {
                     setRestoreError(
-                      "components.fileManager.couldNotRestoreStandaloneArchive"
+                      "components.fileManager.couldNotRestoreArchive"
                     )
                   }
                 } finally {
@@ -684,9 +750,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
         <ConfirmationModal
           callToAction="confirm"
           confirmLabel={t("components.fileManager.continue")}
-          description={t(
-            "components.fileManager.createStandaloneArchiveDescription"
-          )}
+          description={t("components.fileManager.createArchiveDescription")}
           layer="decision"
           onCancel={() => {
             // Declined — the files are let go of
@@ -698,9 +762,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             showOverlay()
           }}
           opened={disclaimerModalOpened}
-          title={t(
-            "components.createStandaloneArchiveModal.createStandaloneArchive"
-          )}
+          title={t("components.createArchiveModal.createArchive")}
         />
         <ConfirmationModal
           callToAction="cancel"

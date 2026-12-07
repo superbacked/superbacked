@@ -557,6 +557,64 @@ export const useFocusOnShow = <T extends HTMLElement>(
 // Where the focus goes as a modal closes, for a modal whose outcome has
 // a say (see useModalFocusReturn): back to where it was when the modal
 // opened, or to the control a way out of the modal names
+/**
+ * Return the focus as a popover closes, in place of Mantine’s own
+ * return — which gives the focus back to where it was whatever closed
+ * the popover, taking it from a field clicked to close it. By the rule
+ * modals follow (see useModalFocusReturn): nowhere, when the focus has
+ * already left the popover, else where it was when the popover opened,
+ * as it was. Read once the click or key that closed the popover has
+ * moved the focus itself
+ * @param opened popover is open
+ * @returns ref for the popover’s content
+ */
+export const usePopoverFocusReturn = <T extends HTMLElement>(
+  opened: boolean
+): RefObject<null | T> => {
+  const contentRef = useRef<null | T>(null)
+  const openerRef = useRef<null | HTMLElement>(null)
+  const wasOpenedRef = useRef(false)
+  // Before paint, so where the focus was is read before the popover’s
+  // focus trap takes it
+  useLayoutEffect(() => {
+    if (opened === true) {
+      if (wasOpenedRef.current === false) {
+        wasOpenedRef.current = true
+        openerRef.current =
+          document.activeElement instanceof HTMLElement &&
+          document.activeElement !== document.body
+            ? document.activeElement
+            : null
+      }
+      return
+    }
+    if (wasOpenedRef.current === false) {
+      return
+    }
+    wasOpenedRef.current = false
+    const opener = openerRef.current
+    openerRef.current = null
+    const timeout = window.setTimeout(() => {
+      const activeElement = document.activeElement
+      const content = contentRef.current
+      if (
+        activeElement instanceof HTMLElement &&
+        activeElement !== document.body &&
+        (content === null || content.contains(activeElement) === false)
+      ) {
+        return
+      }
+      if (opener !== null && opener.isConnected === true) {
+        opener.focus({ preventScroll: true })
+      }
+    })
+    return () => {
+      window.clearTimeout(timeout)
+    }
+  }, [opened])
+  return contentRef
+}
+
 export type FocusReturn = "opener" | FocusReturnTarget
 
 /**

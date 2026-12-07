@@ -17,7 +17,7 @@ Files that need no block belong in a [standalone archive](standalone-archive.md)
 ## Terminology
 
 - **Block custodian**: trusted party in a governance scheme who custodies one or more blocks.
-- **Detached archive**: encrypted tar archive containing files and/or folders, stored separately from a block or blockset while being cryptographically bound to its block.
+- **Detached archive**: encrypted tar archive containing files and/or folders, stored separately from a block or blockset while being cryptographically bound to the block content — named “archive” in the app, which labels it “Block-protected archive” or “Blockset-protected archive” and describes it as bound to a block or blockset where it must be told from a [standalone archive](standalone-archive.md).
 - **Master key**: random 256-bit key embedded in a block alongside a secret, used to derive the detached archive encryption key, HMAC key and filename.
 - **Secret**: text entered in the secret field (for example a master password, TOTP secret or BIP39 mnemonic) embedded in a block.
 
@@ -25,13 +25,13 @@ Block, blockset and threshold carry the same meaning as in the [block](block.md)
 
 ## Overview
 
-When you drag and drop or choose files and/or folders for a block or blockset, the app provisions a detached archive by:
+When you drag and drop or choose files and/or folders for a block or blockset, the app binds a detached archive to it by:
 
 1. Generating a cryptographically secure 256-bit master key
 2. Embedding the master key alongside the secret in the block or blockset
 3. Deriving the detached archive encryption key, HMAC key and filename from the master key — only the filename reaches the renderer (to name the archive); the keys never leave the main process
 
-Then, when you click “Create”, the app creates the block or blockset.
+Then, when you click “Create block and archive” or “Create blockset and archive”, the app creates the block or blockset.
 
 Finally, the app creates the detached archive and saves it using the `.superbacked` extension. Detached archives are created all or nothing: when one cannot be created or creation is interrupted, the app deletes the ones it saved (see `createDetachedArchives` in [src/handlers/detachedArchive.ts](../../src/handlers/detachedArchive.ts)).
 
@@ -57,6 +57,8 @@ The master key is expanded into a key chain — encryption key, HMAC key and fil
 | Filename       | `detached-archive-filename` | 128 bits | Deterministic hex filename — collision-free even across trillions of archives in one place |
 
 Every derivation uses the 256-bit master key as input keying material with an empty salt. Distinct info strings make the outputs cryptographically independent — compromising one reveals nothing about the others.
+
+The filename — 32 lowercase hexadecimal characters — also distinguishes a detached archive from a [standalone archive](standalone-archive.md) before any key is tried (see `isDetachedArchiveFilename` in [src/shared/utilities/detachedArchiveFilename.ts](../../src/shared/utilities/detachedArchiveFilename.ts)). The start screen (when the file is dropped or chosen on its own) and `restore-archive` reject a file with such a filename and report that the archive is bound to a block or blockset. A standalone archive cannot be created with such a filename. A renamed detached archive is not recognized.
 
 ### Legacy scheme
 
@@ -135,8 +137,8 @@ With the app in create mode:
 1. Select the backup type and optionally enter a label.
 2. Enter the block or blockset secret and passphrase.
 3. Drag and drop or choose files and/or folders.
-4. Click “Provision”.
-5. Click “Create”.
+4. Click “Continue”.
+5. Click “Create block and archive” or “Create blockset and archive”.
 6. Choose where to save the detached archive.
 7. The app creates the block or blockset.
 8. The app creates, encrypts and saves the detached archive with its HMAC using the `.superbacked` extension.

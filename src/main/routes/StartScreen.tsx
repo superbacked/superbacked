@@ -157,7 +157,7 @@ const StartScreen: FunctionComponent = () => {
       <div inert={covered} ref={hintRef} style={{ display: "contents" }}>
         <ActionBadge>
           <ChooseHint
-            i18nKey="routes.startScreen.dropOrChooseFileOrFolderToCreateOrRestoreStandaloneArchive"
+            i18nKey="routes.startScreen.dropOrChooseFileOrFolderToCreateOrRestoreArchive"
             onChooseAny={() => {
               void fileManagerRef.current?.chooseFiles("filesAndFolders")
             }}

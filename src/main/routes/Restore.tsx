@@ -1152,8 +1152,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     "common.stop"
   )
   const [error, setError] = useState<null | ErrorState<
-    | "routes.restore.couldNotRestoreDetachedArchive"
-    | "routes.restore.detachedArchiveRequiresNewerVersion"
+    | "routes.restore.couldNotRestoreArchive"
+    | "routes.restore.archiveRequiresNewerVersion"
   >>(null)
   useEffect(() => {
     return () => {
@@ -1380,12 +1380,12 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             setError({
               message:
                 result.unsupportedVersion === true
-                  ? "routes.restore.detachedArchiveRequiresNewerVersion"
-                  : "routes.restore.couldNotRestoreDetachedArchive",
+                  ? "routes.restore.archiveRequiresNewerVersion"
+                  : "routes.restore.couldNotRestoreArchive",
             })
           } else if (result.success) {
             showNotificationWithButton({
-              message: t("routes.restore.detachedArchiveRestored"),
+              message: t("routes.restore.archiveRestored"),
               buttonLabel: t("common.show"),
               buttonOnClick: () => {
                 void window.api.invoke.openPath(outputDir)
@@ -1394,7 +1394,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           }
         } catch {
           setError({
-            message: "routes.restore.couldNotRestoreDetachedArchive",
+            message: "routes.restore.couldNotRestoreArchive",
           })
         } finally {
           setIsRestoringDetachedArchive(false)
@@ -1467,7 +1467,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           <ErrorModal error={error} onClose={() => setError(null)} />
           <Loading
             visible={isRestoringDetachedArchive}
-            dialog="routes.restore.restoringDetachedArchive"
+            dialog="routes.restore.restoringArchive"
             count={1}
           />
         </Fragment>

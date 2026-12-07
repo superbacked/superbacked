@@ -15,6 +15,7 @@ user_invocable: true
 - Workflows are numbered imperatives (“Enter a passphrase.”); the app’s actions read “The app …”; UI labels are quoted verbatim
 - Canonical sentences are reused verbatim wherever the fact is stated: the failure-modes sentence (as in `block.md`), the recovery story (“a backup of the secret or a second YubiKey provisioned with it”), the strength gate (“the second factor strengthens it rather than replacing it”) and “is supported for single blocks only, never blocksets”
 - Vocabulary comes from the implementation surface that owns it — feature names match UI labels and error strings, internal names match the source — never coin a synonym
+- Archive kinds are the exception — they keep their source names (standalone archive and detached archive) and each document’s Terminology states the app’s name for them
 - Feature enumerations lead with blocks, then archives, then derived secrets
 - The app comes before the command line when both are named
 - “Version N” appears only in boundary statements, never as a qualifier on the current scheme

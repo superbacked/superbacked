@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "fs"
-import { dirname, resolve } from "path"
+import { basename, dirname, resolve } from "path"
 
 import { program as cli } from "commander"
 
@@ -12,6 +12,7 @@ import {
   createStandaloneArchive,
   restoreStandaloneArchive,
 } from "@/src/handlers/standaloneArchive"
+import { isDetachedArchiveFilename } from "@/src/shared/utilities/detachedArchiveFilename"
 import { Slot, YubiKeyError } from "@/src/utilities/yubikey/otp"
 
 // Command actions (the CLI surface is declared in index.ts). Both call the
@@ -24,6 +25,39 @@ const parseSlot = (options: {
   yubikey?: boolean
 }): Slot | undefined => {
   return options.yubikey === true ? (options.slot === "1" ? 1 : 2) : undefined
+}
+
+/**
+ * Resolve path archive is created at — detached archive filenames are
+ * rejected, as the app would mistake the archive for one (see
+ * src/shared/utilities/detachedArchiveFilename.ts)
+ * @param output archive path, with or without the `.superbacked` extension
+ * @returns archive path ending with the `.superbacked` extension
+ */
+export const resolveArchivePath = (output: string): string => {
+  const archivePath = output.endsWith(".superbacked")
+    ? output
+    : `${output}.superbacked`
+  if (isDetachedArchiveFilename(basename(archivePath)) === true) {
+    throw new Error(
+      localeText("components.createArchiveModal.filenameReserved")
+    )
+  }
+  return archivePath
+}
+
+/**
+ * Reject detached archive before prompting for a passphrase, as no
+ * passphrase restores it — recognized by filename, as on the app’s start
+ * screen (see src/shared/utilities/detachedArchiveFilename.ts)
+ * @param archivePath path of archive to restore
+ */
+export const rejectDetachedArchive = (archivePath: string): void => {
+  if (isDetachedArchiveFilename(basename(archivePath)) === true) {
+    throw new Error(
+      localeText("components.fileManager.archiveBoundToBlockOrBlockset")
+    )
+  }
 }
 
 const printTouchNotice = (): void => {
@@ -42,7 +76,7 @@ const resultError = (result: {
   return new YubiKeyError(result.yubikeyErrorCode, result.error)
 }
 
-export const createStandaloneArchiveAction = async (
+export const createArchiveAction = async (
   paths: string[],
   options: {
     allowWeakPassphrase?: boolean
@@ -67,9 +101,7 @@ export const createStandaloneArchiveAction = async (
     if (statSync(destination).isDirectory() === false) {
       throw new Error(`Not a directory: ${destination}`)
     }
-    const archivePath = output.endsWith(".superbacked")
-      ? output
-      : `${output}.superbacked`
+    const archivePath = resolveArchivePath(output)
     if (existsSync(archivePath) === true && options.force !== true) {
       throw new Error(`Archive already exists: ${archivePath}`)
     }
@@ -111,7 +143,7 @@ export const createStandaloneArchiveAction = async (
         red(
           errorText(
             error,
-            localeText("components.fileManager.couldNotCreateStandaloneArchive")
+            localeText("components.fileManager.couldNotCreateArchive")
           )
         )
       )
@@ -120,7 +152,7 @@ export const createStandaloneArchiveAction = async (
   }
 }
 
-export const restoreStandaloneArchiveAction = async (
+export const restoreArchiveAction = async (
   archive: string,
   options: { output: string; slot: "1" | "2"; yubikey?: boolean }
 ): Promise<void> => {
@@ -132,6 +164,7 @@ export const restoreStandaloneArchiveAction = async (
     if (statSync(archivePath).isFile() === false) {
       throw new Error(`Not a file: ${archivePath}`)
     }
+    rejectDetachedArchive(archivePath)
     const destination = resolve(options.output)
     if (existsSync(destination) === false) {
       throw new Error(`No such directory: ${destination}`)
@@ -161,7 +194,7 @@ export const restoreStandaloneArchiveAction = async (
       red(
         errorText(
           error,
-          localeText("components.fileManager.couldNotRestoreStandaloneArchive")
+          localeText("components.fileManager.couldNotRestoreArchive")
         )
       )
     )

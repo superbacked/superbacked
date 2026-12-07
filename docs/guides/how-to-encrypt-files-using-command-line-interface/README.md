@@ -1,6 +1,6 @@
 <!--
 Title: How to encrypt files using command-line interface
-Description: Learn how to encrypt files and folders as standalone archives using the command-line interface
+Description: Learn how to encrypt files and folders as archives using the command-line interface
 Keywords: macos, linux, cli, yubikey, archive
 Publication date: 2026-07-22T12:00:00.000Z
 Category: Command-line interface
@@ -11,7 +11,7 @@ Pinned:
 
 ## Overview
 
-This guide walks through encrypting files and folders as standalone archives using the command-line interface — portable `.superbacked` files protected using a passphrase and, optionally, a YubiKey. Archives created using the command-line interface are byte-identical to app-created ones, so they can also be restored by drag and drop in the app.
+This guide walks through encrypting files and folders as archives using the command-line interface — portable `.superbacked` files protected using a passphrase and, optionally, a YubiKey. Archives created using the command-line interface are byte-identical to app-created ones, so they can also be restored by drag and drop in the app.
 
 > Heads-up: for high-stakes secrets, use [Superbacked OS](https://superbacked.com/superbacked-os) — a hardened operating system that runs offline and persists nothing to disk.
 
@@ -21,16 +21,16 @@ The `superbacked` command is available in terminal on [Ubuntu Desktop](../how-to
 
 ## Usage guide
 
-### Create standalone archive
+### Create archive
 
-> Heads-up: a forgotten passphrase — and the standalone archive content it encrypts — is unrecoverable.
+> Heads-up: a forgotten passphrase — and the archive content it encrypts — is unrecoverable.
 
 > Heads-up: on macOS, opening the YubiKey requires granting the terminal Input Monitoring permission (System Settings → Privacy & Security → Input Monitoring) — macOS prompts on first use.
 
 Encrypt one or more files and/or folders (the `.superbacked` extension is appended automatically and the command refuses weak passphrases unless explicitly allowed when prompted or using the `--allow-weak-passphrase` flag).
 
 ```console
-$ superbacked create-standalone-archive ~/Documents/passport.pdf ~/Documents/wallet --output backup
+$ superbacked create-archive ~/Documents/passport.pdf ~/Documents/wallet --output backup
 Passphrase:
 Confirm passphrase:
 /Users/sun/backup.superbacked
@@ -44,18 +44,18 @@ Use `--yubikey` to protect the archive with YubiKey (see [how to provision YubiK
 
 Use `--force` to overwrite an existing archive.
 
-### Restore standalone archive
+### Restore archive
 
 > Heads-up: on macOS, opening the YubiKey requires granting the terminal Input Monitoring permission (System Settings → Privacy & Security → Input Monitoring) — macOS prompts on first use.
 
-Restore a standalone archive to an existing directory.
+Restore an archive to an existing directory.
 
 ```console
 $ mkdir restored
 
-$ superbacked restore-standalone-archive backup.superbacked --output restored
+$ superbacked restore-archive backup.superbacked --output restored
 Passphrase:
 /Users/sun/restored
 ```
 
-The destination path is printed on success. Standalone archives can also be restored by dragging and dropping them in the app — for archives created with `--yubikey`, enable the “Protected with YubiKey” switch with a YubiKey provisioned with the same challenge-response secret connected.
+The destination path is printed on success. Archives can also be restored by dragging and dropping them in the app — for archives created with `--yubikey`, enable the “Protected with YubiKey” switch with a YubiKey provisioned with the same challenge-response secret connected.

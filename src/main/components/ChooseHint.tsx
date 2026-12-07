@@ -9,11 +9,12 @@ interface ChooseHintProps {
   // the hints are few, so they are named here
   i18nKey:
     | "components.fileManager.dropOrChooseFilesOrFolders"
-    | "routes.create.dropOrChooseFileOrFolderToProvisionDetachedArchive"
+    | "routes.create.dropOrChooseFileOrFolderToCreateAndBindArchiveToBlock"
+    | "routes.create.dropOrChooseFileOrFolderToCreateAndBindArchiveToBlockset"
     | "routes.restore.dropOrChooseArchiveToRestore"
     | "routes.restore.scanDropOrChooseBlock"
     | "routes.restore.scanDropOrChooseNextBlock"
-    | "routes.startScreen.dropOrChooseFileOrFolderToCreateOrRestoreStandaloneArchive"
+    | "routes.startScreen.dropOrChooseFileOrFolderToCreateOrRestoreArchive"
   // Opens a dialog that takes files and folders alike — given by hints
   // that take both, and used where the system has such a dialog
   onChooseAny?: () => void

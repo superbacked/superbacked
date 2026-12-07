@@ -23,7 +23,7 @@ import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlo
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import { TranslationKey } from "@/src/shared/types/i18n"
 
-interface RestoreStandaloneArchiveModalProps {
+interface RestoreArchiveModalProps {
   opened: boolean
   onAddToArchive: () => void
   onClose: () => void
@@ -48,9 +48,9 @@ const initialValues = (slot: "1" | "2") => {
   }
 }
 
-const RestoreStandaloneArchiveModal: FunctionComponent<
-  RestoreStandaloneArchiveModalProps
-> = (props) => {
+const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
+  props
+) => {
   const { i18n, t } = useTranslation()
   const { defaultSlot, setDefaultSlot } = useDefaultYubiKeySlot()
   // Opened by a drop — the field takes focus only once the window has it
@@ -138,7 +138,7 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
   return (
     // While the archive is being restored the modal stays, like the one
     // that creates (see
-    // src/main/components/CreateStandaloneArchiveModal.tsx)
+    // src/main/components/CreateArchiveModal.tsx)
     <Modal
       centered
       closeButtonProps={{ disabled: props.isUnlocking }}
@@ -148,9 +148,7 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
       onClose={handleClose}
       opened={props.opened}
       returnFocusTo={props.returnFocusTo}
-      title={t(
-        "components.restoreStandaloneArchiveModal.restoreStandaloneArchive"
-      )}
+      title={t("components.restoreArchiveModal.restoreArchive")}
       trapFocus={trapFocus}
     >
       {touchAwaited === true && props.isUnlocking === true ? (
@@ -176,9 +174,7 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
           <YubiKeyProtection
             checked={form.values.yubikey}
             disabled={props.isUnlocking}
-            label={t(
-              "components.restoreStandaloneArchiveModal.yubiKeyProtected"
-            )}
+            label={t("components.restoreArchiveModal.yubiKeyProtected")}
             onChange={handleYubikeyChange}
             onSlotChange={handleSlotChange}
             slot={form.values.slot}
@@ -198,7 +194,7 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
               onClick={handleAddToArchive}
               variant="signatureTextGradient"
             >
-              {t("components.fileManager.addToStandaloneArchive")}
+              {t("components.fileManager.addToArchive")}
             </Button>
             <Button
               disabled={props.isUnlocking}
@@ -206,7 +202,7 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
               onClick={handleRestore}
               variant="signatureGradient"
             >
-              {t("components.restoreStandaloneArchiveModal.restore")}
+              {t("components.restoreArchiveModal.restore")}
             </Button>
           </Group>
         </form>
@@ -215,4 +211,4 @@ const RestoreStandaloneArchiveModal: FunctionComponent<
   )
 }
 
-export default RestoreStandaloneArchiveModal
+export default RestoreArchiveModal

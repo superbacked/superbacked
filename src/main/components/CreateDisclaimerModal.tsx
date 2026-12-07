@@ -42,10 +42,10 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
         "components.createDisclaimerModal.singleBlockWithYubiKeyDescription"
     } else if (detachedArchiveCount === 1) {
       descriptionKey =
-        "components.createDisclaimerModal.singleBlockWithOneDetachedArchiveAndYubiKeyDescription"
+        "components.createDisclaimerModal.singleBlockWithOneArchiveAndYubiKeyDescription"
     } else {
       descriptionKey =
-        "components.createDisclaimerModal.singleBlockWithMultipleDetachedArchivesAndYubiKeyDescription"
+        "components.createDisclaimerModal.singleBlockWithMultipleArchivesAndYubiKeyDescription"
     }
   } else if (props.backupType === "singleBlock" && yubikeyProtectedCount > 0) {
     // Some secrets protected, others not — the YubiKey clause names the
@@ -57,17 +57,17 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
         "components.createDisclaimerModal.singleBlockWithSomeYubiKeyDescription"
     } else if (detachedArchiveCount === 1) {
       descriptionKey =
-        "components.createDisclaimerModal.singleBlockWithOneDetachedArchiveAndSomeYubiKeyDescription"
+        "components.createDisclaimerModal.singleBlockWithOneArchiveAndSomeYubiKeyDescription"
     } else {
       descriptionKey =
-        "components.createDisclaimerModal.singleBlockWithMultipleDetachedArchivesAndSomeYubiKeyDescription"
+        "components.createDisclaimerModal.singleBlockWithMultipleArchivesAndSomeYubiKeyDescription"
     }
   } else if (detachedArchiveCount === 0) {
     descriptionKey = `components.createDisclaimerModal.${props.backupType}Description`
   } else if (detachedArchiveCount === 1) {
-    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithOneDetachedArchiveDescription`
+    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithOneArchiveDescription`
   } else {
-    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithMultipleDetachedArchivesDescription`
+    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithMultipleArchivesDescription`
   }
 
   return (
