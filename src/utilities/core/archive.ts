@@ -4,8 +4,16 @@ import {
   createHmac,
   randomBytes,
 } from "crypto"
-import { mkdir, stat } from "fs/promises"
-import { basename } from "path"
+import { lstat, mkdir, readdir, readlink, realpath, stat } from "fs/promises"
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from "path"
 import { Readable, Transform } from "stream"
 import { ReadableStream } from "stream/web"
 
@@ -24,6 +32,110 @@ export type RestoredFilePath = string
  */
 export const generateIv = (): Buffer => {
   return randomBytes(12)
+}
+
+// An archive is self-contained, and holds only what restores: a
+// symbolic link is archived when it points straight at a file or folder
+// that is in the archive too, and refused otherwise — before anything
+// is written, while what it stands among is still there to put right.
+//
+// tar stores a link as its target and nothing of what the target holds,
+// and restoration (see createTarExtractor) fails on the links it will
+// not create as they are: one to an absolute path, one that leaves the
+// folder restored to, one written with `..` after a name and one that
+// points at or through another link. A link that passes here is none of
+// those, and what it points to is restored beside it. Archives created
+// before this rule can hold such links, and fail to restore
+export class UnsupportedLinkError extends Error {
+  // The link, named from the folder that holds what was archived
+  path: string
+  constructor(path: string) {
+    super(`Unsupported link: ${path}`)
+    this.name = "UnsupportedLinkError"
+    this.path = path
+  }
+}
+
+/**
+ * Find a symbolic link an archive of the paths cannot hold (see
+ * UnsupportedLinkError)
+ * @param filePaths array of file paths to archive
+ * @returns the first such link found, named from the folder that holds
+ * the path it was found under, or `null` when there is none
+ */
+export const findUnsupportedLink = async (
+  filePaths: string[]
+): Promise<null | string> => {
+  // Where each path is once the links leading to it are followed — but
+  // not the path itself, which is archived as what it is. Everything
+  // found under one is then where it really is, as no link is followed
+  // on the way down
+  const roots: string[] = []
+  for (const filePath of filePaths) {
+    const absolutePath = resolve(filePath)
+    roots.push(
+      join(await realpath(dirname(absolutePath)), basename(absolutePath))
+    )
+  }
+  const isArchived = (path: string): boolean => {
+    return roots.some((root) => {
+      return path === root || path.startsWith(`${root}${sep}`)
+    })
+  }
+  const pending = roots.map((root) => {
+    return { path: root, root: root }
+  })
+  for (;;) {
+    const next = pending.pop()
+    if (next === undefined) {
+      return null
+    }
+    const stats = await lstat(next.path)
+    if (stats.isDirectory() === true) {
+      for (const name of await readdir(next.path)) {
+        pending.push({ path: join(next.path, name), root: next.root })
+      }
+      continue
+    }
+    if (stats.isSymbolicLink() === false) {
+      continue
+    }
+    const target = await readlink(next.path)
+    const parts = target.split("/")
+    const firstName = parts.findIndex((part) => {
+      return part !== ".." && part !== "." && part !== ""
+    })
+    // What the target comes to, read as written — the folder the link
+    // is in is where it really is, so the two differ only when the
+    // target is a link or goes through one
+    const resolvedTarget = resolve(dirname(next.path), target)
+    const realTarget = await realpath(resolvedTarget).catch(() => {
+      // Nothing there, or links that lead back to themselves
+      return null
+    })
+    if (
+      isAbsolute(target) === true ||
+      (firstName !== -1 && parts.includes("..", firstName) === true) ||
+      realTarget !== resolvedTarget ||
+      isArchived(realTarget) === false
+    ) {
+      return relative(dirname(next.root), next.path)
+    }
+  }
+}
+
+/**
+ * Refuse paths holding a symbolic link an archive cannot hold (see
+ * UnsupportedLinkError)
+ * @param filePaths array of file paths to archive
+ */
+export const assertSupportedLinks = async (
+  filePaths: string[]
+): Promise<void> => {
+  const link = await findUnsupportedLink(filePaths)
+  if (link !== null) {
+    throw new UnsupportedLinkError(link)
+  }
 }
 
 /**

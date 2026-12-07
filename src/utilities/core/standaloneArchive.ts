@@ -7,6 +7,7 @@ import { KdfProfile } from "@/src/shared/kdfProfiles"
 import {
   Manifest,
   RestoredFilePath,
+  assertSupportedLinks,
   createDecryptionStream,
   createEncryptionStream,
   createManifest,
@@ -131,8 +132,10 @@ export const createStandaloneArchive = async (
   const iv = generateIv()
   const cipher = createEncryptionStream(keys.key, iv)
 
-  // Before the output is opened, so a path that cannot be read fails
-  // without leaving an open file behind
+  // Before the output is opened, so a path that cannot be read or a
+  // link the archive cannot hold fails without leaving an open file
+  // behind
+  await assertSupportedLinks(filePaths)
   const manifest = await createManifest(filePaths)
   const output = createWriteStream(outputPath)
 

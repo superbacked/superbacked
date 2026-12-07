@@ -38,6 +38,7 @@ A portable tar archive of the files and folders is encrypted using AES-256-GCM a
 - **Authenticated encryption** — a wrong passphrase, a wrong YubiKey or a tampered archive fails to restore
 - **Indistinguishability** — every byte of the file is ciphertext or random cryptographic metadata, indistinguishable from random data
 - **Portability** — the tar container omits system-specific metadata and preserves file names, sizes and permissions, so archives restore across platforms
+- **Self-containment** — a symbolic link is archived only when it points directly to a file or folder that is in the archive too. Files and folders holding any other link (one to an absolute path, one out of the archive, one to or through another link) are refused when they are dropped or chosen and again when the archive is created (see `findUnsupportedLink` in [src/utilities/core/archive.ts](../../src/utilities/core/archive.ts)). Archives created before this rule can hold such links, and fail to restore
 
 Verification follows extraction: AES-256-GCM authenticates the whole stream, so restoration streams decrypted content to disk and the tag verdict lands only at end of stream. A tampered archive is always detected and reported, but its content has already been written — delete the output of a failed or interrupted restore.
 

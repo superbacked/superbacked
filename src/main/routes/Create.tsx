@@ -365,6 +365,15 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       | "routes.create.couldNotCreateBlock"
       | "routes.create.couldNotCreateBlockset"
   }>(null)
+  // The link that had files refused as they were dropped or chosen for
+  // a secret, said in red under that secret’s archive line — an archive
+  // holds only symbolic links it can restore (see takeFiles in
+  // src/main/components/FileManager.tsx). It goes as the next files
+  // are taken, and belongs to the secret it was raised for
+  const [unsupportedLink, setUnsupportedLink] = useState<null | {
+    path: string
+    secretIndex: number
+  }>(null)
   const [qrs, setQrs] = useState<Qr[]>(initialQrs)
   // Whether the blocks showing exist outside this view — blocks handed
   // in do (they were scanned from one), blocks created here only once
@@ -1413,6 +1422,14 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             />
           </Text>
         )}
+        {unsupportedLink !== null &&
+        unsupportedLink.secretIndex === secretIndex ? (
+          <Text c="red" mt="xs" role="alert" size="sm">
+            {t("components.fileManager.unsupportedLink", {
+              path: unsupportedLink.path,
+            })}
+          </Text>
+        ) : null}
         <Space h="lg" />
         <PassphraseInputWithStrength
           key={`passphrase${secretIndex}`}
@@ -1570,6 +1587,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               updateSecretsState(form.values, { [secretIndex]: handledFiles })
             }}
             initialFiles={currentSecret?.detachedArchive?.files}
+            onUnsupportedLink={(path) => {
+              setUnsupportedLink(
+                path === null ? null : { path: path, secretIndex: secretIndex }
+              )
+            }}
           />
           {/* One segment per secret, shown while concealed secrets are
               enabled — any of them can be returned to, and each keeps

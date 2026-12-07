@@ -12,6 +12,8 @@ import {
 export type ErrorState<TKeys extends TranslationKey = TranslationKey> = {
   message: ValidateTranslationKeys<TKeys>
   count?: number
+  // What the message names, when it names something (a path)
+  values?: Record<string, string>
 }
 
 interface ErrorModalProps {
@@ -46,7 +48,10 @@ const ErrorModal: FunctionComponent<ErrorModalProps> = (props) => {
     >
       <Text size="sm">
         {displayedError
-          ? t(displayedError.message, { count: displayedError.count })
+          ? t(displayedError.message, {
+              ...displayedError.values,
+              count: displayedError.count,
+            })
           : null}
       </Text>
     </Modal>

@@ -165,6 +165,7 @@
       "wrongPassphraseOrCorruptedArchive": "Phrase de passe erronée ou archive corrompue",
       "wrongPassphraseYubiKeyOrCorruptedArchive": "Phrase de passe erronée, mauvaise YubiKey ou mauvais slot, ou archive corrompue",
       "archiveBoundToBlockOrBlockset": "L’archive est liée à un bloc ou à un ensemble de blocs",
+      "unsupportedLink": "Le lien {{path}} doit pointer directement vers un fichier ou un dossier de l’archive",
       "archiveCreated": "Archive créée",
       "archiveRestored": "Archive restaurée",
       "createArchiveDescription": "Les archives chiffrent les fichiers et dossiers et sont restaurées à l’aide de phrases de passe et optionnellement d’une YubiKey.",

@@ -2,6 +2,7 @@ import { app } from "electron"
 
 import {
   deriveDetachedArchiveFilename,
+  findUnsupportedLink,
   generateMasterKey,
 } from "@/src/handlers/archive"
 import chooseDirectory from "@/src/handlers/chooseDirectory"
@@ -197,6 +198,7 @@ const asyncHandlers = {
       )
     ),
   standaloneArchiveExists,
+  findUnsupportedLink,
   restoreStandaloneArchive: (
     filePath: string,
     outputDir: string,

@@ -77,6 +77,7 @@ const api: Api = {
     restoreDetachedArchive: invoke("restoreDetachedArchive"),
     restoreStandaloneArchive: invoke("restoreStandaloneArchive"),
     standaloneArchiveExists: invoke("standaloneArchiveExists"),
+    findUnsupportedLink: invoke("findUnsupportedLink"),
     verifyYubiKeyChallengeResponseSecret: invoke(
       "verifyYubiKeyChallengeResponseSecret"
     ),

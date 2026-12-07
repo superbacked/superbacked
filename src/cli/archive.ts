@@ -13,6 +13,7 @@ import {
   restoreStandaloneArchive,
 } from "@/src/handlers/standaloneArchive"
 import { isDetachedArchiveFilename } from "@/src/shared/utilities/detachedArchiveFilename"
+import { findUnsupportedLink } from "@/src/utilities/core/archive"
 import { Slot, YubiKeyError } from "@/src/utilities/yubikey/otp"
 
 // Command actions (the CLI surface is declared in index.ts). Both call the
@@ -118,6 +119,17 @@ export const createArchiveAction = async (
       if (existsSync(filePath) === false) {
         throw new Error(`No such file or directory: ${filePath}`)
       }
+    }
+    // Refused before anything is asked — an archive holds only links it
+    // can restore (see UnsupportedLinkError in
+    // src/utilities/core/archive.ts)
+    const unsupportedLink = await findUnsupportedLink(filePaths)
+    if (unsupportedLink !== null) {
+      throw new Error(
+        localeText("components.fileManager.unsupportedLink", {
+          path: unsupportedLink,
+        })
+      )
     }
     const output = resolve(options.output)
     const destination = dirname(output)
