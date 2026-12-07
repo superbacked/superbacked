@@ -50,7 +50,10 @@ export class UnsupportedLinkError extends Error {
   // The link, named from the folder that holds what was archived
   path: string
   constructor(path: string) {
-    super(`Unsupported link: ${path}`)
+    // Worded as the app and the command line word it when they refuse
+    // the link first (see linkDoesNotPointToFileOrFolderInArchive in
+    // src/locales/en.json)
+    super(`Link ${path} does not point directly to file or folder in archive`)
     this.name = "UnsupportedLinkError"
     this.path = path
   }

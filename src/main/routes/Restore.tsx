@@ -34,6 +34,7 @@ import ActionBadge, {
 } from "@/src/main/components/ActionBadge"
 import ChooseHint from "@/src/main/components/ChooseHint"
 import Dropzone from "@/src/main/components/Dropzone"
+import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import EscapeHint from "@/src/main/components/EscapeHint"
 import Frame from "@/src/main/components/Frame"
 import Loading from "@/src/main/components/Loading"
@@ -46,7 +47,6 @@ import PassphraseModal from "@/src/main/components/PassphraseModal"
 import QrCodeModal from "@/src/main/components/QrCodeModal"
 import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
 import { copySecretText } from "@/src/main/utilities/clipboard"
-import { useCovered } from "@/src/main/utilities/cover"
 import {
   FocusReturnTarget,
   useFocusOnShow,
@@ -1183,43 +1183,19 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     "common.stopRestoreDescription",
     "common.stop"
   )
-  // Why the archive was not restored, said in red under the view’s
-  // buttons like a form’s error — a file refused and a restoration
-  // that failed alike, so there is one place to look. It describes the
-  // last attempt: it stays until the next one starts, where a modal
-  // would be gone once closed, and each attempt’s error is an element
-  // of its own, so the same error twice is said twice. A restoration
-  // that fails has already written what it extracted, which is to be
-  // deleted (see the restoration sections of
-  // docs/technical-documentation/detached-archive.md) — the error is
-  // scrolled into view once per attempt, after the loading cover has
-  // lifted and the focus has gone back to where it was (which scrolls
-  // to that control), so a long secret does not hide it
-  const [archiveError, setArchiveError] = useState<null | {
-    attempt: number
-    message:
-      | "routes.restore.archiveFailedVerification"
-      | "routes.restore.couldNotRestoreArchive"
-      | "routes.restore.fileNotAnArchive"
-      | "routes.restore.fileNotExpectedArchive"
-      | "routes.restore.restoringArchiveRequiresNewerVersion"
-  }>(null)
-  const archiveAttemptRef = useRef(0)
-  const archiveErrorRef = useRef<HTMLParagraphElement>(null)
-  const covered = useCovered()
-  useEffect(() => {
-    if (archiveError !== null && covered === false) {
-      // Animated, so the eye follows where the view went — unless the
-      // system asks for less motion
-      archiveErrorRef.current?.scrollIntoView({
-        behavior:
-          window.matchMedia("(prefers-reduced-motion: reduce)").matches === true
-            ? "auto"
-            : "smooth",
-        block: "nearest",
-      })
-    }
-  }, [archiveError, covered])
+  // Why the archive was not restored — a file refused and a restoration
+  // that failed alike, said in a modal as everything that follows a
+  // file being dropped or chosen is: it shows wherever the view is
+  // scrolled to, which matters for a restoration that fails, as what it
+  // extracted before failing is to be deleted (see the restoration
+  // sections of docs/technical-documentation/detached-archive.md)
+  const [error, setError] = useState<null | ErrorState<
+    | "routes.restore.archiveFailedVerification"
+    | "routes.restore.couldNotRestoreArchive"
+    | "routes.restore.fileNotAnArchive"
+    | "routes.restore.fileNotExpectedArchive"
+    | "routes.restore.restoringArchiveRequiresNewerVersion"
+  >>(null)
   useEffect(() => {
     return () => {
       window.api.invoke.restoreReset()
@@ -1308,25 +1284,17 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       if (detachedArchive === null || isRestoringDetachedArchive === true) {
         return
       }
-      archiveAttemptRef.current += 1
-      const attempt = archiveAttemptRef.current
       // Any other file is refused out loud — one that is no archive,
       // or an archive that is not this block’s (renamed, a copy,
       // another block’s), whose expected name the badge shows. Either
       // would otherwise be taken in silence, as if nothing had been
       // dropped or chosen
       if (name.endsWith(".superbacked") === false) {
-        setArchiveError({
-          attempt: attempt,
-          message: "routes.restore.fileNotAnArchive",
-        })
+        setError({ message: "routes.restore.fileNotAnArchive" })
         return
       }
       if (name.replace(/\.superbacked$/, "") !== detachedArchive.filename) {
-        setArchiveError({
-          attempt: attempt,
-          message: "routes.restore.fileNotExpectedArchive",
-        })
+        setError({ message: "routes.restore.fileNotExpectedArchive" })
         return
       }
       const saveDialogReturnValue = await window.api.invoke.chooseDirectory(
@@ -1339,10 +1307,6 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       if (!outputDir) {
         return
       }
-      // The last attempt’s error goes as this one starts for good — a
-      // folder dialog that is cancelled starts nothing, and leaves a
-      // standing reminder to delete what a failed restoration wrote
-      setArchiveError(null)
       setIsRestoringDetachedArchive(true)
       try {
         const result = await window.api.invoke.restoreDetachedArchive(
@@ -1351,8 +1315,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           detachedArchive.blockContent
         )
         if (result.success === false) {
-          setArchiveError({
-            attempt: attempt,
+          setError({
             // An archive that failed verification has been extracted
             // by then — said apart, as what it left is to be deleted
             message:
@@ -1372,10 +1335,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           })
         }
       } catch {
-        setArchiveError({
-          attempt: attempt,
-          message: "routes.restore.couldNotRestoreArchive",
-        })
+        setError({ message: "routes.restore.couldNotRestoreArchive" })
       } finally {
         setIsRestoringDetachedArchive(false)
       }
@@ -1393,8 +1353,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     }
     // What restores the archive, there for as long as the block is
     // open — whether its secret is shown or not: the drop target and
-    // its hint, and what a restoration shows as it runs (why one
-    // failed is said under the buttons, see archiveError)
+    // its hint, and what a restoration shows as it runs and when it
+    // fails
     const archiveElements = (
       <Fragment>
         {detachedArchive === null ? null : (
@@ -1432,6 +1392,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             </ActionBadge>
           </Fragment>
         )}
+        <ErrorModal error={error} onClose={() => setError(null)} />
         <Loading
           visible={isRestoringDetachedArchive}
           dialog="routes.restore.restoringArchive"
@@ -1446,24 +1407,6 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       detachedArchive === null
         ? undefined
         : { paddingBlock: floatingActionBadgeClearance }
-    const archiveErrorElement =
-      archiveError === null ? null : (
-        <Fragment>
-          <Space h="md" />
-          <Text
-            c="red"
-            key={archiveError.attempt}
-            ref={archiveErrorRef}
-            role="alert"
-            size="sm"
-            // Scrolled into view clear of the badge fixed over the
-            // window’s bottom edge, not behind it
-            style={{ scrollMarginBottom: floatingActionBadgeClearance }}
-          >
-            {t(archiveError.message)}
-          </Text>
-        </Fragment>
-      )
     if (showSecret === true) {
       const nodes: ReactNode[] = []
       // Mnemonics feed the passphrase applet, which shows the
@@ -1554,7 +1497,6 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
                 {t("common.done")}
               </Button>
             </Button.Group>
-            {archiveErrorElement}
           </Container>
           <AppletModal
             applet={applet}
@@ -1623,7 +1565,6 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
                 </Button>
               </Button.Group>
             )}
-            {archiveErrorElement}
           </Container>
         </Fragment>
       )

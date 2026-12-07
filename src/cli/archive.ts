@@ -126,9 +126,10 @@ export const createArchiveAction = async (
     const unsupportedLink = await findUnsupportedLink(filePaths)
     if (unsupportedLink !== null) {
       throw new Error(
-        localeText("components.fileManager.unsupportedLink", {
-          path: unsupportedLink,
-        })
+        localeText(
+          "components.fileManager.linkDoesNotPointToFileOrFolderInArchive",
+          { path: unsupportedLink }
+        )
       )
     }
     const output = resolve(options.output)

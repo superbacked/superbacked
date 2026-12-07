@@ -165,7 +165,7 @@
       "wrongPassphraseOrCorruptedArchive": "Wrong passphrase or corrupted archive",
       "wrongPassphraseYubiKeyOrCorruptedArchive": "Wrong passphrase, wrong YubiKey or slot or corrupted archive",
       "archiveBoundToBlockOrBlockset": "Archive is bound to block or blockset",
-      "unsupportedLink": "Link {{path}} must point directly to file or folder in archive",
+      "linkDoesNotPointToFileOrFolderInArchive": "Link {{path}} does not point directly to file or folder in archive",
       "archiveCreated": "Archive created",
       "archiveRestored": "Archive restored",
       "createArchiveDescription": "Archives encrypt files and folders and are restored using passphrases and optional YubiKeys.",

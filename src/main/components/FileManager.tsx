@@ -6,7 +6,6 @@ import {
   Popover,
   ScrollArea,
   Space,
-  Text,
 } from "@mantine/core"
 import { useDisclosure } from "@mantine/hooks"
 import {
@@ -69,7 +68,7 @@ type FileManagerErrorMessage =
       | "components.fileManager.wrongPassphraseOrCorruptedArchive"
       | "components.fileManager.wrongPassphraseYubiKeyOrCorruptedArchive"
       | "components.fileManager.archiveBoundToBlockOrBlockset"
-      | "components.fileManager.unsupportedLink"
+      | "components.fileManager.linkDoesNotPointToFileOrFolderInArchive"
     >
   | YubiKeyErrorMessage
 
@@ -116,11 +115,6 @@ type FileManagerProps = {
   // and goes — it covers the view the manager is in, which is the
   // view’s to make unreachable meanwhile
   onOverlayChange?: (opened: boolean) => void
-  // Told the link that had files refused as they were dropped or
-  // chosen (see takeFiles below), and `null` as the next are taken —
-  // for a view with a place of its own to say so. Without it the
-  // manager says so itself
-  onUnsupportedLink?: (path: null | string) => void
 }
 
 const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
@@ -199,9 +193,6 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
       useState<null | FileManagerErrorMessage>(null)
     const [error, setError] =
       useState<null | ErrorState<FileManagerErrorMessage>>(null)
-    // The link that had files refused while the overlay shows, said in
-    // red under its buttons (see takeFiles)
-    const [unsupportedLink, setUnsupportedLink] = useState<null | string>(null)
 
     const { handleFiles } = props
 
@@ -268,7 +259,6 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
 
     const reset = useCallback(() => {
       setSelectedFiles([])
-      setUnsupportedLink(null)
       handleFiles([])
     }, [handleFiles])
 
@@ -493,14 +483,12 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     // right — creating the archive checks again (see
     // UnsupportedLinkError in src/utilities/core/archive.ts). Looked
     // through with the files already held, as a link may point to one
-    // of them. Said in red where there is a place for it (the view’s,
-    // or under the overlay’s buttons), else in the manager’s modal
-    const { onUnsupportedLink } = props
+    // of them. Said in the manager’s modal, as every file dropped or
+    // chosen and refused is — red text is for what a form says when it
+    // is submitted, beside the button that submitted it
     const takeFiles = useCallback(
       async (files: FileWithAbsolutePath[]) => {
-        setUnsupportedLink(null)
-        onUnsupportedLink?.(null)
-        const unsupportedLinkPath = await window.api.invoke.findUnsupportedLink(
+        const link = await window.api.invoke.findUnsupportedLink(
           deduplicateFiles([...selectedFiles, ...files]).map((file) => {
             return file.absolutePath
           })
@@ -508,20 +496,17 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
         if (hasLeft() === true) {
           return
         }
-        if (unsupportedLinkPath === null) {
+        if (link === null) {
           addFiles(files)
-        } else if (onUnsupportedLink !== undefined) {
-          onUnsupportedLink(unsupportedLinkPath)
-        } else if (overlayOpened === true) {
-          setUnsupportedLink(unsupportedLinkPath)
         } else {
           setError({
-            message: "components.fileManager.unsupportedLink",
-            values: { path: unsupportedLinkPath },
+            message:
+              "components.fileManager.linkDoesNotPointToFileOrFolderInArchive",
+            values: { path: link },
           })
         }
       },
-      [addFiles, hasLeft, onUnsupportedLink, overlayOpened, selectedFiles]
+      [addFiles, hasLeft, selectedFiles]
     )
 
     const chooseFiles = useCallback(
@@ -622,16 +607,6 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                     {t("common.cancel")}
                   </Button>
                 </Button.Group>
-                {unsupportedLink !== null ? (
-                  <Fragment>
-                    <Space h="md" />
-                    <Text c="red" role="alert" size="sm" ta="center">
-                      {t("components.fileManager.unsupportedLink", {
-                        path: unsupportedLink,
-                      })}
-                    </Text>
-                  </Fragment>
-                ) : null}
                 <Space h="xl" />
                 <Group align="center" justify="center">
                   {/* The file list keeps Tab within itself while it is
