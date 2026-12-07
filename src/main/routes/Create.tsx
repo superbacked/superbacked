@@ -64,8 +64,8 @@ import {
   useConcealedSecretsGuard,
 } from "@/src/main/utilities/concealedSecrets"
 import {
+  focusFieldToCorrect,
   focusFirstInvalidField,
-  focusOutlined,
   useFocusOnShow,
   useFocusReturnTarget,
   useRestoreFocusAfter,
@@ -1189,7 +1189,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         setStep("secrets")
       } else {
         // The caret goes to the field at fault
-        focusOutlined(form.getInputNode("label"))
+        focusFieldToCorrect(form.getInputNode("label"))
       }
     }
     return (

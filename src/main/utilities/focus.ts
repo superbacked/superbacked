@@ -216,6 +216,38 @@ export const focusOutlined = (element: null | HTMLElement): void => {
   element.focus()
 }
 
+// A field the app sends the user to shows what it holds with the caret
+// after it, so typing adds to it and Backspace takes from it — wherever
+// the caret was left, or the start for a field that never had it. Not a
+// field that already has the focus: the caret is where the user put it
+const placeCaretAtEnd = (element: HTMLElement): void => {
+  if (document.activeElement === element) {
+    return
+  }
+  if (
+    element instanceof HTMLTextAreaElement ||
+    (element instanceof HTMLInputElement &&
+      ["password", "text"].includes(element.type) === true)
+  ) {
+    element.setSelectionRange(element.value.length, element.value.length)
+  }
+}
+
+/**
+ * Focus the field there is something to correct in — the one a failed
+ * validation found at fault, the one of a form whose attempt failed —
+ * with its outline (see focusOutlined) and the caret after what it
+ * holds
+ * @param element field to focus, if it is there
+ */
+export const focusFieldToCorrect = (element: null | HTMLElement): void => {
+  if (element === null) {
+    return
+  }
+  placeCaretAtEnd(element)
+  focusOutlined(element)
+}
+
 // Park the focus where it shows on no control, so that it is not lost:
 // on the container when it can take the focus (one rendered with
 // `tabIndex={-1}`, see src/main/components/Frame.tsx), else on the
@@ -323,7 +355,7 @@ export const focusContent = (
   }
   stopParkWatch()
   if (options?.outlined === true) {
-    focusOutlined(target)
+    focusFieldToCorrect(target)
   } else {
     focusControl(target)
   }
@@ -380,7 +412,7 @@ export const focusFirstInvalidField = (
     return candidate in errors && errors[candidate] !== weakPassphraseError
   })
   if (path !== undefined) {
-    focusOutlined(getInputNode(path))
+    focusFieldToCorrect(getInputNode(path))
   }
 }
 
@@ -466,13 +498,7 @@ const focusNamedControl = (named: null | NamedControl): boolean => {
   if (document.activeElement === element) {
     return true
   }
-  if (
-    element instanceof HTMLTextAreaElement ||
-    (element instanceof HTMLInputElement &&
-      ["password", "text"].includes(element.type) === true)
-  ) {
-    element.setSelectionRange(element.value.length, element.value.length)
-  }
+  placeCaretAtEnd(element)
   if (named.outlined === true) {
     focusOutlined(element)
   } else {
