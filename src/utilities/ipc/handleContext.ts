@@ -19,7 +19,9 @@ export const getSenderWindow = (): null | BrowserWindow => {
   if (context === undefined) {
     return null
   }
-  return BrowserWindow.fromWebContents(context.event.sender)
+  // `null` whatever Electron answers for web contents with no window —
+  // its types say `null`, which is not relied on
+  return BrowserWindow.fromWebContents(context.event.sender) ?? null
 }
 
 export const getSenderWebContents = (): null | WebContents => {

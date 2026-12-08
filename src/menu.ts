@@ -43,6 +43,13 @@ type Mode = "concealedSecretsEnabled" | "insert" | "ready"
 // when that window loses the focus to another app or to the menu
 // itself. Items act on the window focused when they are clicked
 const windowModes = new Map<number, Set<Mode>>()
+
+// The window a menu item acts on, or `null` when none has the focus (the
+// menu stays usable on macOS with every window closed) — `null` whatever
+// Electron answers then, as its types say `null` and are not relied on
+const getFocusedWindow = (): null | BrowserWindow => {
+  return BrowserWindow.getFocusedWindow() ?? null
+}
 let menuWindowId: null | number = null
 
 export const setMenu = () => {
@@ -66,7 +73,7 @@ export const setMenu = () => {
         : `Shift+Ctrl+${route.shortcutKey}`,
       enabled: ready,
       async click() {
-        const focusedWindow = BrowserWindow.getFocusedWindow()
+        const focusedWindow = getFocusedWindow()
         if (focusedWindow !== null) {
           sendEvent(focusedWindow, "menuTriggeredRoute", route.to)
         }
@@ -96,7 +103,7 @@ export const setMenu = () => {
           label: `${t("menu.superbacked.about")} ${app.getName()}`,
           enabled: ready,
           async click() {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
+            const focusedWindow = getFocusedWindow()
             if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuAbout")
             }
@@ -109,7 +116,7 @@ export const setMenu = () => {
           accelerator: "CommandOrControl+,",
           enabled: ready,
           async click() {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
+            const focusedWindow = getFocusedWindow()
             if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuSettings")
             }
@@ -157,7 +164,7 @@ export const setMenu = () => {
           label: `${t("menu.file.closeWindow")}`,
           accelerator: runningMacOS ? "Command+W" : "Ctrl+W",
           click() {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
+            const focusedWindow = getFocusedWindow()
             if (focusedWindow !== null) {
               focusedWindow.close()
             }
@@ -209,7 +216,7 @@ export const setMenu = () => {
           label: t("menu.insert.bip39Mnemonic"),
           accelerator: runningMacOS ? "Shift+Command+M" : "Shift+Ctrl+M",
           click() {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
+            const focusedWindow = getFocusedWindow()
             if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuInsert", "mnemonic")
             }
@@ -220,7 +227,7 @@ export const setMenu = () => {
           label: t("menu.insert.bip39Passphrase"),
           accelerator: runningMacOS ? "Shift+Command+P" : "Shift+Ctrl+P",
           click() {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
+            const focusedWindow = getFocusedWindow()
             if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuInsert", "password")
             }
@@ -231,7 +238,7 @@ export const setMenu = () => {
           label: t("menu.insert.effPassphrase"),
           accelerator: runningMacOS ? "Shift+Command+E" : "Shift+Ctrl+E",
           click() {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
+            const focusedWindow = getFocusedWindow()
             if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuInsert", "passphrase")
             }
@@ -242,7 +249,7 @@ export const setMenu = () => {
           label: t("menu.insert.scanQrCode"),
           accelerator: runningMacOS ? "Shift+Command+S" : "Shift+Ctrl+S",
           click() {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
+            const focusedWindow = getFocusedWindow()
             if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuInsert", "scanQrCode")
             }
@@ -269,7 +276,7 @@ export const setMenu = () => {
           ),
           enabled: ready,
           click() {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
+            const focusedWindow = getFocusedWindow()
             if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuToggleConcealedSecrets")
             }
@@ -292,7 +299,7 @@ export const setMenu = () => {
           label: t("menu.view.toggleDeveloperTools"),
           accelerator: runningMacOS ? "Alt+Command+I" : "Ctrl+Shift+I",
           click() {
-            const focusedWindow = BrowserWindow.getFocusedWindow()
+            const focusedWindow = getFocusedWindow()
             if (focusedWindow !== null) {
               focusedWindow.webContents.toggleDevTools()
             }

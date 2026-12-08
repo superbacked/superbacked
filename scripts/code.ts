@@ -110,7 +110,9 @@ function setupStdinListener() {
 }
 
 function handleCompilationComplete(error: Error | null, stats?: MultiStats) {
-  if (error !== null) {
+  // webpack hands over `null` when there is no error — `undefined` is
+  // taken for none too, as a callback’s types are not relied on
+  if (error !== null && error !== undefined) {
     console.error(error)
     return
   }

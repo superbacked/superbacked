@@ -46,12 +46,15 @@ export default async (
       spawned.on("error", reject)
       let stdout = ""
       let stderr = ""
-      if (spawned.stdout !== null) {
+      // A stream is `null` when it is not piped and `undefined` when
+      // the command could not be spawned (see the listener above),
+      // though the types only say `null` — neither is there to use
+      if (spawned.stdout !== null && spawned.stdout !== undefined) {
         spawned.stdout.on("data", (data) => {
           stdout += data.toString()
         })
       }
-      if (spawned.stderr !== null) {
+      if (spawned.stderr !== null && spawned.stderr !== undefined) {
         spawned.stderr.on("data", (data) => {
           stderr += data.toString()
         })
@@ -80,7 +83,7 @@ export default async (
           })
         }
       })
-      if (spawned.stdin !== null) {
+      if (spawned.stdin !== null && spawned.stdin !== undefined) {
         spawned.stdin.end(input)
       }
     } catch (error) {

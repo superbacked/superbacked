@@ -473,7 +473,9 @@ export const getMainWindow = (): null | BrowserWindow => {
   if (mainWindowId === null) {
     return null
   }
-  return BrowserWindow.fromId(mainWindowId)
+  // `null` whatever Electron answers for a window that is gone — its
+  // types say `null`, which is not relied on
+  return BrowserWindow.fromId(mainWindowId) ?? null
 }
 
 // The packaged renderer has a real host to compare (see
