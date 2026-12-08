@@ -2,7 +2,6 @@ import {
   BrowserWindow,
   WebFrameMain,
   app,
-  ipcMain,
   powerMonitor,
   protocol,
   session,
@@ -622,10 +621,6 @@ cli.option("--no-sandbox", "disable sandbox").action(() => {
         app.quit()
       })
     }
-  })
-
-  ipcMain.on("newWindow", async () => {
-    await createWindow()
   })
 
   registerSyncHandlers()

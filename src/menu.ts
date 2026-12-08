@@ -3,7 +3,6 @@ import {
   Menu,
   MenuItemConstructorOptions,
   app,
-  ipcMain,
   systemPreferences,
   webContents,
 } from "electron"
@@ -13,6 +12,7 @@ import { t } from "i18next"
 // Commented out with the language menu below — see src/shared/i18n.ts.
 // import { locales, resources } from "@/src/shared/i18n"
 // import { locale, setLocale } from "@/src/index"
+import { createWindow } from "@/src/index"
 import { Route, routes, startsGroup } from "@/src/shared/routes"
 import { getSenderWebContents } from "@/src/utilities/ipc/handleContext"
 import { sendEvent } from "@/src/utilities/ipc/sendEvent"
@@ -156,7 +156,7 @@ export const setMenu = () => {
           label: `${t("menu.file.newWindow")}`,
           accelerator: runningMacOS ? "Command+N" : "Ctrl+N",
           click() {
-            ipcMain.emit("newWindow")
+            void createWindow()
           },
         },
         { type: "separator" },
