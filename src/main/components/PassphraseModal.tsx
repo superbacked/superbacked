@@ -33,7 +33,6 @@ interface PassphraseModalProps {
   onReset?: () => void
   isUnlocking: boolean
   error?: null | TranslationKey
-  errorCount?: number
 }
 
 const initialValues = (slot: "1" | "2") => {

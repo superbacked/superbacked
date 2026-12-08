@@ -42,7 +42,6 @@ interface CreateArchiveModalProps {
   }) => void
   onReset?: () => void
   error?: null | TranslationKey
-  errorCount?: number
 }
 
 const initialValues = (slot: "1" | "2") => {

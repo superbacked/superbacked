@@ -329,8 +329,6 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         computingRef.current = false
         return
       }
-      // Useful for debugging
-      // console.log(canvas.toDataURL("image/jpeg", 100))
       let code: null | string = null
       if (typeof BarcodeDetector !== "undefined") {
         // Use BarcodeDetector when available (currently macOS-only, see https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector)

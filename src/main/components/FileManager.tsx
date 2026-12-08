@@ -556,15 +556,6 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             try {
               const droppedFiles: FileWithAbsolutePath[] = []
               for (const file of files) {
-                // const totalSize = Array.from(selectedFiles).reduce(
-                //   (sum, currentFile) => sum + currentFile.size,
-                //   0
-                // )
-                // if (totalSize + file.size > 1024 * 1024 ** 2) {
-                //   throw new FileManagerError(
-                //     "components.fileManager.totalSizeExceeded"
-                //   )
-                // }
                 const fileManagerFile: FileWithAbsolutePath = {
                   absolutePath: window.api.getPathForFile(file),
                   name: file.name,

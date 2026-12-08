@@ -32,7 +32,9 @@ const FileList: FunctionComponent<FileListProps> = (props) => {
     // + 2px outline) — the list sits in a scroll area, which cuts off
     // whatever reaches past its edge
     <Stack gap="xs" p={4} ref={listRef}>
-      {props.files
+      {/* A copy is sorted — the list is the parent’s, and sorting it
+          in place would reorder what the parent holds */}
+      {[...props.files]
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((file, index) => (
           <Tooltip
