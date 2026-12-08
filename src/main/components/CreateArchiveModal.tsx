@@ -242,6 +242,9 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
             // after a failed creation that took the form away it is
             // filled, and the mark is what puts the caret back in it
             data-autofocus
+            // Not while the archive is created, like the passphrase —
+            // what the fields show is what the archive is made with
+            disabled={props.isLoading}
             label={t("components.createArchiveModal.filename")}
             placeholder={t("components.createArchiveModal.typeFilename")}
             required
@@ -254,6 +257,7 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
           <PassphraseInputWithStrength
             key="archivePassphrase"
             ref={passphraseInputRef}
+            disabled={props.isLoading}
             kdfProfile={activeKdfProfile}
             label={t("common.passphrase")}
             placeholder={t("common.typePassphrase")}
