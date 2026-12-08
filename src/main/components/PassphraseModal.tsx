@@ -14,6 +14,7 @@ import Modal from "@/src/main/components/Modal"
 import YubiKeyProtection from "@/src/main/components/YubiKeyProtection"
 import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
 import {
+  FocusReturn,
   focusFirstInvalidField,
   useFocusReturnTarget,
   useRestoreFocusAfter,
@@ -25,15 +26,26 @@ import { TranslationKey } from "@/src/shared/types/i18n"
 import { SlotOption } from "@/src/shared/yubikeySlot"
 
 interface PassphraseModalProps {
-  opened: boolean
+  error: null | TranslationKey
+  isUnlocking: boolean
   onClose: () => void
+  onReset?: () => void
   onSubmit: (
     passphrase: string,
     options: { slot: SlotOption; yubikey: boolean }
   ) => void
-  onReset?: () => void
-  isUnlocking: boolean
-  error: null | TranslationKey
+  opened: boolean
+  // Where the focus goes as the modal closes, when a way out of it
+  // leaves something showing that should take it (see
+  // src/main/components/Modal.tsx)
+  returnFocusTo?: FocusReturn
+  // Another way out of the modal than its passphrase, offered beside
+  // the button that submits it — the form is emptied as it is taken
+  secondaryAction?: { label: string; onClick: () => void }
+  submitLabel: string
+  title: string
+  // Worded by what is unlocked, as it agrees with it in French
+  yubiKeyLabel: string
 }
 
 const initialValues = (slot: SlotOption) => {
@@ -44,6 +56,10 @@ const initialValues = (slot: SlotOption) => {
   }
 }
 
+// Asks for the passphrase that unlocks something, with the YubiKey that
+// may protect it: a block (see src/main/routes/Restore.tsx) or an
+// archive (see src/main/components/RestoreArchiveModal.tsx), each in its
+// own words
 const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
   const { i18n, t } = useTranslation()
   const { defaultSlot, setDefaultSlot } = useDefaultYubiKeySlot()
@@ -68,7 +84,7 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
   })
   // The YubiKey step takes the form’s place while the key awaits touch
   const touchAwaited = useYubiKeyTouchAwaited(props.isUnlocking)
-  // A failed unlock puts the caret back in the passphrase field, which
+  // A failed attempt puts the caret back in the passphrase field, which
   // was disabled (or replaced by the touch step) while it ran — also
   // when the button was clicked, where the focus would otherwise go
   // back: the passphrase is what is typed again, and Enter in the field
@@ -80,7 +96,12 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
     containerRef: formRef,
     focusReturn: passphraseFocusReturn,
   })
-  const handleUnlock = useCallback(() => {
+  const handleSecondaryAction = useCallback(() => {
+    form.reset()
+    props.onReset?.()
+    props.secondaryAction?.onClick()
+  }, [form, props])
+  const handleSubmit = useCallback(() => {
     const validation = form.validate()
     if (validation.hasErrors === false) {
       if (form.values.yubikey === true) {
@@ -123,10 +144,10 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i18n.language])
   return (
-    // While the block is being unlocked the modal stays, like the archive
-    // modals (see src/main/components/CreateArchiveModal.tsx)
-    // — closing it would leave the unlock running out of sight, to show
-    // its secret or its error after it was dismissed
+    // While it works the modal stays, like the one that creates an
+    // archive (see src/main/components/CreateArchiveModal.tsx) — closing
+    // it would leave the work running out of sight, to show its result
+    // or its error after it was dismissed
     <Modal
       centered
       closeButtonProps={{ disabled: props.isUnlocking }}
@@ -135,7 +156,8 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
       layer="task"
       onClose={handleClose}
       opened={props.opened}
-      title={t("components.passphraseModal.unlockBlock")}
+      returnFocusTo={props.returnFocusTo}
+      title={props.title}
       trapFocus={trapFocus}
     >
       {touchAwaited === true ? (
@@ -144,15 +166,15 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
         <form
           noValidate
           onSubmit={(event) => {
-            // Wrapped at event time: handleUnlock names the passphrase
+            // Wrapped at event time: handleSubmit names the passphrase
             // field through a ref, which render must not read
-            form.onSubmit(handleUnlock)(event)
+            form.onSubmit(handleSubmit)(event)
           }}
           ref={formRef}
         >
           <PasswordInput
             // Marked although the rule would pick it while it is empty:
-            // after a failed unlock that took the form away it is
+            // after a failed attempt that took the form away it is
             // filled, and the mark is what puts the caret back in it
             data-autofocus
             disabled={props.isUnlocking}
@@ -170,7 +192,7 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
           <YubiKeyProtection
             checked={form.values.yubikey}
             disabled={props.isUnlocking}
-            label={t("common.protectedWithYubiKey")}
+            label={props.yubiKeyLabel}
             onChange={handleYubikeyChange}
             onSlotChange={handleSlotChange}
             slot={form.values.slot}
@@ -185,13 +207,22 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
             </Fragment>
           ) : null}
           <Group justify="flex-end">
+            {props.secondaryAction !== undefined ? (
+              <Button
+                disabled={props.isUnlocking}
+                onClick={handleSecondaryAction}
+                variant="signatureTextGradient"
+              >
+                {props.secondaryAction.label}
+              </Button>
+            ) : null}
             <Button
               disabled={props.isUnlocking}
               loading={props.isUnlocking}
-              onClick={handleUnlock}
+              onClick={handleSubmit}
               variant="signatureGradient"
             >
-              {t("components.passphraseModal.unlock")}
+              {props.submitLabel}
             </Button>
           </Group>
         </form>

@@ -1637,6 +1637,9 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             }
           }}
           opened={showPassphraseModal}
+          submitLabel={t("components.passphraseModal.unlock")}
+          title={t("components.passphraseModal.unlockBlock")}
+          yubiKeyLabel={t("common.protectedWithYubiKey")}
         />
       </Container>
     )
