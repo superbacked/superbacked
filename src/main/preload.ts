@@ -59,6 +59,7 @@ const api: Api = {
     scheduleClipboardClear: invoke("scheduleClipboardClear"),
     create: invoke("create"),
     renderCarrierPdf: invoke("renderCarrierPdf"),
+    renderCalibrationPdf: invoke("renderCalibrationPdf"),
     duplicate: invoke("duplicate"),
     getDefaultPrinter: invoke("getDefaultPrinter"),
     getPrinters: invoke("getPrinters"),

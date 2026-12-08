@@ -152,27 +152,158 @@ const TrimMarks: FunctionComponent = () => {
   )
 }
 
+// What to measure on the calibration block is the distance between the
+// two vertical trim marks above it, which is the block’s width and what
+// the scale is computed from (see trimMarkWidthMm in
+// src/main/routes/Create.tsx). The marks stay the only reference: a
+// caption sits between them, halfway up their length, with an arrow
+// from each side of it toward the mark on that side — dashed and twice
+// a mark’s stroke, so it is not taken for one, and stopping short of
+// the mark by the gap that separates the marks of a corner
+const measureArrowHead = 0.07 // in
+
+const Measure = styled.div`
+  position: absolute;
+  top: ${-(markGap + markLength) / 2}in;
+  left: ${markGap}in;
+  width: ${4 - 2 * markGap}in;
+  display: flex;
+  align-items: center;
+  gap: 0.06in;
+  font-size: 0.09375in;
+  font-weight: bold;
+  line-height: 1;
+  transform: translateY(-50%);
+  white-space: nowrap;
+`
+
+const MeasureArrow: FunctionComponent<{ direction: "left" | "right" }> = ({
+  direction,
+}) => (
+  <div
+    style={{
+      flex: 1,
+      height: `${measureArrowHead}in`,
+      position: "relative",
+    }}
+  >
+    <div
+      style={{
+        borderTop: `${2 * markStroke}in dashed black`,
+        // Up to the head’s base and no further — under the head the
+        // line would show past its tip, being wider than the tip is
+        left: direction === "left" ? `${measureArrowHead}in` : 0,
+        position: "absolute",
+        right: direction === "right" ? `${measureArrowHead}in` : 0,
+        top: "50%",
+        transform: "translateY(-50%)",
+      }}
+    />
+    <svg
+      height={`${measureArrowHead}in`}
+      style={{
+        position: "absolute",
+        top: 0,
+        ...(direction === "left" ? { left: 0 } : { right: 0 }),
+      }}
+      viewBox="0 0 1 1"
+      width={`${measureArrowHead}in`}
+    >
+      <polygon
+        fill="black"
+        points={direction === "left" ? "0,0.5 1,0 1,1" : "1,0.5 0,0 0,1"}
+      />
+    </svg>
+  </div>
+)
+
+// The calibration block’s QR code with a word across its middle, on
+// white — it shows at a glance that this is no backup, and the code no
+// longer scans, so nobody is asked for a passphrase nothing answers to.
+// The code fills the block’s width as it does on any block, and what
+// is cleared for the word follows its modules, so none is cut (see
+// src/block/components/QrCode.tsx)
+const qrCodeWidth = 4 - 2 * 0.34 // in, the block less its padding
+const sampleFontSize = 0.28 // in
+// Roboto Mono sets every character 0.6 of its size wide
+const sampleCharacterWidth = 0.6 * sampleFontSize // in
+const samplePadding = 0.08 // in, around the word
+
+const sampleClear = (word: string): { height: number; width: number } => {
+  return {
+    height: (sampleFontSize + 2 * samplePadding) / qrCodeWidth,
+    width:
+      (word.length * sampleCharacterWidth + 2 * samplePadding) / qrCodeWidth,
+  }
+}
+
+const SampleQrCode = styled.div`
+  position: relative;
+  align-self: stretch;
+  & > svg {
+    display: block;
+    width: 100%;
+  }
+`
+
+const SampleMark = styled.div`
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  font-size: ${sampleFontSize}in;
+  font-weight: bold;
+  line-height: 1;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+`
+
+// The calibration block is drawn like any block, its label saying what
+// it is in the app’s language — the block is the same for everyone and
+// carries none of its own. Two things set it apart: the word across its
+// QR code, and what to measure pointed out above it
 const BlockContent: FunctionComponent<{ data: Data; t: TFunction }> = ({
   data,
   t,
-}) => (
-  <>
-    <QrCode ecc={data.ecc} value={data.payloadText} />
-    <Hash>
-      {data.shortHash}
-      {data.label ? ` ${data.label}` : null}
-    </Hash>
-    {data.disableBranding !== true ? (
-      <>
-        <Disclaimer>{t("block.importantDocumentDoNotDiscard")}</Disclaimer>
-        <Recover>superbacked.com/recover</Recover>
-        <LogoContainer>
-          <Logo width="0.5in" height="0.5in" />
-        </LogoContainer>
-      </>
-    ) : null}
-  </>
-)
+}) => {
+  const label =
+    data.calibration === true ? t("block.calibrationBlock") : data.label
+  return (
+    <>
+      {data.calibration === true ? (
+        <SampleQrCode>
+          <QrCode
+            clear={sampleClear(t("block.sample"))}
+            ecc={data.ecc}
+            value={data.payloadText}
+          />
+          <SampleMark>{t("block.sample")}</SampleMark>
+        </SampleQrCode>
+      ) : (
+        <QrCode ecc={data.ecc} value={data.payloadText} />
+      )}
+      <Hash>
+        {data.shortHash}
+        {label ? ` ${label}` : null}
+      </Hash>
+      {data.calibration === true ? (
+        <Measure>
+          <MeasureArrow direction="left" />
+          {t("block.measureBetweenTheseTwoCutMarks")}
+          <MeasureArrow direction="right" />
+        </Measure>
+      ) : null}
+      {data.disableBranding !== true ? (
+        <>
+          <Disclaimer>{t("block.importantDocumentDoNotDiscard")}</Disclaimer>
+          <Recover>superbacked.com/recover</Recover>
+          <LogoContainer>
+            <Logo width="0.5in" height="0.5in" />
+          </LogoContainer>
+        </>
+      ) : null}
+    </>
+  )
+}
 
 const App = () => {
   const { t } = useTranslation()

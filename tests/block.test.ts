@@ -2,6 +2,7 @@ import assert from "assert"
 import { createHmac } from "crypto"
 import { suite, test } from "node:test"
 
+import calibrationBlock from "@/src/handlers/calibrationBlock.json"
 import { legacyKdfProfile } from "@/src/shared/kdfProfiles"
 import {
   archiveOnlySecret,
@@ -162,6 +163,24 @@ suite("block", () => {
   test("goes negative when secrets no longer fit", () => {
     const blockUsage = getBlockUsage(["a".repeat(blockSize)], false)
     assert.strictEqual(blockUsage.remainingSpace, -30 - schemeHeaderLength)
+  })
+
+  test("ships calibration block of the size of any block", () => {
+    // A block to whoever looks at it — the fixed size is what gives
+    // every block the same QR code — and the same one every time (see
+    // renderCalibrationPdf in src/handlers/create.ts)
+    assert.deepStrictEqual(Object.keys(calibrationBlock), [
+      "salt",
+      "data",
+      "metadata",
+    ])
+    assert.strictEqual(Buffer.from(calibrationBlock.salt, "base64").length, 16)
+    assert.strictEqual(
+      Buffer.from(calibrationBlock.data, "base64").length,
+      blockSize
+    )
+    // No label of its own — the page labels it in the app’s language
+    assert.deepStrictEqual(calibrationBlock.metadata, {})
   })
 
   test("round-trips block message", () => {

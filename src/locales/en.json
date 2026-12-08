@@ -41,6 +41,9 @@
     }
   },
   "block": {
+    "sample": "Sample",
+    "calibrationBlock": "Calibration block",
+    "measureBetweenTheseTwoCutMarks": "Measure between these two cut marks",
     "importantDocumentDoNotDiscard": "Important document, do not discard"
   },
   "components": {
@@ -379,6 +382,7 @@
       "customScale": "Custom scale",
       "printingBlock": "Printing block",
       "printingBlockset": "Printing blockset",
+      "printingCalibrationBlock": "Printing calibration block",
       "printingCancelled": "Printing cancelled",
       "paper": "Paper",
       "paperLetter": "Letter (8.5 × 11-inch)",
@@ -387,8 +391,8 @@
       "scale": "Scale",
       "determineScale": "Determine scale",
       "width": "Width",
-      "determineScalePrint": "Insert regular {{paper}} paper in {{printer}}, press Print and wait for printing to complete.",
-      "determineScaleMeasure": "Measure width in millimeters between horizontal trim marks, enter it and press Determine.",
+      "determineScalePrint": "Insert regular {{paper}} paper in {{printer}}, press Print and wait for calibration block to print.",
+      "determineScaleMeasure": "Measure distance marked on calibration block in millimeters, enter it and press Determine.",
       "determine": "Determine",
       "save": "Save",
       "blockSaved": "Block saved",

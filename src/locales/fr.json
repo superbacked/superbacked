@@ -41,6 +41,9 @@
     }
   },
   "block": {
+    "sample": "Spécimen",
+    "calibrationBlock": "Bloc d’étalonnage",
+    "measureBetweenTheseTwoCutMarks": "Mesurez entre ces deux repères de coupe",
     "importantDocumentDoNotDiscard": "Document important, ne pas jeter"
   },
   "components": {
@@ -379,6 +382,7 @@
       "customScale": "Échelle personnalisée",
       "printingBlock": "Impression du bloc",
       "printingBlockset": "Impression de l’ensemble de blocs",
+      "printingCalibrationBlock": "Impression du bloc d’étalonnage",
       "printingCancelled": "Impression annulée",
       "paper": "Papier",
       "paperLetter": "Letter (8,5 × 11 pouces)",
@@ -387,8 +391,8 @@
       "scale": "Échelle",
       "determineScale": "Déterminer l’échelle",
       "width": "Largeur",
-      "determineScalePrint": "Insérez du papier {{paper}} ordinaire dans {{printer}}, appuyez sur Imprimer et attendez la fin de l’impression.",
-      "determineScaleMeasure": "Mesurez la largeur en millimètres entre les repères de coupe horizontaux, saisissez-la et appuyez sur Déterminer.",
+      "determineScalePrint": "Insérez du papier {{paper}} ordinaire dans {{printer}}, appuyez sur Imprimer et attendez la fin de l’impression du bloc d’étalonnage.",
+      "determineScaleMeasure": "Mesurez la distance indiquée sur le bloc d’étalonnage en millimètres, saisissez-la et appuyez sur Déterminer.",
       "determine": "Déterminer",
       "save": "Enregistrer",
       "blockSaved": "Bloc enregistré",

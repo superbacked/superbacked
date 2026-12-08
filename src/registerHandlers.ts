@@ -7,7 +7,11 @@ import {
 } from "@/src/handlers/archive"
 import chooseDirectory from "@/src/handlers/chooseDirectory"
 import { chooseBlockFile, chooseFiles } from "@/src/handlers/chooseFiles"
-import create, { Secret, renderCarrierPdf } from "@/src/handlers/create"
+import create, {
+  Secret,
+  renderCalibrationPdf,
+  renderCarrierPdf,
+} from "@/src/handlers/create"
 import {
   DetachedArchiveSource,
   createDetachedArchives,
@@ -121,6 +125,7 @@ const asyncHandlers = {
   computeBip85Mnemonic,
   scheduleClipboardClear,
   renderCarrierPdf,
+  renderCalibrationPdf,
   duplicate,
   getDefaultPrinter,
   getPrinters,

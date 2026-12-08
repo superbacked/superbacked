@@ -116,6 +116,27 @@ const trimMarkWidthMm = 101.6
 // the print is through, cancelled or left
 const printingNotificationId = "printing"
 
+// Show the notification of a print: it stays for as long as the print
+// runs and offers to cancel it. The one of a print just cancelled may
+// still be showing, under the same id — and one that is showing is not
+// shown again, so it goes first
+const showPrintingNotification = (
+  message: string,
+  cancelLabel: string,
+  onCancel: () => void
+): void => {
+  notifications.hide(printingNotificationId)
+  showNotificationWithButton({
+    autoClose: false,
+    buttonLabel: cancelLabel,
+    buttonOnClick: onCancel,
+    id: printingNotificationId,
+    keepOnClick: true,
+    message: message,
+    withCloseButton: false,
+  })
+}
+
 // Built-in default custom scales for known printers at statement size (their
 // drivers shrink 5.5 × 8.5 media by a printer-specific amount). Any printer not
 // listed defaults to 1.
@@ -1050,8 +1071,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   // A print under way belongs to this view, like a creation (see
   // creationRef above): the ref holds a token for the run, and a run
   // that no longer finds its own token there has been cancelled — by
-  // its notification’s button, by the determine-scale modal’s, or by
-  // the view being left. It then sends nothing more, and what it had
+  // its notification’s button or by the view being left. It then sends nothing more, and what it had
   // queued is called back (see cancelPrintJobs in
   // src/handlers/print.ts) — a page the printer already holds still
   // prints. The token keeps whether the blocks were kept before the
@@ -1123,18 +1143,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       setIsPrinting(true)
       // Stays for as long as the print runs, so it can be cancelled
       // from here — the system’s print queue may be out of reach
-      showNotificationWithButton({
-        autoClose: false,
-        buttonLabel: t("common.cancel"),
-        buttonOnClick: cancelPrint,
-        id: printingNotificationId,
-        keepOnClick: true,
-        message:
-          qrs.length > 1
-            ? t("routes.create.printingBlockset")
-            : t("routes.create.printingBlock"),
-        withCloseButton: false,
-      })
+      showPrintingNotification(
+        qrs.length > 1
+          ? t("routes.create.printingBlockset")
+          : t("routes.create.printingBlock"),
+        t("common.cancel"),
+        cancelPrint
+      )
       const numericScale = typeof scale === "number" ? scale : 1
       savePrintSettings(printerName, selectedPaperSize, {
         heavyweight,
@@ -1215,41 +1230,31 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       waitForPrinter,
     ]
   )
-  // Calibration print: a single block at scale 1 on regular (non-heavyweight)
-  // paper, so the user can measure it and determine the scale.
+  // Calibration print: the calibration block at scale 1 on regular
+  // (non-heavyweight) paper, so the user can measure it and determine
+  // the scale — a block to the printer that holds nothing of the backup
+  // (see renderCalibrationPdf in src/handlers/create.ts)
   const printCalibration = useCallback(
     async (printerName: string, selectedPaperSize: PaperSize) => {
-      const qr = qrs[0]
-      if (qr === undefined) {
-        return
-      }
-      // Cancelled by the modal it runs in (see cancelDetermineScale),
-      // which stays in front for as long as it prints
       const run = { blocksKept: blocksKept, queued: false }
       printRunRef.current = run
       const cancelled = (): boolean => {
         return printRunRef.current !== run
       }
       setIsPrinting(true)
-      // Stays while it prints like the notification of a print run, so
-      // a cancelled print is said in its place too
-      notifications.show({
-        autoClose: false,
-        id: printingNotificationId,
-        message: t("routes.create.printingBlock"),
-        withCloseButton: false,
-      })
+      // Cancelled from its notification like a print run — which shows
+      // above the modal, and is the way out of it while it prints
+      showPrintingNotification(
+        t("routes.create.printingCalibrationBlock"),
+        t("common.cancel"),
+        cancelPrint
+      )
       try {
         const mediaSize =
           selectedPaperSize === "statement"
             ? { width: 5.5, height: 8.5 }
             : { width: 8.5, height: 11 }
-        const pdf = await window.api.invoke.renderCarrierPdf(
-          qr.payload,
-          qr.label,
-          mediaSize,
-          1
-        )
+        const pdf = await window.api.invoke.renderCalibrationPdf(mediaSize)
         if (cancelled() === true) {
           return
         }
@@ -1288,7 +1293,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         })
       }
     },
-    [blocksKept, qrs, t, waitForPrinter]
+    [blocksKept, cancelPrint, t, waitForPrinter]
   )
   useEffect(() => {
     if (Object.keys(form.errors).length > 0) {
@@ -2035,11 +2040,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       determineScaleFocusReturn.set(scaleInputRef.current)
       setShowDetermineScaleModal(false)
     }
-    // Cancels the calibration print too when it is under way — the
-    // only way out of the modal while it prints, so a printer that
-    // never answers does not hold it open
+    // Not while the calibration block prints — the print is cancelled
+    // from its notification first, which a printer that never answers
+    // leaves as the way out
     const cancelDetermineScale = () => {
-      cancelPrint()
       setShowDetermineScaleModal(false)
     }
     const blocks: ReactNode[] = []
@@ -2333,7 +2337,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               </Text>
               <Space h="xl" />
               <Group justify="flex-end">
-                <Button variant="default" onClick={cancelDetermineScale}>
+                <Button
+                  disabled={isPrinting}
+                  variant="default"
+                  onClick={cancelDetermineScale}
+                >
                   {t("common.cancel")}
                 </Button>
                 <Button
