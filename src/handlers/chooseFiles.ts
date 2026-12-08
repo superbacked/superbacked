@@ -2,8 +2,8 @@ import { dialog } from "electron"
 import { readFile, stat } from "fs/promises"
 import { basename, extname } from "path"
 
-import { getMainWindow } from "@/src/index"
 import { getSenderWindow } from "@/src/utilities/ipc/handleContext"
+import { getMainWindow } from "@/src/windows"
 
 // The keyboard’s way to what is otherwise dropped on the window: the
 // system’s file dialog, answering in the shape a drop is handled in, so

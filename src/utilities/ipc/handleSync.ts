@@ -1,7 +1,7 @@
 import { IpcMainEvent, ipcMain } from "electron"
 
-import { validateSender } from "@/src/index"
 import { IpcSyncHandlers } from "@/src/registerHandlers"
+import { validateSender } from "@/src/windows"
 
 // Extract channel names from IpcSyncHandlers
 type HandleSyncChannel = keyof IpcSyncHandlers

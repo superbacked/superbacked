@@ -172,7 +172,7 @@ export function unset<Key extends keyof Store>(key: Key): void {
 // set in Settings and the ones remembered along the way (scanner
 // source, printer, YubiKey slot) alike. The window’s geometry stays —
 // it is not a choice made anywhere, and the window saves it again as
-// it closes (see src/index.ts), so deleting it would not last
+// it closes (see src/windows.ts), so deleting it would not last
 export function reset(): void {
   for (const key of Object.keys(schema) as (keyof Store)[]) {
     if (key !== "windowGeometry") {

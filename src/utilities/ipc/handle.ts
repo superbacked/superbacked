@@ -1,8 +1,8 @@
 import { IpcMainInvokeEvent, ipcMain } from "electron"
 
-import { validateSender } from "@/src/index"
 import { IpcHandlers } from "@/src/registerHandlers"
 import { runWithHandleContext } from "@/src/utilities/ipc/handleContext"
+import { validateSender } from "@/src/windows"
 
 // Extract channel names from IpcHandlers
 type HandleChannel = keyof IpcHandlers

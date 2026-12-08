@@ -1,5 +1,5 @@
-import { getMainWindow } from "@/src/index"
 import { getSenderWindow } from "@/src/utilities/ipc/handleContext"
+import { getMainWindow } from "@/src/windows"
 
 export default function toggleMaximize(): void {
   const window = getSenderWindow() ?? getMainWindow()

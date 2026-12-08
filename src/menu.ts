@@ -12,7 +12,6 @@ import { t } from "i18next"
 // Commented out with the language menu below — see src/shared/i18n.ts.
 // import { locales, resources } from "@/src/shared/i18n"
 // import { getLocale, setLocale } from "@/src/locale"
-import { createWindow } from "@/src/index"
 import { Route, routes, startsGroup } from "@/src/shared/routes"
 import { getSenderWebContents } from "@/src/utilities/ipc/handleContext"
 import { sendEvent } from "@/src/utilities/ipc/sendEvent"
@@ -51,6 +50,19 @@ const getFocusedWindow = (): null | BrowserWindow => {
   return BrowserWindow.getFocusedWindow() ?? null
 }
 let menuWindowId: null | number = null
+
+// What File → New Window does, handed over by the entry point before
+// the menu is first set (see src/index.ts) — windows report to the menu
+// (see src/windows.ts), so the menu imports nothing from them
+let newWindowAction: null | (() => void) = null
+
+/**
+ * Set what File → New Window does
+ * @param action opens a window
+ */
+export const setNewWindowAction = (action: () => void): void => {
+  newWindowAction = action
+}
 
 export const setMenu = () => {
   const enabledModes: ReadonlySet<Mode> =
@@ -156,7 +168,9 @@ export const setMenu = () => {
           label: `${t("menu.file.newWindow")}`,
           accelerator: runningMacOS ? "Command+N" : "Ctrl+N",
           click() {
-            void createWindow()
+            if (newWindowAction !== null) {
+              newWindowAction()
+            }
           },
         },
         { type: "separator" },

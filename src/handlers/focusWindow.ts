@@ -1,9 +1,9 @@
 import { BrowserWindow } from "electron"
 
-import { getMainWindow } from "@/src/index"
 import { getSenderWindow } from "@/src/utilities/ipc/handleContext"
 import spawn from "@/src/utilities/spawn"
 import { isSuperbackedOs } from "@/src/utilities/superbackedOs"
+import { getMainWindow } from "@/src/windows"
 
 // A drop hands the window files, not keyboard focus — the source window
 // (a file manager) keeps it, so a field the renderer focuses afterwards

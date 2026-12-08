@@ -1,4 +1,3 @@
-import { getMainWindow } from "@/src/index"
 import { PaperSize } from "@/src/shared/types/print"
 import { parsePrintJobId } from "@/src/shared/utilities/printJobId"
 import {
@@ -6,6 +5,7 @@ import {
   getSenderWindow,
 } from "@/src/utilities/ipc/handleContext"
 import spawn from "@/src/utilities/spawn"
+import { getMainWindow } from "@/src/windows"
 
 export interface Printer {
   name: string
