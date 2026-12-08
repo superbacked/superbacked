@@ -39,7 +39,10 @@ export function handle<Channel extends HandleChannel>(
   ipcMain.handle(
     channel as string,
     (event: IpcMainInvokeEvent, ...args: unknown[]) => {
-      if (event.senderFrame && validateSender(event.senderFrame) !== true) {
+      if (
+        event.senderFrame !== null &&
+        validateSender(event.senderFrame) !== true
+      ) {
         throw new Error("Wrong sender")
       }
       return runWithHandleContext({ event }, async () =>

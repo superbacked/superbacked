@@ -67,7 +67,7 @@ export const setMenu = () => {
       enabled: ready,
       async click() {
         const focusedWindow = BrowserWindow.getFocusedWindow()
-        if (focusedWindow) {
+        if (focusedWindow !== null) {
           sendEvent(focusedWindow, "menuTriggeredRoute", route.to)
         }
       },
@@ -97,7 +97,7 @@ export const setMenu = () => {
           enabled: ready,
           async click() {
             const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
+            if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuAbout")
             }
           },
@@ -110,7 +110,7 @@ export const setMenu = () => {
           enabled: ready,
           async click() {
             const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
+            if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuSettings")
             }
           },
@@ -158,7 +158,7 @@ export const setMenu = () => {
           accelerator: runningMacOS ? "Command+W" : "Ctrl+W",
           click() {
             const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
+            if (focusedWindow !== null) {
               focusedWindow.close()
             }
           },
@@ -210,7 +210,7 @@ export const setMenu = () => {
           accelerator: runningMacOS ? "Shift+Command+M" : "Shift+Ctrl+M",
           click() {
             const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
+            if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuInsert", "mnemonic")
             }
           },
@@ -221,7 +221,7 @@ export const setMenu = () => {
           accelerator: runningMacOS ? "Shift+Command+P" : "Shift+Ctrl+P",
           click() {
             const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
+            if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuInsert", "password")
             }
           },
@@ -232,7 +232,7 @@ export const setMenu = () => {
           accelerator: runningMacOS ? "Shift+Command+E" : "Shift+Ctrl+E",
           click() {
             const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
+            if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuInsert", "passphrase")
             }
           },
@@ -243,7 +243,7 @@ export const setMenu = () => {
           accelerator: runningMacOS ? "Shift+Command+S" : "Shift+Ctrl+S",
           click() {
             const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
+            if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuInsert", "scanQrCode")
             }
           },
@@ -270,7 +270,7 @@ export const setMenu = () => {
           enabled: ready,
           click() {
             const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
+            if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuToggleConcealedSecrets")
             }
           },
@@ -293,7 +293,7 @@ export const setMenu = () => {
           accelerator: runningMacOS ? "Alt+Command+I" : "Ctrl+Shift+I",
           click() {
             const focusedWindow = BrowserWindow.getFocusedWindow()
-            if (focusedWindow) {
+            if (focusedWindow !== null) {
               focusedWindow.webContents.toggleDevTools()
             }
           },

@@ -46,12 +46,12 @@ export default async (
       spawned.on("error", reject)
       let stdout = ""
       let stderr = ""
-      if (spawned.stdout) {
+      if (spawned.stdout !== null) {
         spawned.stdout.on("data", (data) => {
           stdout += data.toString()
         })
       }
-      if (spawned.stderr) {
+      if (spawned.stderr !== null) {
         spawned.stderr.on("data", (data) => {
           stderr += data.toString()
         })
@@ -80,7 +80,7 @@ export default async (
           })
         }
       })
-      if (spawned.stdin) {
+      if (spawned.stdin !== null) {
         spawned.stdin.end(input)
       }
     } catch (error) {

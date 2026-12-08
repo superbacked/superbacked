@@ -19,9 +19,6 @@ export default async (
   const saveDialogReturnValue = await chooseDirectory(message)
   if (saveDialogReturnValue.canceled !== true) {
     const selectedPath = saveDialogReturnValue.filePath
-    if (!selectedPath) {
-      throw new Error("Could not get selected path")
-    }
     for (const qr of qrs) {
       if (formats.includes("jpg")) {
         const jpgFile = join(selectedPath, `${qr.shortHash}.jpg`)

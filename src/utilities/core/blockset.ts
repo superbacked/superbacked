@@ -113,7 +113,7 @@ export const encryptBlockset = async (
         passphrase: secret.passphrase,
       }
       const blockSecrets = shareSecretsByBlock[index]
-      if (blockSecrets) {
+      if (blockSecrets !== undefined) {
         blockSecrets.push(shareSecret)
       } else {
         shareSecretsByBlock[index] = [shareSecret]

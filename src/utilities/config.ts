@@ -156,7 +156,7 @@ export function set<Key extends keyof Store>(
 export function get(): Store
 export function get<Key extends keyof Store>(key?: Key): Store[Key]
 export function get<Key extends keyof Store>(key?: Key): Store | Store[Key] {
-  if (key) {
+  if (key !== undefined) {
     return config.get(key)
   } else {
     return config.store

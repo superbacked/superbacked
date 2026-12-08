@@ -346,7 +346,7 @@ export let locale: Locale = defaultLocale
 
 const preferredSystemLanguages = app.getPreferredSystemLanguages()
 const preferredLanguage = preferredSystemLanguages[0]
-if (preferredLanguage) {
+if (preferredLanguage !== undefined && preferredLanguage !== "") {
   const systemLocale = preferredLanguage.split("-")[0] as Locale
   if (locales.includes(systemLocale)) {
     locale = systemLocale

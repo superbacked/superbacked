@@ -17,7 +17,7 @@ export type PrinterStatus = "printing" | "standby"
 
 export const getPrinters = async (): Promise<Printer[]> => {
   const window = getSenderWindow() ?? getMainWindow()
-  if (!window) {
+  if (window === null) {
     throw new Error("Could not get sender window")
   }
   const printers = await window.webContents.getPrintersAsync()
@@ -68,7 +68,7 @@ export const getPrinterPageSizes = async (
   const pageSizeLine = lines.find((line) =>
     line.startsWith("PageSize/Media Size:")
   )
-  if (!pageSizeLine) {
+  if (pageSizeLine === undefined) {
     throw new Error("Could not determine printer page sizes")
   }
   return pageSizeLine.replace("PageSize/Media Size:", "").trim()

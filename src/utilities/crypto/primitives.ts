@@ -72,7 +72,7 @@ export const getRandomInt = async (
 ): Promise<number> => {
   return new Promise((resolve, reject) => {
     randomInt(min, max, (error, integer) => {
-      if (error) {
+      if (error !== null) {
         reject(error)
       } else {
         resolve(integer)

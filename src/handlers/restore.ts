@@ -30,11 +30,11 @@ const shamirSharesBySender = new Map<number, Buffer[]>()
 
 const getShamirShares = (): Buffer[] => {
   const sender = getSenderWebContents()
-  if (!sender) {
+  if (sender === null) {
     throw new Error("Could not resolve sender")
   }
   let shamirShares = shamirSharesBySender.get(sender.id)
-  if (!shamirShares) {
+  if (shamirShares === undefined) {
     shamirShares = []
     shamirSharesBySender.set(sender.id, shamirShares)
     // Free share material when the window goes away — an abandoned restore
@@ -62,7 +62,7 @@ const duplicateShamirShare = (
 
 export const restoreReset = () => {
   const sender = getSenderWebContents()
-  if (sender) {
+  if (sender !== null) {
     shamirSharesBySender.delete(sender.id)
   }
 }
