@@ -187,12 +187,22 @@ const Modal: FunctionComponent<ModalProps> = (props) => {
           here by the rule every view follows, or stays parked here
           (see src/main/utilities/focus.ts). A trap held off until the
           window has the focus holds this off too (see
-          src/main/utilities/windowFocus.ts) */}
+          src/main/utilities/windowFocus.ts).
+
+          Mantine’s focus trap also listens for Tab on the whole
+          document, and one whose modal holds nothing Tab can reach
+          cancels the key wherever the focus is — a modal with every
+          control disabled while it works, or with none at all, would so
+          take Tab from the modal showing above it. While another modal
+          is in front, this element counts as within Tab’s reach, which
+          is all the trap looks for. Tab never lands on it: the modal in
+          front keeps the key within its own controls */}
       <FocusTrap.InitialFocus
         data-focus-park
         onFocus={(event) => {
           focusModalContent(event.currentTarget)
         }}
+        tabIndex={opened === true && inFront === false ? 0 : -1}
       />
       {modalProps.children}
     </MantineModal>
