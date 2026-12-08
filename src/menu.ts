@@ -11,7 +11,7 @@ import { t } from "i18next"
 
 // Commented out with the language menu below — see src/shared/i18n.ts.
 // import { locales, resources } from "@/src/shared/i18n"
-// import { locale, setLocale } from "@/src/index"
+// import { getLocale, setLocale } from "@/src/locale"
 import { createWindow } from "@/src/index"
 import { Route, routes, startsGroup } from "@/src/shared/routes"
 import { getSenderWebContents } from "@/src/utilities/ipc/handleContext"

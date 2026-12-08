@@ -51,7 +51,7 @@ import {
   provisionYubiKey,
   readYubiKeyModel,
 } from "@/src/handlers/yubikeyProvisioning"
-import { locale } from "@/src/index"
+import { getLocale } from "@/src/locale"
 import { disableModes, enableModes } from "@/src/menu"
 import { Locale } from "@/src/shared/i18n"
 import { TranslationKey } from "@/src/shared/types/i18n"
@@ -257,7 +257,7 @@ export const registerHandlers = () => {
 
 // Sync handler map
 const syncHandlers = {
-  getLocale: () => locale,
+  getLocale: getLocale,
   getVersion: () => app.getVersion(),
   getConfig,
   setConfig,

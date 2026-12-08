@@ -24,7 +24,7 @@ import {
 } from "@/src/cli/derivePassword"
 import { provisionYubikeyAction } from "@/src/cli/provisionYubikey"
 import { bold } from "@/src/cli/utilities/style"
-import { setLocale as setLocaleI18n } from "@/src/i18n"
+import { initLocale } from "@/src/locale"
 import {
   attachContextMenu,
   clearWindowModes,
@@ -33,7 +33,6 @@ import {
 } from "@/src/menu"
 import { registerHandlers, registerSyncHandlers } from "@/src/registerHandlers"
 import { defaultClipboardClearSeconds } from "@/src/shared/clipboardClearSeconds"
-import { Locale, defaultLocale, locales } from "@/src/shared/i18n"
 import { get as getConfig, set as setConfig } from "@/src/utilities/config"
 import {
   clearLeaveGuard,
@@ -341,27 +340,7 @@ app.on("web-contents-created", (_event, contents) => {
   })
 })
 
-export let locale: Locale = defaultLocale
-
-const preferredSystemLanguages = app.getPreferredSystemLanguages()
-const preferredLanguage = preferredSystemLanguages[0]
-if (preferredLanguage !== undefined && preferredLanguage !== "") {
-  const systemLocale = preferredLanguage.split("-")[0] as Locale
-  if (locales.includes(systemLocale)) {
-    locale = systemLocale
-  }
-}
-
-await setLocaleI18n(locale)
-
-export const setLocale = async (updatedLocale: Locale) => {
-  locale = updatedLocale
-  await setLocaleI18n(updatedLocale)
-  const windows = BrowserWindow.getAllWindows()
-  for (const window of windows) {
-    sendEvent(window, "systemLocaleChange", updatedLocale)
-  }
-}
+await initLocale()
 
 let mainWindowId: null | number = null
 
