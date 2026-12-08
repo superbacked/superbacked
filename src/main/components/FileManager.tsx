@@ -49,6 +49,7 @@ import {
   YubiKeyErrorMessage,
   yubikeyErrorMessage,
 } from "@/src/shared/utilities/yubikeyErrorMessage"
+import { toSlot } from "@/src/shared/yubikeySlot"
 
 const deduplicateFiles = (files: FileWithAbsolutePath[]) => {
   return files.filter(
@@ -696,11 +697,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                   const result = await createArchive(
                     values.filename,
                     values.passphrase,
-                    values.yubikey === true
-                      ? values.slot === "1"
-                        ? 1
-                        : 2
-                      : undefined
+                    values.yubikey === true ? toSlot(values.slot) : undefined
                   )
                   if (result?.success === true) {
                     showNotificationWithButton({
@@ -745,11 +742,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                   setIsRestoringArchive(true)
                   const result = await restoreArchive(
                     passphrase,
-                    options.yubikey === true
-                      ? options.slot === "1"
-                        ? 1
-                        : 2
-                      : undefined
+                    options.yubikey === true ? toSlot(options.slot) : undefined
                   )
                   if (result?.success === true) {
                     showNotificationWithButton({

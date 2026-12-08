@@ -12,9 +12,10 @@ import {
   parseYubiKeySecret,
   provisionYubiKey,
 } from "@/src/handlers/yubikeyProvisioning"
+import { SlotOption, toSlot } from "@/src/shared/yubikeySlot"
 import { timingSafeEqualStrings } from "@/src/utilities/crypto/primitives"
 import { isSuperbackedOs } from "@/src/utilities/superbackedOs"
-import { Slot, Status, YubiKeyError } from "@/src/utilities/yubikey/otp"
+import { Status, YubiKeyError } from "@/src/utilities/yubikey/otp"
 
 // Command action (the CLI surface is declared in index.ts). Calls the same
 // handlers as the app’s provisioning route, confirming the irreversible
@@ -79,7 +80,7 @@ const enableOtpInterface = async (): Promise<Status> => {
 
 export const provisionYubikeyAction = async (options: {
   generate?: boolean
-  slot: "1" | "2"
+  slot: SlotOption
   touch: boolean
 }): Promise<void> => {
   // Provisioning derives nothing, so the root flag has no effect here —
@@ -90,7 +91,7 @@ export const provisionYubikeyAction = async (options: {
     process.exit(1)
   }
   try {
-    const slot: Slot = options.slot === "1" ? 1 : 2
+    const slot = toSlot(options.slot)
     if (isSuperbackedOs() === false) {
       // Provisioning is the only moment the secret exists in plaintext on
       // the host — recommend the air-gapped, amnesic environment

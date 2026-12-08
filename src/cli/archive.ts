@@ -13,6 +13,7 @@ import {
   restoreStandaloneArchive,
 } from "@/src/handlers/standaloneArchive"
 import { isDetachedArchiveFilename } from "@/src/shared/utilities/detachedArchiveFilename"
+import { SlotOption, toSlot } from "@/src/shared/yubikeySlot"
 import { findUnsupportedLink } from "@/src/utilities/core/archive"
 import { Slot, YubiKeyError } from "@/src/utilities/yubikey/otp"
 
@@ -22,10 +23,10 @@ import { Slot, YubiKeyError } from "@/src/utilities/yubikey/otp"
 // touch notice prints to stderr here, where the app notifies its window.
 
 const parseSlot = (options: {
-  slot: "1" | "2"
+  slot: SlotOption
   yubikey?: boolean
 }): Slot | undefined => {
-  return options.yubikey === true ? (options.slot === "1" ? 1 : 2) : undefined
+  return options.yubikey === true ? toSlot(options.slot) : undefined
 }
 
 /**
@@ -116,7 +117,7 @@ export const createArchiveAction = async (
     allowWeakPassphrase?: boolean
     force?: boolean
     output: string
-    slot: "1" | "2"
+    slot: SlotOption
     yubikey?: boolean
   }
 ): Promise<void> => {
@@ -200,7 +201,7 @@ export const createArchiveAction = async (
 
 export const restoreArchiveAction = async (
   archive: string,
-  options: { output: string; slot: "1" | "2"; yubikey?: boolean }
+  options: { output: string; slot: SlotOption; yubikey?: boolean }
 ): Promise<void> => {
   try {
     const archivePath = resolve(archive)

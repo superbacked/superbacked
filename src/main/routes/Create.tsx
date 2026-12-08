@@ -90,6 +90,7 @@ import {
 import zxcvbn, {
   minimumPassphraseStrength,
 } from "@/src/shared/utilities/zxcvbn"
+import { SlotOption, toSlot } from "@/src/shared/yubikeySlot"
 import { BlockUsage } from "@/src/utilities/core/block"
 import sleep from "@/src/utilities/sleep"
 
@@ -179,7 +180,7 @@ type ValidBackupType = Exclude<BackupType, null>
 type SecretFormValues = {
   secret: string
   passphrase: string
-  slot: "1" | "2"
+  slot: SlotOption
   // Passphrase allowed through the strength gate despite its weakness —
   // bound to the exact value, so an edit re-arms the gate (see
   // src/main/components/PassphraseInputWithStrength.tsx)
@@ -742,7 +743,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     [form, secretIndex]
   )
   const handleSlotChange = useCallback(
-    (slot: "1" | "2") => {
+    (slot: SlotOption) => {
       form.setFieldValue(`secrets.${secretIndex}.slot`, slot)
     },
     [form, secretIndex]
@@ -868,9 +869,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             // toggle is never shown for blocksets
             slot:
               isBlockset === false && entry.yubikey === true
-                ? entry.slot === "1"
-                  ? 1
-                  : 2
+                ? toSlot(entry.slot)
                 : undefined,
           })
         }

@@ -29,6 +29,7 @@ import { isDetachedArchiveFilename } from "@/src/shared/utilities/detachedArchiv
 import zxcvbn, {
   minimumPassphraseStrength,
 } from "@/src/shared/utilities/zxcvbn"
+import { SlotOption } from "@/src/shared/yubikeySlot"
 
 interface CreateArchiveModalProps {
   isLoading?: boolean
@@ -37,14 +38,14 @@ interface CreateArchiveModalProps {
   onSubmit: (label: {
     filename: string
     passphrase: string
-    slot: "1" | "2"
+    slot: SlotOption
     yubikey: boolean
   }) => void
   onReset?: () => void
   error: null | TranslationKey
 }
 
-const initialValues = (slot: "1" | "2") => {
+const initialValues = (slot: SlotOption) => {
   return {
     filename: "",
     passphrase: "",
@@ -200,7 +201,7 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
     [form]
   )
   const handleSlotChange = useCallback(
-    (slot: "1" | "2") => {
+    (slot: SlotOption) => {
       form.setFieldValue("slot", slot)
     },
     [form]

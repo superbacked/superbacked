@@ -23,6 +23,7 @@ import {
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import { TranslationKey } from "@/src/shared/types/i18n"
+import { SlotOption } from "@/src/shared/yubikeySlot"
 
 interface RestoreArchiveModalProps {
   opened: boolean
@@ -31,7 +32,7 @@ interface RestoreArchiveModalProps {
   onReset?: () => void
   onSubmit: (
     passphrase: string,
-    options: { slot: "1" | "2"; yubikey: boolean }
+    options: { slot: SlotOption; yubikey: boolean }
   ) => void
   isUnlocking: boolean
   error: null | TranslationKey
@@ -41,7 +42,7 @@ interface RestoreArchiveModalProps {
   returnFocusTo?: FocusReturn
 }
 
-const initialValues = (slot: "1" | "2") => {
+const initialValues = (slot: SlotOption) => {
   return {
     passphrase: "",
     slot: slot,
@@ -133,7 +134,7 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
     [form]
   )
   const handleSlotChange = useCallback(
-    (slot: "1" | "2") => {
+    (slot: SlotOption) => {
       form.setFieldValue("slot", slot)
     },
     [form]

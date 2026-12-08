@@ -2,13 +2,15 @@ import { Group, SegmentedControl, Switch } from "@mantine/core"
 import { FunctionComponent, memo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { SlotOption } from "@/src/shared/yubikeySlot"
+
 interface YubiKeyProtectionProps {
   checked: boolean
   disabled?: boolean
   label: string
   onChange: (checked: boolean) => void
-  onSlotChange: (slot: "1" | "2") => void
-  slot: "1" | "2"
+  onSlotChange: (slot: SlotOption) => void
+  slot: SlotOption
 }
 
 // The YubiKey switch and slot control shared by every protected form —
@@ -42,7 +44,7 @@ const YubiKeyProtection: FunctionComponent<YubiKeyProtectionProps> = (
           { label: t("common.slot2"), value: "2" },
         ]}
         disabled={props.disabled}
-        onChange={(value) => props.onSlotChange(value as "1" | "2")}
+        onChange={(value) => props.onSlotChange(value as SlotOption)}
         size="xs"
         style={{
           visibility: props.checked === true ? "visible" : "hidden",

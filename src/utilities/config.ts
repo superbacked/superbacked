@@ -6,6 +6,7 @@ import {
   nearestClipboardClearSeconds,
 } from "@/src/shared/clipboardClearSeconds"
 import { PaperSize, PrintSetting } from "@/src/shared/types/print"
+import { SlotOption } from "@/src/shared/yubikeySlot"
 
 // width/height are the window’s *content* size (createWindow consumes them
 // with useContentSize: true); x/y are the outer window position.
@@ -20,7 +21,7 @@ export interface YubiKeySettings {
   // Last used HMAC-SHA1 challenge-response slot (never its secret),
   // preselected wherever the app offers YubiKey protection — the
   // command-line interface reads flags only
-  challengeResponseSlot?: "1" | "2"
+  challengeResponseSlot?: SlotOption
 }
 
 export interface Store {

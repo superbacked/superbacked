@@ -44,6 +44,7 @@ import {
   isYubiKeySecret,
   normalizeYubiKeySecret,
 } from "@/src/shared/yubikeySecret"
+import { SlotOption, toSlot } from "@/src/shared/yubikeySlot"
 import { Slot } from "@/src/utilities/yubikey/otp"
 
 // Slot provisioning in the app — the same handlers and the same
@@ -325,7 +326,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
     }
     void provision(
       normalizeYubiKeySecret(form.values.secret),
-      form.values.slot === "1" ? 1 : 2,
+      toSlot(form.values.slot),
       false
     )
   }, [form, provision])
@@ -500,7 +501,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
             ]}
             disabled={isProvisioning}
             onChange={(value) => {
-              form.setFieldValue("slot", value as "1" | "2")
+              form.setFieldValue("slot", value as SlotOption)
             }}
             size="xs"
             value={form.values.slot}

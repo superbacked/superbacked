@@ -64,6 +64,7 @@ import {
 import { startScreenPath } from "@/src/main/utilities/routes"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import { yubikeyErrorMessage } from "@/src/shared/utilities/yubikeyErrorMessage"
+import { toSlot } from "@/src/shared/yubikeySlot"
 import { Slot } from "@/src/utilities/yubikey/otp"
 
 // The shared frame, with content sized by itself and centered rather
@@ -1630,11 +1631,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           onSubmit={async (passphrase, options) => {
             passphraseRef.current = passphrase
             yubikeySlotRef.current =
-              options.yubikey === true
-                ? options.slot === "1"
-                  ? 1
-                  : 2
-                : undefined
+              options.yubikey === true ? toSlot(options.slot) : undefined
             setPassphraseError(null)
             setIsUnlocking(true)
             // Whatever way the attempt ends — the modal cannot be
