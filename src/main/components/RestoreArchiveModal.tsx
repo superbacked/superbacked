@@ -34,7 +34,7 @@ interface RestoreArchiveModalProps {
     options: { slot: "1" | "2"; yubikey: boolean }
   ) => void
   isUnlocking: boolean
-  error?: null | TranslationKey
+  error: null | TranslationKey
   // Where the focus goes as the modal closes, when a way out of it
   // leaves something showing that should take it (see
   // src/main/components/Modal.tsx)
@@ -66,7 +66,7 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
     },
     validate: {
       passphrase: (value) => {
-        if (!value || value === "") {
+        if (value === "") {
           return t("common.passphraseRequired")
         }
         return null
@@ -198,7 +198,7 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
             slot={form.values.slot}
           />
           <Space h="xl" />
-          {props.error ? (
+          {props.error !== null ? (
             <Fragment>
               <Text c="red" role="alert" size="sm">
                 {t(props.error)}

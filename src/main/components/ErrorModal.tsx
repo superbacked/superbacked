@@ -47,7 +47,7 @@ const ErrorModal: FunctionComponent<ErrorModalProps> = (props) => {
       trapFocus={trapFocus}
     >
       <Text size="sm">
-        {displayedError
+        {displayedError !== null
           ? t(displayedError.message, {
               ...displayedError.values,
               count: displayedError.count,

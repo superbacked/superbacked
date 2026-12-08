@@ -55,7 +55,7 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
         props.active !== false && modalOpened === false && covered === false
       }
       getFilesFromEvent={async (event) =>
-        "dataTransfer" in event && event.dataTransfer
+        "dataTransfer" in event && event.dataTransfer !== null
           ? Array.from(event.dataTransfer.files)
           : []
       }

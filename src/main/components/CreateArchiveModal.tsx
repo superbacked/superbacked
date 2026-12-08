@@ -41,7 +41,7 @@ interface CreateArchiveModalProps {
     yubikey: boolean
   }) => void
   onReset?: () => void
-  error?: null | TranslationKey
+  error: null | TranslationKey
 }
 
 const initialValues = (slot: "1" | "2") => {
@@ -75,7 +75,7 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
     },
     validate: {
       filename: (value) => {
-        if (!value || value === "") {
+        if (value === "") {
           return t("components.createArchiveModal.filenameRequired")
         }
         // Detached archive filenames are reserved — the start screen
@@ -88,7 +88,7 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
       },
       passphrase: (value, values) => {
         const result = zxcvbn(value, activeKdfProfile)
-        if (!value || value === "") {
+        if (value === "") {
           return t("common.passphraseRequired")
         } else if (
           result.strength < minimumPassphraseStrength &&
@@ -302,7 +302,7 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
             </Fragment>
           ) : null}
           <Space h="xl" />
-          {props.error ? (
+          {props.error !== null ? (
             <Fragment>
               <Text c="red" role="alert" size="sm">
                 {t(props.error)}

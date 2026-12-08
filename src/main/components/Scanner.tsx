@@ -205,11 +205,11 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   const handleCodeRef = useRef(props.handleCode)
   const getInitialSource = (): null | Source => {
     const deviceId = window.api.invokeSync.getConfig("scannerDevice")
-    if (deviceId) {
+    if (deviceId !== undefined && deviceId !== "") {
       return { id: deviceId, type: "device" }
     }
     const sourceId = window.api.invokeSync.getConfig("scannerSource")
-    if (sourceId) {
+    if (sourceId !== undefined && sourceId !== "") {
       return { id: sourceId, type: "source" }
     }
     return null
@@ -260,7 +260,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     // A capture still awaiting its stream (the permission prompt can hold
     // it for seconds) must not attach it once stopped — see capture()
     captureIdRef.current++
-    if (mediaStreamRef.current) {
+    if (mediaStreamRef.current !== null) {
       for (const track of mediaStreamRef.current.getTracks()) {
         if (track.readyState === "live") {
           track.stop()
@@ -268,7 +268,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       }
       mediaStreamRef.current = null
     }
-    if (videoRef.current) {
+    if (videoRef.current !== null) {
       videoRef.current.srcObject = null
     }
   }, [])
@@ -277,7 +277,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     async (imageData?: ImageData, isUsingDropzone = false) => {
       computingRef.current = true
       let canvas: null | HTMLCanvasElement = null
-      if (imageData === undefined && videoRef.current) {
+      if (imageData === undefined && videoRef.current !== null) {
         if (
           videoRef.current.videoWidth === 0 ||
           videoRef.current.videoHeight === 0
@@ -314,7 +314,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         const y = -(height - canvas.height) / 2
         canvas2d.drawImage(videoRef.current, x, y, width, height)
         imageData = canvas2d.getImageData(x, y, width, height)
-      } else if (imageData) {
+      } else if (imageData !== undefined) {
         canvas = document.createElement("canvas")
         canvas.width = imageData.width
         canvas.height = imageData.height
@@ -344,9 +344,10 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         }
       }
       if (
-        canvas &&
-        code &&
-        (isUsingDropzone ||
+        canvas !== null &&
+        code !== null &&
+        code !== "" &&
+        (isUsingDropzone === true ||
           (videoRef.current !== null && mediaStreamRef.current !== null))
       ) {
         setImageDataUrl(canvas.toDataURL("image/jpeg", 100))
@@ -354,10 +355,10 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         if (handled === false && isUsingDropzone === true) {
           setError({ message: "components.scanner.fileNotABlock" })
         }
-        if (autoBeep) {
+        if (autoBeep === true) {
           void play()
         }
-        if (autoStop) {
+        if (autoStop === true) {
           stop()
         }
       } else if (isUsingDropzone === true) {
@@ -402,7 +403,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       }
       let currentSource = sourceRef.current
       if (currentSource === null) {
-        if (updatedDevices[0]) {
+        if (updatedDevices[0] !== undefined) {
           currentSource = {
             id: updatedDevices[0].deviceId,
             type: "device",
@@ -415,7 +416,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         )
         if (deviceExists === false) {
           window.api.invokeSync.unsetConfig("scannerDevice")
-          if (updatedDevices[0]) {
+          if (updatedDevices[0] !== undefined) {
             currentSource = {
               id: updatedDevices[0].deviceId,
               type: "device",
@@ -467,7 +468,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       }
       mediaStreamRef.current = stream
       setIsLoading(false)
-      if (videoRef.current) {
+      if (videoRef.current !== null) {
         const metadataTimeout = setTimeout(() => {
           if (currentSource?.type === "device") {
             setError({
@@ -588,7 +589,11 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     // On Linux, set source to selected window
     // See https://www.electronjs.org/docs/latest/api/desktop-capturer#caveats
     const sourceId = sortedSources[0]?.id
-    if (window.api.platform === "linux" && sourceId) {
+    if (
+      window.api.platform === "linux" &&
+      sourceId !== undefined &&
+      sourceId !== ""
+    ) {
       submitSource(sourceId)
     }
     return sortedSources
@@ -659,7 +664,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   }, [handleCode])
 
   useEffect(() => {
-    if (autoStart) {
+    if (autoStart === true) {
       start()
     }
   }, [autoStart, start])
@@ -922,7 +927,10 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
           reappears when a blockset restart clears the scanner. While
           streaming, the streaming badge (which can offer to cancel) takes
           over when given */}
-        {props.badge && error === null && imageDataUrl === null ? (
+        {props.badge !== undefined &&
+        props.badge !== null &&
+        error === null &&
+        imageDataUrl === null ? (
           <ActionBadge color="dark">
             {isStreaming === true && props.streamingBadge !== undefined
               ? props.streamingBadge

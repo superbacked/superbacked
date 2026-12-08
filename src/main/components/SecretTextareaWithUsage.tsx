@@ -147,7 +147,7 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
   }, [currentSelection, otherProps.value, theme])
   const color = usagePercentage > 100 ? "red" : "pink"
   const updateScrollTop = useCallback(() => {
-    if (textRef.current && textareaRef.current) {
+    if (textRef.current !== null && textareaRef.current !== null) {
       textRef.current.scrollTop = textareaRef.current.scrollTop
     }
   }, [])
@@ -165,30 +165,37 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
   }, [])
   useEffect(() => {
     const textareaElement = textareaRef.current
-    if (textareaElement) {
+    if (textareaElement !== null) {
       textareaElement.addEventListener("scroll", updateScrollTop)
     }
     document.addEventListener("selectionchange", handleSelectionChange)
     return () => {
-      if (textareaElement) {
+      if (textareaElement !== null) {
         textareaElement.removeEventListener("scroll", updateScrollTop)
       }
       document.removeEventListener("selectionchange", handleSelectionChange)
     }
   }, [updateScrollTop, handleSelectionChange])
+  // An error is whatever the field shows as one — a message most often,
+  // but anything React renders counts, as it does for the field itself
+  const hasError = Boolean(otherProps.error)
   useLayoutEffect(() => {
-    if (otherProps.error && textareaRef.current && textRef.current) {
+    if (
+      hasError === true &&
+      textareaRef.current !== null &&
+      textRef.current !== null
+    ) {
       textRef.current.style.height = `${textareaRef.current.offsetHeight}px`
-    } else if (textRef.current) {
+    } else if (textRef.current !== null) {
       textRef.current.style.height = "auto"
     }
-  }, [otherProps.error, otherProps.value])
+  }, [hasError, otherProps.value])
   const markBadges: ReactNode[] = []
   const badges: ExtractionBadges = {}
   for (const memoizedExtraction of memoizedExtractions) {
-    if (memoizedExtraction.selected) {
+    if (memoizedExtraction.selected === true) {
       const badgeType = badges[memoizedExtraction.type]
-      if (badgeType) {
+      if (badgeType !== undefined) {
         badgeType.count++
       } else {
         badges[memoizedExtraction.type] = {
@@ -199,49 +206,44 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
       }
     }
   }
-  if (badges) {
-    const types = Object.keys(badges) as Array<keyof typeof badges>
-    let typeCount = 0
-    for (const type of types) {
-      typeCount++
-      const badge = badges[type]
-      if (badge) {
-        markBadges.push(
-          <Fragment key={type}>
-            <Group>
-              <Badge
-                styles={{
-                  root: {
-                    backgroundColor: badge.color,
-                    transition: "background-color 100ms ease",
-                    // Wide enough for the widest label (YUBIKEY) — fixed
-                    // so the counts align in a column across badges
-                    width: "80px",
-                  },
-                  label: {
-                    color: theme.colors.dark[9],
-                  },
-                }}
-              >
-                {badge.label}
-              </Badge>
-              <Text size="sm">
-                {badge.count}{" "}
-                {t(
-                  `components.secretTextareaWithUsage.${badgeCountKeys[type]}`,
-                  {
-                    count: badge.count,
-                  }
-                )}{" "}
-                {t("components.secretTextareaWithUsage.found", {
-                  count: badge.count,
-                })}
-              </Text>
-            </Group>
-            {typeCount < types.length ? <Space h="xs" /> : null}
-          </Fragment>
-        )
-      }
+  const types = Object.keys(badges) as Array<keyof typeof badges>
+  let typeCount = 0
+  for (const type of types) {
+    typeCount++
+    const badge = badges[type]
+    if (badge !== undefined) {
+      markBadges.push(
+        <Fragment key={type}>
+          <Group>
+            <Badge
+              styles={{
+                root: {
+                  backgroundColor: badge.color,
+                  transition: "background-color 100ms ease",
+                  // Wide enough for the widest label (YUBIKEY) — fixed
+                  // so the counts align in a column across badges
+                  width: "80px",
+                },
+                label: {
+                  color: theme.colors.dark[9],
+                },
+              }}
+            >
+              {badge.label}
+            </Badge>
+            <Text size="sm">
+              {badge.count}{" "}
+              {t(`components.secretTextareaWithUsage.${badgeCountKeys[type]}`, {
+                count: badge.count,
+              })}{" "}
+              {t("components.secretTextareaWithUsage.found", {
+                count: badge.count,
+              })}
+            </Text>
+          </Group>
+          {typeCount < types.length ? <Space h="xs" /> : null}
+        </Fragment>
+      )
     }
   }
   const value = otherProps.value as string
@@ -327,7 +329,7 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
               position: "absolute",
               top: "33px",
               right: 0,
-              bottom: otherProps.error ? undefined : 0,
+              bottom: hasError === true ? undefined : 0,
               left: 0,
               backgroundColor: theme.colors.dark[7],
               border: `solid 2px ${theme.colors.dark[7]}`,
@@ -356,12 +358,12 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
           </Text>
           <Textarea
             onBlur={(event) => {
-              if (onBlur) {
+              if (onBlur !== undefined) {
                 onBlur(event)
               }
             }}
             onChange={(event) => {
-              if (onChange) {
+              if (onChange !== undefined) {
                 onChange(event)
               }
               if (event.currentTarget.value !== "") {
@@ -371,7 +373,7 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
               }
             }}
             onFocus={(event) => {
-              if (onFocus) {
+              if (onFocus !== undefined) {
                 onFocus(event)
               }
             }}

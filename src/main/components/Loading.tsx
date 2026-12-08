@@ -29,7 +29,7 @@ const Loading: FunctionComponent<LoadingProps> = (props) => {
         visible={props.visible}
         zIndex={layers.loading}
       />
-      {props.dialog && props.visible ? (
+      {props.dialog !== undefined && props.visible === true ? (
         <Center
           styles={{
             root: {

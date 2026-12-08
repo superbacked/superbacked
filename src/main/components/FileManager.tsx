@@ -78,7 +78,7 @@ class FileManagerError extends CustomError<FileManagerErrorMessage> {
     super(message)
     this.name = "FileManagerError"
 
-    if (Error.captureStackTrace) {
+    if (typeof Error.captureStackTrace === "function") {
       Error.captureStackTrace(this, FileManagerError)
     }
   }
@@ -321,7 +321,10 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
               }
             )
           )
-          if (saveDialogReturnValue.canceled || leftRef.current === true) {
+          if (
+            saveDialogReturnValue.canceled === true ||
+            leftRef.current === true
+          ) {
             return
           }
           const archivePath = `${saveDialogReturnValue.filePath}/${filename}.superbacked`
@@ -345,7 +348,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             passphrase,
             slot
           )
-          if (result?.success === false && result.error) {
+          if (result?.success === false) {
             throw new FileManagerError(
               result.yubikeyErrorCode !== undefined
                 ? yubikeyErrorMessage(result.yubikeyErrorCode)
@@ -371,7 +374,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
         void | (RestoreStandaloneArchiveResult & { outputDir: string })
       > => {
         if (
-          !selectedFiles[0] ||
+          selectedFiles[0] === undefined ||
           selectedFiles[0].name.endsWith(".superbacked") === false
         ) {
           throw new Error("Invalid files array")
@@ -383,13 +386,13 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             "handlers.restoreStandaloneArchive.chooseWhereToRestoreStandaloneArchive"
           )
         )
-        if (saveDialogReturnValue.canceled || leftRef.current === true) {
+        if (
+          saveDialogReturnValue.canceled === true ||
+          leftRef.current === true
+        ) {
           return
         }
         const outputDir = saveDialogReturnValue.filePath
-        if (!outputDir) {
-          throw new Error("Could not get output directory")
-        }
 
         const result = await window.api.invoke.restoreStandaloneArchive(
           filePath,
@@ -397,7 +400,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
           passphrase,
           slot
         )
-        if (result?.success === false && result.error) {
+        if (result?.success === false) {
           throw new FileManagerError(
             result.yubikeyErrorCode !== undefined
               ? yubikeyErrorMessage(result.yubikeyErrorCode)
@@ -699,7 +702,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                         : 2
                       : undefined
                   )
-                  if (result?.success) {
+                  if (result?.success === true) {
                     showNotificationWithButton({
                       message: t("components.fileManager.archiveCreated"),
                       buttonLabel: t("common.show"),
@@ -748,7 +751,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                         : 2
                       : undefined
                   )
-                  if (result?.success && result.outputDir) {
+                  if (result?.success === true) {
                     showNotificationWithButton({
                       message: t("components.fileManager.archiveRestored"),
                       buttonLabel: t("common.show"),

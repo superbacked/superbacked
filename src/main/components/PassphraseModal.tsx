@@ -32,7 +32,7 @@ interface PassphraseModalProps {
   ) => void
   onReset?: () => void
   isUnlocking: boolean
-  error?: null | TranslationKey
+  error: null | TranslationKey
 }
 
 const initialValues = (slot: "1" | "2") => {
@@ -58,7 +58,7 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
     },
     validate: {
       passphrase: (value) => {
-        if (!value || value === "") {
+        if (value === "") {
           return t("common.passphraseRequired")
         }
         return null
@@ -186,7 +186,7 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
             slot={form.values.slot}
           />
           <Space h="xl" />
-          {props.error ? (
+          {props.error !== null ? (
             <Fragment>
               <Text c="red" role="alert" size="sm">
                 {t(props.error)}

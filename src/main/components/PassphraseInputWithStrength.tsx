@@ -166,7 +166,7 @@ export const PassphraseInputWithStrength = forwardRef<
     [kdfProfile]
   )
   useLayoutEffect(() => {
-    if (timeoutRef.current) {
+    if (timeoutRef.current !== null) {
       clearTimeout(timeoutRef.current)
     }
     timeoutRef.current = setTimeout(() => {
@@ -217,7 +217,9 @@ export const PassphraseInputWithStrength = forwardRef<
         {time !== null ? (
           <Text
             c={
-              strength && strength < minimumPassphraseStrength
+              strength !== null &&
+              strength !== 0 &&
+              strength < minimumPassphraseStrength
                 ? "red"
                 : undefined
             }
@@ -288,7 +290,7 @@ export const PassphraseInputWithStrength = forwardRef<
               /\r?\n+/g,
               " "
             )
-            if (onChange) {
+            if (onChange !== undefined) {
               onChange(event)
             }
             withdrawOverride(event.currentTarget.value)
