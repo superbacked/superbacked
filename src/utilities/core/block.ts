@@ -1,6 +1,6 @@
 import { hkdfSync } from "crypto"
 
-import type { ErrorCorrection } from "qr"
+import { ErrorCorrection } from "qr"
 
 import { KdfProfile } from "@/src/shared/kdfProfiles"
 import {

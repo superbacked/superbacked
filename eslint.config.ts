@@ -185,6 +185,13 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-non-null-assertion": "warn",
       "@typescript-eslint/prefer-nullish-coalescing": "warn",
       "@typescript-eslint/prefer-optional-chain": "warn",
+      // One way to import, for types and values alike — the build drops
+      // an import whose names are only used as types, so `import type`
+      // protects nothing (see CLAUDE.md)
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        { prefer: "no-type-imports" },
+      ],
       // A condition says what it tests: a value that may be missing, a
       // string or a number is compared with what it must not be, as a
       // bare test also takes an empty string and zero for missing. A

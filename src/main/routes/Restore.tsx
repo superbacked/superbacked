@@ -64,7 +64,7 @@ import {
 import { startScreenPath } from "@/src/main/utilities/routes"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import { yubikeyErrorMessage } from "@/src/shared/utilities/yubikeyErrorMessage"
-import type { Slot } from "@/src/utilities/yubikey/otp"
+import { Slot } from "@/src/utilities/yubikey/otp"
 
 // The shared frame, with content sized by itself and centered rather
 // than stretched (results are not forms), growing past the window when a

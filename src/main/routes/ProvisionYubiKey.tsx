@@ -44,9 +44,7 @@ import {
   isYubiKeySecret,
   normalizeYubiKeySecret,
 } from "@/src/shared/yubikeySecret"
-// Type-only like Restore — a value import would bundle node-hid into the
-// renderer
-import type { Slot } from "@/src/utilities/yubikey/otp"
+import { Slot } from "@/src/utilities/yubikey/otp"
 
 // Slot provisioning in the app — the same handlers and the same
 // confirmations as the command-line command (see
