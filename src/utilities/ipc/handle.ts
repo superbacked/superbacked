@@ -39,8 +39,11 @@ export function handle<Channel extends HandleChannel>(
   ipcMain.handle(
     channel as string,
     (event: IpcMainInvokeEvent, ...args: unknown[]) => {
+      // A frame that has navigated or gone since it sent the message
+      // cannot be told from any other, so it is refused like one that
+      // is not the app’s — what it asked has nowhere to be answered
       if (
-        event.senderFrame !== null &&
+        event.senderFrame === null ||
         validateSender(event.senderFrame) !== true
       ) {
         throw new Error("Wrong sender")

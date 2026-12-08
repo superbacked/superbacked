@@ -35,8 +35,10 @@ export function handleSync<Channel extends HandleSyncChannel>(
   handler: (...args: SyncHandlerParams<Channel>) => unknown
 ): void {
   ipcMain.on(channel as string, (event: IpcMainEvent, ...args: unknown[]) => {
+    // A frame with no sender frame left is refused too (see
+    // src/utilities/ipc/handle.ts)
     if (
-      event.senderFrame !== null &&
+      event.senderFrame === null ||
       validateSender(event.senderFrame) !== true
     ) {
       throw new Error("Wrong sender")
