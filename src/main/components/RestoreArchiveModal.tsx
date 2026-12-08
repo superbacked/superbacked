@@ -17,6 +17,7 @@ import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
 import {
   FocusReturn,
   focusFirstInvalidField,
+  useFocusReturnTarget,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
@@ -78,9 +79,16 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
   // src/utilities/yubikey/otp.ts)
   const [touchAwaited, setTouchAwaited] = useState(false)
   // A failed restore puts the caret back in the passphrase field, which
-  // was disabled (or replaced by the touch step) while it ran
+  // was disabled (or replaced by the touch step) while it ran — also
+  // when the button was clicked, as when a block is unlocked (see
+  // src/main/components/PassphraseModal.tsx)
   const formRef = useRef<HTMLFormElement>(null)
-  useRestoreFocusAfter(props.isUnlocking, { containerRef: formRef })
+  const passphraseRef = useRef<HTMLInputElement>(null)
+  const passphraseFocusReturn = useFocusReturnTarget()
+  useRestoreFocusAfter(props.isUnlocking, {
+    containerRef: formRef,
+    focusReturn: passphraseFocusReturn,
+  })
   useEffect(() => {
     return window.api.events.yubikeyTouchRequired(() => {
       setTouchAwaited(true)
@@ -102,6 +110,7 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
         // Updating the baseline keeps resets restoring the new default slot
         form.setInitialValues(initialValues(form.values.slot))
       }
+      passphraseFocusReturn.set(passphraseRef, { outlined: true })
       props.onSubmit(form.values.passphrase, {
         slot: form.values.slot,
         yubikey: form.values.yubikey,
@@ -111,7 +120,7 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
         return form.getInputNode(path)
       })
     }
-  }, [form, props, setDefaultSlot])
+  }, [form, passphraseFocusReturn, props, setDefaultSlot])
   const handleClose = useCallback(() => {
     form.reset()
     props.onReset?.()
@@ -154,7 +163,15 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
       {touchAwaited === true && props.isUnlocking === true ? (
         <YubiKeyTouchPrompt />
       ) : (
-        <form noValidate onSubmit={form.onSubmit(handleRestore)} ref={formRef}>
+        <form
+          noValidate
+          ref={formRef}
+          onSubmit={(event) => {
+            // Wrapped at event time: handleRestore names the passphrase
+            // field through a ref, which render must not read
+            form.onSubmit(handleRestore)(event)
+          }}
+        >
           <PasswordInput
             // Marked although the rule would pick it while it is empty:
             // after a failed restore that took the form away it is
@@ -163,6 +180,7 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
             disabled={props.isUnlocking}
             label={t("common.passphrase")}
             placeholder={t("common.typePassphrase")}
+            ref={passphraseRef}
             required
             spellCheck={false}
             visibilityToggleIcon={({ reveal }) =>

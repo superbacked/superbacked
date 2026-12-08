@@ -16,6 +16,7 @@ import YubiKeyProtection from "@/src/main/components/YubiKeyProtection"
 import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
 import {
   focusFirstInvalidField,
+  useFocusReturnTarget,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
@@ -71,9 +72,17 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
   // src/utilities/yubikey/otp.ts)
   const [touchAwaited, setTouchAwaited] = useState(false)
   // A failed unlock puts the caret back in the passphrase field, which
-  // was disabled (or replaced by the touch step) while it ran
+  // was disabled (or replaced by the touch step) while it ran — also
+  // when the button was clicked, where the focus would otherwise go
+  // back: the passphrase is what is typed again, and Enter in the field
+  // tries it again all the same
   const formRef = useRef<HTMLFormElement>(null)
-  useRestoreFocusAfter(props.isUnlocking, { containerRef: formRef })
+  const passphraseRef = useRef<HTMLInputElement>(null)
+  const passphraseFocusReturn = useFocusReturnTarget()
+  useRestoreFocusAfter(props.isUnlocking, {
+    containerRef: formRef,
+    focusReturn: passphraseFocusReturn,
+  })
   useEffect(() => {
     return window.api.events.yubikeyTouchRequired(() => {
       setTouchAwaited(true)
@@ -90,6 +99,7 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
         // Updating the baseline keeps resets restoring the new default slot
         form.setInitialValues(initialValues(form.values.slot))
       }
+      passphraseFocusReturn.set(passphraseRef, { outlined: true })
       props.onSubmit(form.values.passphrase, {
         slot: form.values.slot,
         yubikey: form.values.yubikey,
@@ -99,7 +109,7 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
         return form.getInputNode(path)
       })
     }
-  }, [form, props, setDefaultSlot])
+  }, [form, passphraseFocusReturn, props, setDefaultSlot])
   const handleClose = useCallback(() => {
     form.reset()
     props.onReset?.()
@@ -142,7 +152,15 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
       {touchAwaited === true && props.isUnlocking === true ? (
         <YubiKeyTouchPrompt />
       ) : (
-        <form noValidate onSubmit={form.onSubmit(handleUnlock)} ref={formRef}>
+        <form
+          noValidate
+          ref={formRef}
+          onSubmit={(event) => {
+            // Wrapped at event time: handleUnlock names the passphrase
+            // field through a ref, which render must not read
+            form.onSubmit(handleUnlock)(event)
+          }}
+        >
           <PasswordInput
             // Marked although the rule would pick it while it is empty:
             // after a failed unlock that took the form away it is
@@ -151,6 +169,7 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
             disabled={props.isUnlocking}
             label={t("common.passphrase")}
             placeholder={t("common.typePassphrase")}
+            ref={passphraseRef}
             required
             spellCheck={false}
             visibilityToggleIcon={({ reveal }) =>
