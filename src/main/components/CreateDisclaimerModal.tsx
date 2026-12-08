@@ -1,8 +1,7 @@
-import { Button, Group, Space, Text } from "@mantine/core"
 import { FunctionComponent } from "react"
 import { useTranslation } from "react-i18next"
 
-import Modal from "@/src/main/components/Modal"
+import ConfirmationModal from "@/src/main/components/ConfirmationModal"
 import { TranslationKey } from "@/src/shared/types/i18n"
 
 interface CreateDisclaimerModalProps {
@@ -95,39 +94,30 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
     descriptionKey = `components.createDisclaimerModal.${props.backupType}WithMultipleArchivesDescription`
   }
 
+  // Asked like every question before an action (see
+  // src/main/components/ConfirmationModal.tsx): what creating means,
+  // and two answers
   return (
-    <Modal
-      centered
+    <ConfirmationModal
+      callToAction="confirm"
+      confirmLabel={t("components.createDisclaimerModal.create")}
+      description={t(descriptionKey, {
+        count: descriptionCount,
+        positions: new Intl.ListFormat(i18n.language, {
+          type: "conjunction",
+        }).format(yubikeyProtectedPositions.map(String)),
+        totalCount: secretCount,
+      })}
       layer="decision"
-      onClose={props.onClose}
+      onCancel={props.onClose}
+      onConfirm={props.onConfirm}
       opened={props.opened}
-      size="sm"
       title={t(
         props.backupType === "singleBlock"
           ? "components.createDisclaimerModal.createBlock"
           : "components.createDisclaimerModal.createBlockset"
       )}
-    >
-      <Text size="sm">
-        {t(descriptionKey, {
-          count: descriptionCount,
-          positions: new Intl.ListFormat(i18n.language, {
-            type: "conjunction",
-          }).format(yubikeyProtectedPositions.map(String)),
-          totalCount: secretCount,
-        })}
-      </Text>
-      <Space h="xl" />
-      <Group justify="flex-end">
-        <Button
-          data-autofocus
-          onClick={props.onConfirm}
-          variant="signatureGradient"
-        >
-          {t("components.createDisclaimerModal.create")}
-        </Button>
-      </Group>
-    </Modal>
+    />
   )
 }
 
