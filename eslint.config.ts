@@ -185,6 +185,23 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-non-null-assertion": "warn",
       "@typescript-eslint/prefer-nullish-coalescing": "warn",
       "@typescript-eslint/prefer-optional-chain": "warn",
+      // A condition says what it tests: a value that may be missing, a
+      // string or a number is compared with what it must not be, as a
+      // bare test also takes an empty string and zero for missing. A
+      // real boolean passes as it is — nothing enforces `=== true` on
+      // one, which stays a convention (see CLAUDE.md)
+      "@typescript-eslint/strict-boolean-expressions": [
+        "error",
+        {
+          allowAny: false,
+          allowNullableBoolean: false,
+          allowNullableNumber: false,
+          allowNullableObject: false,
+          allowNullableString: false,
+          allowNumber: false,
+          allowString: false,
+        },
+      ],
       "@typescript-eslint/no-floating-promises": [
         "error",
         {
