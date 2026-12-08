@@ -102,7 +102,7 @@ export const createExtractor = (options: ExtractorOptions) => {
     // Extract valid BIP39 mnemonics
     let mnemonicWordExecArray: null | RegExpExecArray
     let lastWordIndex: number = -1
-    while ((mnemonicWordExecArray = mnemonicWordRegExp.exec(secret))) {
+    while ((mnemonicWordExecArray = mnemonicWordRegExp.exec(secret)) !== null) {
       const firstWord = mnemonicWordExecArray[0]
       const firstWordIndex = mnemonicWordExecArray.index
       if (lastWordIndex !== -1 && firstWordIndex < lastWordIndex) {
@@ -110,7 +110,7 @@ export const createExtractor = (options: ExtractorOptions) => {
       }
       const remainder = secret.substring(mnemonicWordRegExp.lastIndex)
       const mnemonicRemainderExecArray = mnemonicRemainderRegExp.exec(remainder)
-      if (mnemonicRemainderExecArray) {
+      if (mnemonicRemainderExecArray !== null) {
         const mnemonic = `${firstWord}${mnemonicRemainderExecArray[0]}`
         const valid = validateMnemonic(mnemonic)
         if (valid === true) {
@@ -129,22 +129,25 @@ export const createExtractor = (options: ExtractorOptions) => {
     }
     // Extract TOTP URIs
     let totpUriExecArray: null | RegExpExecArray
-    while ((totpUriExecArray = totpUriRegExp.exec(secret))) {
+    // A part of the URI that is absent or empty is left out
+    const decodePart = (part: undefined | string): undefined | string => {
+      return part !== undefined && part !== ""
+        ? decodeURIComponent(part)
+        : undefined
+    }
+    while ((totpUriExecArray = totpUriRegExp.exec(secret)) !== null) {
       const totpUriExecArraySecret = totpUriExecArray[5]
-      if (!totpUriExecArraySecret) {
+      if (
+        totpUriExecArraySecret === undefined ||
+        totpUriExecArraySecret === ""
+      ) {
         continue
       }
       const properties = {
-        label: totpUriExecArray[2]
-          ? decodeURIComponent(totpUriExecArray[2])
-          : undefined,
-        username: totpUriExecArray[4]
-          ? decodeURIComponent(totpUriExecArray[4])
-          : undefined,
+        label: decodePart(totpUriExecArray[2]),
+        username: decodePart(totpUriExecArray[4]),
         secret: totpUriExecArraySecret,
-        issuer: totpUriExecArray[6]
-          ? decodeURIComponent(totpUriExecArray[6])
-          : undefined,
+        issuer: decodePart(totpUriExecArray[6]),
         algorithm: totpUriExecArray[8] ?? "SHA1",
         digits: totpUriExecArray[10] ?? "6",
         period: totpUriExecArray[12] ?? "30",
@@ -165,7 +168,7 @@ export const createExtractor = (options: ExtractorOptions) => {
     let yubikeySecretExecArray: null | RegExpExecArray
     while (
       (yubikeySecretExecArray =
-        yubikeyChallengeResponseSecretRegExp.exec(secret))
+        yubikeyChallengeResponseSecretRegExp.exec(secret)) !== null
     ) {
       const run = yubikeySecretExecArray[0]
       const start = yubikeySecretExecArray.index

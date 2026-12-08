@@ -283,7 +283,7 @@ const BlockContent: FunctionComponent<{ data: Data; t: TFunction }> = ({
       )}
       <Hash>
         {data.shortHash}
-        {label ? ` ${label}` : null}
+        {label !== undefined && label !== "" ? ` ${label}` : null}
       </Hash>
       {data.calibration === true ? (
         <Measure>
@@ -322,7 +322,7 @@ const App = () => {
     }
   }, [])
   useEffect(() => {
-    if (data) {
+    if (data !== null) {
       void document.fonts.ready.then(() => {
         requestAnimationFrame(() => {
           window.blockApi.ready()
@@ -330,7 +330,7 @@ const App = () => {
       })
     }
   }, [data])
-  if (data) {
+  if (data !== null) {
     const printScale = data.printScale
     const printMedia = data.printMedia
     // The block + trim marks, scaled by printScale and centered on the sheet.
@@ -402,7 +402,7 @@ const App = () => {
               html {
                 @page {
                   size: ${
-                    printMedia
+                    printMedia !== undefined
                       ? `${printMedia.width}in ${printMedia.height}in`
                       : "4in 6in"
                   };
@@ -414,7 +414,7 @@ const App = () => {
               }
             `}
           />
-          {printMedia ? (
+          {printMedia !== undefined ? (
             <MediaPage
               style={{
                 width: `${printMedia.width}in`,
