@@ -114,8 +114,10 @@ type FileManagerProps = {
   initialFiles?: FileWithAbsolutePath[]
   // Told when the overlay a standalone archive is put together on shows
   // and goes — it covers the view the manager is in, which is the
-  // view’s to make unreachable meanwhile
-  onOverlayChange?: (opened: boolean) => void
+  // view’s to make unreachable meanwhile — with the control that had
+  // the focus as the files that led to it came in, if any, for the view
+  // to give the focus back to
+  onOverlayChange?: (opened: boolean, opener: null | HTMLElement) => void
 }
 
 const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
@@ -250,8 +252,12 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     const { onOverlayChange } = props
     const overlayButtonRef = useRef<HTMLButtonElement>(null)
     const archivePromptFocusReturn = useFocusReturnTarget()
+    // Where the focus was as the files that lead to the overlay came in
+    // — read then (see addFiles), before a modal that explains or asks
+    // takes it: the link they were chosen with, or nothing for a drop
+    const overlayOpenerRef = useRef<null | HTMLElement>(null)
     useEffect(() => {
-      onOverlayChange?.(overlayOpened)
+      onOverlayChange?.(overlayOpened, overlayOpenerRef.current)
       if (overlayOpened === true && isModalOpened() === false) {
         overlayButtonRef.current?.focus()
       }
@@ -437,6 +443,13 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
         }
         setSelectedFiles(deduplicatedFiles)
         handleFiles(deduplicatedFiles)
+        if (overlayOpened === false) {
+          overlayOpenerRef.current =
+            document.activeElement instanceof HTMLElement &&
+            document.activeElement !== document.body
+              ? document.activeElement
+              : null
+        }
         if (mode === "standalone") {
           // An archive is restored only when it comes first and alone
           const isSuperbackedArchive =

@@ -54,11 +54,12 @@ const StartScreen: FunctionComponent = () => {
   const fileManagerRef = useRef<FileManagerRef>(null)
   // The overlay takes the focus as it opens (the file manager sees to
   // that) and is gone with it when it closes, cancelled or done — the
-  // focus then goes to the hint’s first link, which is where a
-  // keyboard user came from and the way back in. Named as the overlay
-  // goes and focused once the view shows again (see
-  // src/main/utilities/focus.ts), as the hint is inert until then
-  const hintRef = useRef<HTMLDivElement>(null)
+  // focus then goes back to where it was as the files came in: the
+  // hint’s link they were chosen with, or the view itself after a
+  // drop, so that no control looks chosen that was not (the frame can
+  // hold the focus for that, see src/main/components/Frame.tsx). Named
+  // as the overlay goes and focused once the view shows again (see
+  // src/main/utilities/focus.ts), as the view is inert until then
   const overlayFocusReturn = useFocusReturnTarget()
   const frameRef = useFocusOnShow<HTMLDivElement>(
     String(covered),
@@ -66,18 +67,14 @@ const StartScreen: FunctionComponent = () => {
     overlayFocusReturn
   )
   const handleOverlayChange = useCallback(
-    (opened: boolean) => {
-      overlayFocusReturn.set(
-        opened === true
-          ? null
-          : (hintRef.current?.querySelector<HTMLElement>("button") ?? null)
-      )
+    (opened: boolean, opener: null | HTMLElement) => {
+      overlayFocusReturn.set(opened === true ? null : opener)
       setCovered(opened)
     },
     [overlayFocusReturn]
   )
   return (
-    <Frame ref={frameRef}>
+    <Frame ref={frameRef} tabIndex={-1}>
       <FileManager
         handleFiles={ignoreFiles}
         mode="standalone"
@@ -154,7 +151,7 @@ const StartScreen: FunctionComponent = () => {
           src/main/components/FileManager.tsx). Inert behind the
           overlay like the cards, as its links are controls too — the
           wrapper lays nothing out of its own */}
-      <div inert={covered} ref={hintRef} style={{ display: "contents" }}>
+      <div inert={covered} style={{ display: "contents" }}>
         <ActionBadge>
           <ChooseHint
             i18nKey="routes.startScreen.dropOrChooseFileOrFolderToCreateOrRestoreArchive"
