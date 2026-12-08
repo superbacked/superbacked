@@ -752,7 +752,10 @@ const TotpApplet: FunctionComponent<TotpAppletProps> = (props) => {
     let previousTimeRemaining: null | number = null
     const timer = setInterval(() => {
       const nextTimeRemaining = getTimeRemaining()
-      if (previousTimeRemaining && previousTimeRemaining > nextTimeRemaining) {
+      if (
+        previousTimeRemaining !== null &&
+        previousTimeRemaining > nextTimeRemaining
+      ) {
         setToken(window.api.invokeSync.generateToken(props.secret))
       }
       setTimeRemaining(nextTimeRemaining)
@@ -1203,13 +1206,13 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   }, [])
   const compute = async () => {
     const code = codeRef.current
-    if (!code) {
+    if (code === null || code === "") {
       return
     } else if (scannedCodesRef.current.has(code) === true) {
       // Code already computed
       showNextBlockNotification()
       scannerRef.current?.clear()
-      if (scannerRef.current?.isUsingCamera()) {
+      if (scannerRef.current?.isUsingCamera() === true) {
         scannerRef.current?.start()
       }
       return
@@ -1218,7 +1221,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     if (payload === null) {
       return
     }
-    if (props.exportMode === true && props.handlePayload) {
+    if (props.exportMode === true && props.handlePayload !== undefined) {
       scannerRef.current?.stop()
       await props.handlePayload(payload)
       return
@@ -1236,11 +1239,11 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         setPassphraseError(yubikeyErrorMessage(result.yubikeyErrorCode))
         setShowPassphraseModal(true)
       } else if (
-        result.error.match(/shares did not combine to a valid secret/i)
+        /shares did not combine to a valid secret/i.test(result.error) === true
       ) {
         showNextBlockNotification()
         scannerRef.current?.clear()
-        if (scannerRef.current?.isUsingCamera()) {
+        if (scannerRef.current?.isUsingCamera() === true) {
           scannerRef.current?.start()
         }
         scannedCodesRef.current.add(code)
@@ -1268,7 +1271,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       setSecret(result.message)
       setArchiveOnly(result.archiveOnly === true)
 
-      if (result.detachedArchive) {
+      if (result.detachedArchive !== undefined) {
         setDetachedArchive(result.detachedArchive)
       }
     }
@@ -1592,7 +1595,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             codeRef.current = code
             scannerRef.current?.beep()
             scannerRef.current?.stop()
-            if (props.exportMode === true || passphraseRef.current) {
+            if (props.exportMode === true || passphraseRef.current !== "") {
               setPassphraseError(null)
               void compute()
             } else {
@@ -1615,7 +1618,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             passphraseRef.current = ""
             yubikeySlotRef.current = undefined
             scannerRef.current?.clear()
-            if (scannerRef.current?.isUsingCamera()) {
+            if (scannerRef.current?.isUsingCamera() === true) {
               scannerRef.current?.start()
             }
             setShowPassphraseModal(false)

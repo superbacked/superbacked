@@ -222,6 +222,12 @@ type SecretState = {
 // First entry is the primary secret — the others are concealed secrets
 type SecretsState = SecretState[]
 
+// Whether a secret has a detached archive bound to it — asked of a
+// secret looked up by its position, which may not be there
+const hasDetachedArchive = (secretState: undefined | SecretState): boolean => {
+  return secretState !== undefined && secretState.detachedArchive !== null
+}
+
 // The most secrets the form puts in one block — the first and two
 // concealed ones. A limit of this form, not of the scheme: fixed-size
 // encryption holds as many secrets as fit the block (see
@@ -255,7 +261,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   })
   let initialStep: Step,
     initialQrs: Qr[] = []
-  if (props.exportMode === true && props.qrs) {
+  if (props.exportMode === true && props.qrs !== undefined) {
     initialQrs = props.qrs
     initialStep = "preview"
   } else {
@@ -498,10 +504,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           // src/utilities/core/block.ts)
           const index = Number(path.split(".")[1])
           const blockUsage = getBlockUsage(values.backupType, secrets)
-          if (
-            value === "" &&
-            (secrets[index]?.detachedArchive ?? null) === null
-          ) {
+          if (value === "" && hasDetachedArchive(secrets[index]) === false) {
             return t("routes.create.secretRequired")
           } else if (blockUsage.remainingSpace < 0) {
             return t("routes.create.secretTooLong")
@@ -511,7 +514,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         passphrase: (value, values, path) => {
           const index = Number(path.split(".")[1])
           const result = zxcvbn(value, activeKdfProfile)
-          if (!value || value === "") {
+          if (value === "") {
             return t("common.passphraseRequired")
           } else if (
             result.strength < minimumPassphraseStrength &&
@@ -538,7 +541,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         },
       },
       backupType: (value) => {
-        if (!value) {
+        if (value === null) {
           return t("routes.create.backupTypeRequired")
         }
         return null
@@ -569,9 +572,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   const archiveModalFocusReturn = useFocusReturnTarget()
   const viewFocusReturn = useFocusReturnTarget()
   const frameRef = useFocusOnShow<HTMLDivElement>(
-    `${step}:${secretIndex}:${form.values.secrets.length}:${
-      (secrets[secretIndex]?.detachedArchive ?? null) !== null
-    }`,
+    `${step}:${secretIndex}:${form.values.secrets.length}:${hasDetachedArchive(
+      secrets[secretIndex]
+    )}`,
     true,
     viewFocusReturn
   )
@@ -727,7 +730,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         index > 0 &&
         (entry.secret !== "" ||
           entry.passphrase !== "" ||
-          (secrets[index]?.detachedArchive ?? null) !== null)
+          hasDetachedArchive(secrets[index]) === true)
       )
     }),
     removeConcealedSecrets
@@ -850,7 +853,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         const blocksetBackup = blocksetBackupTypes.find(
           (type) => type.value === form.values.backupType
         )
-        if (blocksetBackup) {
+        if (blocksetBackup !== undefined) {
           isBlockset = true
           number = blocksetBackup.shares
           threshold = blocksetBackup.threshold
@@ -886,7 +889,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         // directory is asked for first all the same — cancelling it
         // stops before any key is derived or YubiKey touched
         const detachedArchives = secrets.flatMap((secretState) =>
-          secretState.detachedArchive ? [secretState.detachedArchive] : []
+          secretState.detachedArchive !== null
+            ? [secretState.detachedArchive]
+            : []
         )
         let outputDir: null | string = null
         if (detachedArchives.length > 0) {
@@ -1030,13 +1035,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       const savedPaperSize =
         window.api.invokeSync.getConfig("paperSizes")?.[printerName]
       const nextSize =
-        paperSize && sizes.includes(paperSize)
+        paperSize !== null && sizes.includes(paperSize)
           ? paperSize
-          : savedPaperSize && sizes.includes(savedPaperSize)
+          : savedPaperSize !== undefined && sizes.includes(savedPaperSize)
             ? savedPaperSize
             : (sizes[0] ?? null)
       setPaperSize(nextSize)
-      if (nextSize) {
+      if (nextSize !== null) {
         applyPrintSettings(printerName, nextSize)
       }
     },
@@ -1430,11 +1435,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           // With a detached archive the secret can be left empty (see
           // the secret’s validation above)
           placeholder={t(
-            (currentSecret?.detachedArchive ?? null) === null
+            hasDetachedArchive(currentSecret) === false
               ? "routes.create.typeSecret"
               : "routes.create.typeSecretOptional"
           )}
-          required={(currentSecret?.detachedArchive ?? null) === null}
+          required={hasDetachedArchive(currentSecret) === false}
           {...form.getInputProps(`secrets.${secretIndex}.secret`, {
             withFocus: false,
           })}
@@ -1448,7 +1453,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             out the same way — words with a link among them, the link
             set as the hint’s are — so they are the same height and
             binding an archive does not move the form */}
-        {currentSecret?.detachedArchive ? (
+        {currentSecret !== undefined &&
+        currentSecret.detachedArchive !== null ? (
           <Text mt="xs" size="sm">
             {t(
               isBlockset === true
@@ -1600,7 +1606,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       if (
         currentEntry?.secret !== "" ||
         currentEntry?.passphrase !== "" ||
-        (currentSecret?.detachedArchive ?? null) !== null
+        hasDetachedArchive(currentSecret) === true
       ) {
         setShowRemoveSecretDisclaimer(true)
       } else {
@@ -1645,7 +1651,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               // go straight through
               if (
                 handledFiles.length > 0 &&
-                (currentSecret?.detachedArchive ?? null) === null
+                hasDetachedArchive(currentSecret) === false
               ) {
                 // The field being typed in, if any — read before the
                 // disclaimer takes the focus (see archiveFlowFieldRef)
@@ -1878,7 +1884,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             <ModalContainer>
               <Scanner
                 handleCode={(code) => {
-                  if (selection) {
+                  if (selection !== null) {
                     restoreSelection(selection)
                     insertAtCursor(code)
                   }
@@ -2124,7 +2130,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                       ?.name ??
                     (await window.api.invoke.getDefaultPrinter())?.name ??
                     null
-                  if (target) {
+                  if (target !== null && target !== "") {
                     void selectPrinter(target)
                   } else {
                     setSelectedPrinter(null)
@@ -2144,7 +2150,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                     "jpg",
                     "pdf",
                   ])
-                  if (result.success && result.directoryPath) {
+                  const directoryPath = result.directoryPath
+                  if (result.success === true && directoryPath !== undefined) {
                     setBlocksKept(true)
                     showNotificationWithButton({
                       message:
@@ -2153,9 +2160,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                           : t("routes.create.blockSaved"),
                       buttonLabel: t("common.show"),
                       buttonOnClick: () => {
-                        if (result.directoryPath) {
-                          void window.api.invoke.openPath(result.directoryPath)
-                        }
+                        void window.api.invoke.openPath(directoryPath)
                       },
                     })
                   }
