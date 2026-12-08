@@ -161,6 +161,7 @@
       "restoringArchiveRequiresNewerVersion": "La restauration de l’archive nécessite une version plus récente de Superbacked",
       "wrongPassphraseOrCorruptedArchive": "Phrase de passe erronée ou archive corrompue",
       "wrongPassphraseYubiKeyOrCorruptedArchive": "Phrase de passe erronée, mauvaise YubiKey ou mauvais slot, ou archive corrompue",
+      "archiveFailedVerification": "La vérification de l’archive a échoué — supprimez les fichiers restaurés, le cas échéant",
       "archiveBoundToBlockOrBlockset": "L’archive est liée à un bloc ou à un ensemble de blocs",
       "linkDoesNotPointToFileOrFolderInArchive": "Le lien {{path}} ne pointe pas directement vers un fichier ou un dossier de l’archive",
       "archiveCreated": "Archive créée",

@@ -70,8 +70,9 @@ const printTouchNotice = (): void => {
 // (see src/cli/utilities/localeText.ts), so the two cannot drift.
 // YubiKey failures travel as codes, rethrown as YubiKeyError so
 // errorText resolves them like directly-thrown ones; an archive from a
-// newer version and a failed authentication travel as flags, worded as
-// the start screen words them (see restoreArchive in
+// newer version, a failed authentication and an archive that failed
+// once its key was proven travel as flags, worded as the start screen
+// words them (see restoreArchive in
 // src/main/components/FileManager.tsx). Anything else keeps the
 // handler’s own message, which names what went wrong
 const resultError = (
@@ -79,6 +80,7 @@ const resultError = (
     authenticationFailed?: boolean
     error: string
     unsupportedVersion?: boolean
+    verificationFailed?: boolean
     yubikeyErrorCode?: YubiKeyError["code"]
   },
   yubikey = false
@@ -98,6 +100,11 @@ const resultError = (
           ? "components.fileManager.wrongPassphraseYubiKeyOrCorruptedArchive"
           : "components.fileManager.wrongPassphraseOrCorruptedArchive"
       )
+    )
+  }
+  if (result.verificationFailed === true) {
+    return new Error(
+      localeText("components.fileManager.archiveFailedVerification")
     )
   }
   return new Error(result.error)

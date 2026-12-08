@@ -157,6 +157,10 @@ export const standaloneArchiveExists = async (
   )
 }
 
+// The archive itself failed once the probe had proven the key, as
+// opposed to reading or writing it (see verificationFailed below)
+class VerificationError extends Error {}
+
 export type RestoreStandaloneArchiveResult =
   | {
       authenticationFailed: boolean
@@ -166,6 +170,13 @@ export type RestoreStandaloneArchiveResult =
       // implement — the passphrase is correct, so the error must never
       // read as a wrong passphrase
       unsupportedVersion?: boolean
+      // Present when the archive failed after the probe had proven the
+      // key — the passphrase is correct here too, and what was
+      // extracted before the failure stays, as for detached archives
+      // (see restoreDetachedArchive in src/handlers/detachedArchive.ts
+      // and the restoration section of
+      // docs/technical-documentation/standalone-archive.md)
+      verificationFailed?: boolean
       // Present when the failure belongs to the YubiKey step — the code
       // routes error display (see src/shared/utilities/yubikeyErrorMessage.ts)
       yubikeyErrorCode?: YubiKeyErrorCode
@@ -226,12 +237,33 @@ export async function restoreStandaloneArchive(
           "Restoring archive requires a newer version of Superbacked"
         )
       }
-      files = await restoreStandaloneArchiveUtility(
-        filePath,
-        outputDir,
-        keys.key,
-        signal
-      )
+      try {
+        files = await restoreStandaloneArchiveUtility(
+          filePath,
+          outputDir,
+          keys.key,
+          signal
+        )
+      } catch (error) {
+        // The probe matched, so the passphrase is not what failed —
+        // the utility, given a key alone, cannot tell and says it may
+        // be. A stopped run and a failure of the file system (which
+        // carries a syscall) are neither, and anything else is the
+        // archive: the tar parser or the cipher refusing what it holds
+        if (
+          signal?.aborted === true ||
+          (error instanceof Error && "syscall" in error)
+        ) {
+          throw error
+        }
+        throw new VerificationError(
+          error instanceof AuthenticationError
+            ? "Archive failed verification"
+            : error instanceof Error
+              ? error.message
+              : "Could not restore archive"
+        )
+      }
       break
     }
     if (files === null && legacyKey !== null) {
@@ -258,6 +290,7 @@ export async function restoreStandaloneArchive(
       success: false,
       unsupportedVersion:
         error instanceof UnsupportedVersionError ? true : undefined,
+      verificationFailed: error instanceof VerificationError ? true : undefined,
       yubikeyErrorCode: error instanceof YubiKeyError ? error.code : undefined,
     }
   }

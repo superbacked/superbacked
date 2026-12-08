@@ -67,6 +67,7 @@ type FileManagerErrorMessage =
       | "components.fileManager.restoringArchiveRequiresNewerVersion"
       | "components.fileManager.wrongPassphraseOrCorruptedArchive"
       | "components.fileManager.wrongPassphraseYubiKeyOrCorruptedArchive"
+      | "components.fileManager.archiveFailedVerification"
       | "components.fileManager.archiveBoundToBlockOrBlockset"
       | "components.fileManager.linkDoesNotPointToFileOrFolderInArchive"
     >
@@ -396,11 +397,13 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
               ? yubikeyErrorMessage(result.yubikeyErrorCode)
               : result.unsupportedVersion === true
                 ? "components.fileManager.restoringArchiveRequiresNewerVersion"
-                : result.authenticationFailed
+                : result.authenticationFailed === true
                   ? slot === undefined
                     ? "components.fileManager.wrongPassphraseOrCorruptedArchive"
                     : "components.fileManager.wrongPassphraseYubiKeyOrCorruptedArchive"
-                  : "components.fileManager.couldNotRestoreArchive"
+                  : result.verificationFailed === true
+                    ? "components.fileManager.archiveFailedVerification"
+                    : "components.fileManager.couldNotRestoreArchive"
           )
         }
         return {

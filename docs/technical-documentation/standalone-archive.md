@@ -128,8 +128,9 @@ Restoration discovers the version and KDF profile by trial, newest profile first
 
 1. Each trial is one Argon2d stretch (and, with a YubiKey, one challenge-response) expanded into the probe and encryption keys
 2. A probe revealing the header restores at the declared version — an unsupported version reports that the archive requires a newer version of Superbacked, never a wrong passphrase
-3. No probe match means the headerless version 1 format, restored through the [legacy scheme](legacy/standalone-archive.md) with the legacy trial’s key — already in hand, so version 1 restoration costs no extra stretch
-4. Failing that, the passphrase is wrong or the archive corrupted — cryptographically indistinguishable outcomes
+3. An archive that fails after its probe matched is reported as failing verification, never as a wrong passphrase — the probe has proven the key by then (see `restoreStandaloneArchive` in [src/handlers/standaloneArchive.ts](../../src/handlers/standaloneArchive.ts))
+4. No probe match means the headerless version 1 format, restored through the [legacy scheme](legacy/standalone-archive.md) with the legacy trial’s key — already in hand, so version 1 restoration costs no extra stretch
+5. Failing that, the passphrase is wrong or the archive corrupted — cryptographically indistinguishable outcomes
 
 ## Creation workflow
 
@@ -151,4 +152,4 @@ With the app on its start screen — standalone archives are created and restore
 2. Enter the passphrase — enabling “Protected with YubiKey” for [YubiKey-protected](#yubikey-second-factor) archives.
 3. Click “Restore”.
 4. Choose where to save the standalone archive content.
-5. The app decrypts and saves the standalone archive content.
+5. The app decrypts and saves the standalone archive content — an archive that fails once its passphrase is proven is reported as “Archive failed verification — delete restored files if applicable”.
