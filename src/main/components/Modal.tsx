@@ -172,6 +172,11 @@ const Modal: FunctionComponent<ModalProps> = (props) => {
         ...modalProps.closeButtonProps,
       }}
       closeOnEscape={modalProps.closeOnEscape !== false && inFront === true}
+      // A modal stays in the page while it fades out, and so does the
+      // button that closed it, with the focus — marked so that is not
+      // taken for the user having put the focus there (see
+      // useRestoreFocusAfter in src/main/utilities/focus.ts)
+      data-modal-closed={opened === false ? true : undefined}
       ref={mergedRef}
       returnFocus={returnFocusTo === undefined ? modalProps.returnFocus : false}
       zIndex={zIndex ?? layers[layer]}

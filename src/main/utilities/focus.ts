@@ -801,12 +801,16 @@ export const useRestoreFocusAfter = (
     // it was named for
     const named = focusReturn === undefined ? null : focusReturn.take()
     // A control other than the one the work started from has the focus:
-    // the user put it there meanwhile
+    // the user put it there meanwhile. Not one in a modal that has
+    // closed and is fading out (see src/main/components/Modal.tsx) —
+    // the answer that ended the work was given there (a confirmation
+    // declined), and that control is about to go
     const activeElement = document.activeElement
     if (
       activeElement instanceof HTMLElement &&
       activeElement !== element &&
-      activeElement.matches(focusables) === true
+      activeElement.matches(focusables) === true &&
+      activeElement.closest("[data-modal-closed]") === null
     ) {
       return
     }

@@ -106,10 +106,19 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
   // derive without any step (see onTouchRequired in
   // src/utilities/yubikey/otp.ts)
   const [touchAwaited, setTouchAwaited] = useState(false)
-  // A failed creation gives the focus back to where it was, or to the
-  // filename field when the touch step took the form’s place meanwhile
+  // A creation that fails or is called off gives the focus to the
+  // create button, also when Enter in a field started it, as the create
+  // step does (see createFocusReturn in src/main/routes/Create.tsx):
+  // what went wrong is said above that button, and the passphrase
+  // field’s strength popover, which opens as the field takes the focus,
+  // would cover it
   const formRef = useRef<HTMLFormElement>(null)
-  useRestoreFocusAfter(props.isLoading === true, { containerRef: formRef })
+  const createButtonRef = useRef<HTMLButtonElement>(null)
+  const createFocusReturn = useFocusReturnTarget()
+  useRestoreFocusAfter(props.isLoading === true, {
+    containerRef: formRef,
+    focusReturn: createFocusReturn,
+  })
   useEffect(() => {
     return window.api.events.yubikeyTouchRequired(() => {
       setTouchAwaited(true)
@@ -131,6 +140,7 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
         // Updating the baseline keeps resets restoring the new default slot
         form.setInitialValues(initialValues(form.values.slot))
       }
+      createFocusReturn.set(createButtonRef)
       props.onSubmit(form.values)
     } else {
       // The caret goes to the first field at fault. A weak passphrase
@@ -147,7 +157,7 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
       )
       passphraseInputRef.current?.promptWeakPassphrase()
     }
-  }, [form, props, setDefaultSlot, t])
+  }, [createFocusReturn, form, props, setDefaultSlot, t])
   // A modal over this modal — accepted until the archive feature moves
   // to a route of its own and the form becomes a page
   const [weakPassphraseDisclaimerOpened, setWeakPassphraseDisclaimerOpened] =
@@ -306,6 +316,7 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
               disabled={props.isLoading}
               loading={props.isLoading}
               onClick={handleSubmit}
+              ref={createButtonRef}
               variant="signatureGradient"
             >
               {t("components.createArchiveModal.create")}
