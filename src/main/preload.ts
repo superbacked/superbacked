@@ -65,6 +65,7 @@ const api: Api = {
     getPrinterStatus: invoke("getPrinterStatus"),
     getSupportedPaperSizes: invoke("getSupportedPaperSizes"),
     print: invoke("print"),
+    cancelPrintJobs: invoke("cancelPrintJobs"),
     save: invoke("save"),
     restore: invoke("restore"),
     restoreReset: invoke("restoreReset"),

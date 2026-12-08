@@ -22,6 +22,7 @@ import isWindowFocused from "@/src/handlers/isWindowFocused"
 import openExternalUrl from "@/src/handlers/openExternalUrl"
 import openPath from "@/src/handlers/openPath"
 import {
+  cancelPrintJobs,
   getDefaultPrinter,
   getPrinterStatus,
   getPrinters,
@@ -126,6 +127,7 @@ const asyncHandlers = {
   getPrinterStatus,
   getSupportedPaperSizes,
   print,
+  cancelPrintJobs,
   save,
   restoreReset,
   chooseDirectory,

@@ -112,6 +112,10 @@ const paperSizeOptions = [
 // used to compute the scale from a measured width.
 const trimMarkWidthMm = 101.6
 
+// The notification a print shows while it runs, hidden by its id once
+// the print is through, cancelled or left
+const printingNotificationId = "printing"
+
 // Built-in default custom scales for known printers at statement size (their
 // drivers shrink 5.5 × 8.5 media by a printer-specific amount). Any printer not
 // listed defaults to 1.
@@ -1043,14 +1047,93 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     },
     []
   )
+  // A print under way belongs to this view, like a creation (see
+  // creationRef above): the ref holds a token for the run, and a run
+  // that no longer finds its own token there has been cancelled — by
+  // its notification’s button, by the determine-scale modal’s, or by
+  // the view being left. It then sends nothing more, and what it had
+  // queued is called back (see cancelPrintJobs in
+  // src/handlers/print.ts) — a page the printer already holds still
+  // prints. The token keeps whether the blocks were kept before the
+  // run, which a cancelled one gives back, and whether every block is
+  // with the printer: leaving the view then lets the print finish, as
+  // the blocks are kept by it
+  const printRunRef = useRef<null | { blocksKept: boolean; queued: boolean }>(
+    null
+  )
+  const cancelPrint = useCallback(() => {
+    const run = printRunRef.current
+    if (run === null) {
+      return
+    }
+    printRunRef.current = null
+    void window.api.invoke.cancelPrintJobs()
+    setIsPrinting(false)
+    setBlocksKept(run.blocksKept)
+    // Said in place of the notification the print showed, which then
+    // goes after the usual delay like any other
+    notifications.update({
+      autoClose: undefined,
+      id: printingNotificationId,
+      message: t("routes.create.printingCancelled"),
+      withCloseButton: true,
+    })
+  }, [t])
+  useEffect(() => {
+    return () => {
+      const run = printRunRef.current
+      if (run === null) {
+        return
+      }
+      printRunRef.current = null
+      notifications.hide(printingNotificationId)
+      if (run.queued === false) {
+        void window.api.invoke.cancelPrintJobs()
+      }
+    }
+  }, [])
+  // Wait for the printer to be through with what it was sent, asking
+  // once a second — without a delay, lpstat would be spawned as fast as
+  // the IPC round-trip allows
+  const waitForPrinter = useCallback(
+    async (printerName: string, cancelled: () => boolean): Promise<boolean> => {
+      for (;;) {
+        const status = await window.api.invoke.getPrinterStatus(printerName)
+        if (cancelled() === true) {
+          return false
+        }
+        if (status === "standby") {
+          return true
+        }
+        await sleep(1000)
+        if (cancelled() === true) {
+          return false
+        }
+      }
+    },
+    []
+  )
   const handlePrint = useCallback(
     async (printerName: string, selectedPaperSize: PaperSize) => {
+      const run = { blocksKept: blocksKept, queued: false }
+      printRunRef.current = run
+      const cancelled = (): boolean => {
+        return printRunRef.current !== run
+      }
       setIsPrinting(true)
-      notifications.show({
+      // Stays for as long as the print runs, so it can be cancelled
+      // from here — the system’s print queue may be out of reach
+      showNotificationWithButton({
+        autoClose: false,
+        buttonLabel: t("common.cancel"),
+        buttonOnClick: cancelPrint,
+        id: printingNotificationId,
+        keepOnClick: true,
         message:
           qrs.length > 1
             ? t("routes.create.printingBlockset")
             : t("routes.create.printingBlock"),
+        withCloseButton: false,
       })
       const numericScale = typeof scale === "number" ? scale : 1
       savePrintSettings(printerName, selectedPaperSize, {
@@ -1073,6 +1156,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             mediaSize,
             printScale
           )
+          if (cancelled() === true) {
+            return
+          }
           await window.api.invoke.print(
             printerName,
             pdf,
@@ -1080,23 +1166,28 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             selectedPaperSize,
             heavyweight
           )
+          if (cancelled() === true) {
+            // Queued after the others were called back
+            void window.api.invoke.cancelPrintJobs()
+            return
+          }
         }
         // Every block is with the printer — what it makes of them is
         // out of the app’s sight
+        run.queued = true
         setBlocksKept(true)
-        let done = false
-        while (done !== true) {
-          const status = await window.api.invoke.getPrinterStatus(printerName)
-          if (status === "standby") {
-            setIsPrinting(false)
-            done = true
-          } else {
-            // Polling without a delay spawns lpstat as fast as the IPC
-            // round-trip allows
-            await sleep(1000)
-          }
+        if ((await waitForPrinter(printerName, cancelled)) === false) {
+          return
         }
+        printRunRef.current = null
+        notifications.hide(printingNotificationId)
+        setIsPrinting(false)
       } catch (printError) {
+        if (cancelled() === true) {
+          return
+        }
+        printRunRef.current = null
+        notifications.hide(printingNotificationId)
         setIsPrinting(false)
         // Only the genuine unsupported-size refusal (see print.ts) gets
         // the paper-size message — every other failure in the flow (a
@@ -1112,18 +1203,42 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         })
       }
     },
-    [qrs, t, customScale, scale, heavyweight, savePrintSettings]
+    [
+      blocksKept,
+      cancelPrint,
+      customScale,
+      heavyweight,
+      qrs,
+      savePrintSettings,
+      scale,
+      t,
+      waitForPrinter,
+    ]
   )
   // Calibration print: a single block at scale 1 on regular (non-heavyweight)
   // paper, so the user can measure it and determine the scale.
   const printCalibration = useCallback(
     async (printerName: string, selectedPaperSize: PaperSize) => {
       const qr = qrs[0]
-      if (!qr) {
+      if (qr === undefined) {
         return
       }
+      // Cancelled by the modal it runs in (see cancelDetermineScale),
+      // which stays in front for as long as it prints
+      const run = { blocksKept: blocksKept, queued: false }
+      printRunRef.current = run
+      const cancelled = (): boolean => {
+        return printRunRef.current !== run
+      }
       setIsPrinting(true)
-      notifications.show({ message: t("routes.create.printingBlock") })
+      // Stays while it prints like the notification of a print run, so
+      // a cancelled print is said in its place too
+      notifications.show({
+        autoClose: false,
+        id: printingNotificationId,
+        message: t("routes.create.printingBlock"),
+        withCloseButton: false,
+      })
       try {
         const mediaSize =
           selectedPaperSize === "statement"
@@ -1135,21 +1250,29 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           mediaSize,
           1
         )
-        await window.api.invoke.print(printerName, pdf, 1, selectedPaperSize)
-        let done = false
-        while (done !== true) {
-          const status = await window.api.invoke.getPrinterStatus(printerName)
-          if (status === "standby") {
-            setIsPrinting(false)
-            done = true
-          } else {
-            // Polling without a delay spawns lpstat as fast as the IPC
-            // round-trip allows
-            await sleep(1000)
-          }
+        if (cancelled() === true) {
+          return
         }
+        await window.api.invoke.print(printerName, pdf, 1, selectedPaperSize)
+        if (cancelled() === true) {
+          // Queued after the print was cancelled
+          void window.api.invoke.cancelPrintJobs()
+          return
+        }
+        run.queued = true
+        if ((await waitForPrinter(printerName, cancelled)) === false) {
+          return
+        }
+        printRunRef.current = null
+        notifications.hide(printingNotificationId)
+        setIsPrinting(false)
         setDetermineScaleStep("measure")
       } catch (printError) {
+        if (cancelled() === true) {
+          return
+        }
+        printRunRef.current = null
+        notifications.hide(printingNotificationId)
         setIsPrinting(false)
         // Only the genuine unsupported-size refusal (see print.ts) gets
         // the paper-size message — every other failure in the flow (a
@@ -1165,7 +1288,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         })
       }
     },
-    [qrs, t]
+    [blocksKept, qrs, t, waitForPrinter]
   )
   useEffect(() => {
     if (Object.keys(form.errors).length > 0) {
@@ -1912,7 +2035,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       determineScaleFocusReturn.set(scaleInputRef.current)
       setShowDetermineScaleModal(false)
     }
+    // Cancels the calibration print too when it is under way — the
+    // only way out of the modal while it prints, so a printer that
+    // never answers does not hold it open
     const cancelDetermineScale = () => {
+      cancelPrint()
       setShowDetermineScaleModal(false)
     }
     const blocks: ReactNode[] = []
@@ -2206,11 +2333,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               </Text>
               <Space h="xl" />
               <Group justify="flex-end">
-                <Button
-                  disabled={isPrinting}
-                  variant="default"
-                  onClick={cancelDetermineScale}
-                >
+                <Button variant="default" onClick={cancelDetermineScale}>
                   {t("common.cancel")}
                 </Button>
                 <Button

@@ -379,6 +379,7 @@
       "customScale": "Échelle personnalisée",
       "printingBlock": "Impression du bloc",
       "printingBlockset": "Impression de l’ensemble de blocs",
+      "printingCancelled": "Impression annulée",
       "paper": "Papier",
       "paperLetter": "Letter (8,5 × 11 pouces)",
       "paperStatement": "Statement (5,5 × 8,5 pouces)",

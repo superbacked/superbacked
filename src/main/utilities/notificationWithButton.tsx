@@ -5,6 +5,10 @@ import { NotificationData, notifications } from "@mantine/notifications"
 interface NotificationWithButtonData extends NotificationData {
   buttonLabel: string
   buttonOnClick: () => void
+  // Leave the notification showing once its button is used, for an
+  // action that says what came of it in its place (a print cancelled)
+  // — defaults to `false`
+  keepOnClick?: boolean
 }
 
 // A notification that offers an action: the message says what happened
@@ -16,6 +20,7 @@ interface NotificationWithButtonData extends NotificationData {
 export const showNotificationWithButton = ({
   buttonLabel,
   buttonOnClick,
+  keepOnClick,
   ...notificationData
 }: NotificationWithButtonData) => {
   const id = notificationData.id ?? randomId()
@@ -28,7 +33,9 @@ export const showNotificationWithButton = ({
         <Button
           onClick={() => {
             buttonOnClick()
-            notifications.hide(id)
+            if (keepOnClick !== true) {
+              notifications.hide(id)
+            }
           }}
           onMouseDown={(event) => {
             event.preventDefault()
