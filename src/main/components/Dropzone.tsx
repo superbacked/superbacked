@@ -46,24 +46,24 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
   return (
     <MantineDropzone.FullScreen
       {...props}
+      // The overlay is in the page at all times, invisible until a file
+      // is dragged over the window — left to its defaults it is also a
+      // tab stop, where focus vanishes and Enter opens a file dialog.
+      // It is a drop target only
+      activateOnKeyboard={false}
       active={
         props.active !== false && modalOpened === false && covered === false
+      }
+      getFilesFromEvent={async (event) =>
+        "dataTransfer" in event && event.dataTransfer
+          ? Array.from(event.dataTransfer.files)
+          : []
       }
       onDrop={(files) => {
         if (isDropAllowed() === true && props.onDrop !== undefined) {
           props.onDrop(files)
         }
       }}
-      // The overlay is in the page at all times, invisible until a file
-      // is dragged over the window — left to its defaults it is also a
-      // tab stop, where focus vanishes and Enter opens a file dialog.
-      // It is a drop target only
-      activateOnKeyboard={false}
-      getFilesFromEvent={async (event) =>
-        "dataTransfer" in event && event.dataTransfer
-          ? Array.from(event.dataTransfer.files)
-          : []
-      }
       // A drop leaves keyboard focus with the file manager, so a field
       // the drop handler goes on to focus would show a caret while
       // keystrokes land elsewhere — ask for the window first, on every

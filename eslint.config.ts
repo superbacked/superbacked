@@ -126,6 +126,10 @@ const eslintConfig = defineConfig([
       // React best practices
       "react/jsx-no-bind": ["warn", { allowArrowFunctions: true }],
       "react/jsx-no-leaked-render": "warn",
+      // Props are sorted on each side of a spread, never across it — a
+      // prop after a spread overrides it, so moving one across would
+      // change what the component gets
+      "react/jsx-sort-props": ["error", { ignoreCase: true }],
       "react/no-array-index-key": "warn",
       "react/self-closing-comp": "error",
       "react/prop-types": "off", // Using TypeScript

@@ -462,7 +462,6 @@ const ProvisionYubiKey: FunctionComponent = () => {
             restored from a backup is locked, as editing or regenerating it
             would silently program a different secret */}
         <Textarea
-          ref={secretInputRef}
           autosize
           disabled={isProvisioning || restoredSecret !== null}
           label={t("routes.provisionYubiKey.challengeResponseSecret")}
@@ -474,15 +473,16 @@ const ProvisionYubiKey: FunctionComponent = () => {
             }
           }}
           placeholder={t("routes.provisionYubiKey.typeChallengeResponseSecret")}
+          ref={secretInputRef}
           required
           rightSection={
             <ActionIcon
               aria-label={t("routes.provisionYubiKey.generateSecret")}
               disabled={isProvisioning || restoredSecret !== null}
+              onClick={generateSecret}
               onMouseDown={(event) => {
                 event.preventDefault()
               }}
-              onClick={generateSecret}
               variant="transparent"
             >
               <IconArrowsRandom size={16} />
@@ -555,22 +555,22 @@ const ProvisionYubiKey: FunctionComponent = () => {
           // Same link treatment as the startup disclaimer’s
           // recommendation (see src/main/components/Disclaimer.tsx)
           <Trans
-            i18nKey="routes.provisionYubiKey.hostExposureWarning"
             components={{
               anchor: (
                 <Anchor
                   c="inherit"
                   component="button"
-                  type="button"
                   onClick={() => {
                     void window.api.invoke.openExternalUrl(
                       "https://superbacked.com/superbacked-os"
                     )
                   }}
+                  type="button"
                 />
               ),
-              bold: <Text fw="bold" variant="signatureGradient" span />,
+              bold: <Text fw="bold" span variant="signatureGradient" />,
             }}
+            i18nKey="routes.provisionYubiKey.hostExposureWarning"
           />
         }
         layer="decision"

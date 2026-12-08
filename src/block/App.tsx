@@ -132,20 +132,20 @@ const TrimMarks: FunctionComponent = () => {
   ]
   return (
     <svg
-      width="4in"
       height="6in"
-      viewBox="0 0 4 6"
       style={{ position: "absolute", top: 0, left: 0, overflow: "visible" }}
+      viewBox="0 0 4 6"
+      width="4in"
     >
       {lines.map(([x1, y1, x2, y2]) => (
         <line
           key={`${x1},${y1},${x2},${y2}`}
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
           stroke="black"
           strokeWidth={markStroke}
+          x1={x1}
+          x2={x2}
+          y1={y1}
+          y2={y2}
         />
       ))}
     </svg>
@@ -297,7 +297,7 @@ const BlockContent: FunctionComponent<{ data: Data; t: TFunction }> = ({
           <Disclaimer>{t("block.importantDocumentDoNotDiscard")}</Disclaimer>
           <Recover>superbacked.com/recover</Recover>
           <LogoContainer>
-            <Logo width="0.5in" height="0.5in" />
+            <Logo height="0.5in" width="0.5in" />
           </LogoContainer>
         </>
       ) : null}

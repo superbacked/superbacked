@@ -1352,9 +1352,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       <Frame ref={frameRef} tabIndex={-1}>
         <Select
           comboboxProps={{ keepMounted: false }}
-          label={t("routes.create.backupType")}
-          placeholder={t("routes.create.selectBackupType")}
-          required
           data={[
             {
               value: "singleBlock",
@@ -1365,10 +1362,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               label: t(`routes.create.${type.value}`),
             })),
           ]}
+          label={t("routes.create.backupType")}
+          placeholder={t("routes.create.selectBackupType")}
+          required
           {...form.getInputProps("backupType")}
         />
         {form.values.backupType !== null ? (
-          <Text size="sm" mt="xs">
+          <Text mt="xs" size="sm">
             {t(`routes.create.${form.values.backupType}Description`)}
           </Text>
         ) : null}
@@ -1390,9 +1390,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         <Button
           disabled={form.values.backupType === null}
           fullWidth
+          onClick={goToSecrets}
           size="sm"
           variant="signatureGradient"
-          onClick={goToSecrets}
         >
           {t("common.next")}
         </Button>
@@ -1410,17 +1410,23 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     const stepFields = (
       <Fragment>
         <SecretTextareaWithUsage
-          key={`secret${secretIndex}`}
           autosize
-          blockUsage={blockUsage}
           blockset={isBlockset}
+          blockUsage={blockUsage}
           disabled={isCreating}
+          key={`secret${secretIndex}`}
           label={t("routes.create.secret")}
           // Three lines hold a 24-word mnemonic at the minimum window
           // width — the field scrolls beyond that rather than growing,
           // so the step fits the window whatever is typed
           maxRows={3}
           minRows={2}
+          onBlur={() => {
+            void window.api.invoke.disableModes(["insert"])
+          }}
+          onFocus={() => {
+            void window.api.invoke.enableModes(["insert"])
+          }}
           // With a detached archive the secret can be left empty (see
           // the secret’s validation above)
           placeholder={t(
@@ -1429,12 +1435,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               : "routes.create.typeSecretOptional"
           )}
           required={(currentSecret?.detachedArchive ?? null) === null}
-          onFocus={() => {
-            void window.api.invoke.enableModes(["insert"])
-          }}
-          onBlur={() => {
-            void window.api.invoke.disableModes(["insert"])
-          }}
           {...form.getInputProps(`secrets.${secretIndex}.secret`, {
             withFocus: false,
           })}
@@ -1527,26 +1527,26 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         )}
         <Space h="lg" />
         <PassphraseInputWithStrength
-          key={`passphrase${secretIndex}`}
-          ref={passphraseInputRef}
           disabled={isCreating}
-          kdfProfile={activeKdfProfile}
-          label={t("common.passphrase")}
-          // Two lines here, fewer than the field’s own limit, for the
-          // same reason as the secret above
-          maxRows={2}
-          placeholder={t("common.typePassphrase")}
-          required
           generatePassphrase={async () => {
             const passphrase = await window.api.invoke.generatePassphrase()
             form.setFieldValue(`secrets.${secretIndex}.passphrase`, passphrase)
             return passphrase
           }}
+          kdfProfile={activeKdfProfile}
+          key={`passphrase${secretIndex}`}
+          label={t("common.passphrase")}
+          // Two lines here, fewer than the field’s own limit, for the
+          // same reason as the secret above
+          maxRows={2}
           onWeakPassphrasePrompt={(easyToBruteForce) => {
             setWeakPassphraseEasyToBruteForce(easyToBruteForce)
             setWeakPassphraseDisclaimerOpened(true)
           }}
           onWeakPassphraseReset={handleWeakPassphraseReset}
+          placeholder={t("common.typePassphrase")}
+          ref={passphraseInputRef}
+          required
           weakPassphraseAllowedFor={
             currentEntry?.weakPassphraseAllowedFor ?? null
           }
@@ -1635,9 +1635,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             src/main/components/PassphraseInputWithStrength.tsx) */}
         <Frame ref={frameRef} tabIndex={-1}>
           <FileManager
-            key={secretIndex}
-            ref={fileManagerRef}
-            mode="detached"
             handleFiles={(handledFiles) => {
               // A creation that failed says so until the form changes —
               // the files of an archive are part of the form
@@ -1681,6 +1678,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               updateSecretsState(form.values, { [secretIndex]: handledFiles })
             }}
             initialFiles={currentSecret?.detachedArchive?.files}
+            key={secretIndex}
+            mode="detached"
+            ref={fileManagerRef}
           />
           {/* One segment per secret, shown while concealed secrets are
               enabled — any of them can be returned to, and each keeps
@@ -1848,10 +1848,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           <Modal
             centered
             layer="task"
-            opened={showScanner}
             onClose={() => {
               setShowScanner(false)
             }}
+            opened={showScanner}
             padding={0}
             size="md"
             // The scanner fills the modal, so the header (which holds the
@@ -1877,7 +1877,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           >
             <ModalContainer>
               <Scanner
-                ref={scannerRef}
                 handleCode={(code) => {
                   if (selection) {
                     restoreSelection(selection)
@@ -1886,6 +1885,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   setShowScanner(false)
                   return true
                 }}
+                ref={scannerRef}
               />
             </ModalContainer>
           </Modal>
@@ -1897,6 +1897,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           }
           backupType={backupType}
           detachedArchiveCount={detachedArchiveCount}
+          onClose={() => setShowDisclaimer(false)}
+          onConfirm={() => {
+            setShowDisclaimer(false)
+            createFocusReturn.set(createButtonRef)
+            void handleCreate(true)
+          }}
+          opened={showDisclaimer}
           secretCount={
             // A secret left empty for its detached archive counts too
             secrets.filter((secretState) => {
@@ -1913,13 +1920,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   entry.yubikey === true ? [index + 1] : []
                 )
           }
-          opened={showDisclaimer}
-          onClose={() => setShowDisclaimer(false)}
-          onConfirm={() => {
-            setShowDisclaimer(false)
-            createFocusReturn.set(createButtonRef)
-            void handleCreate(true)
-          }}
         />
         {/* Explains detached archives when files are first dropped on a
             secret — a blockset restores with a threshold of blocks and
@@ -2065,14 +2065,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               { value: "9", label: "9" },
             ]}
             leftSection={<IconPrinter size={14} />}
-            size="xs"
-            sx={{
-              position: "absolute",
-              bottom: "5px",
-              left: "45px",
-              maxWidth: "70px",
-            }}
-            value={qr.copies.toString()}
             // onOptionSubmit rather than onChange — deselecting the current
             // count must not clear the field, and the controlled value keeps
             // the display on the last submitted option
@@ -2086,6 +2078,14 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               )
               setQrs(updatedQrs)
             }}
+            size="xs"
+            sx={{
+              position: "absolute",
+              bottom: "5px",
+              left: "45px",
+              maxWidth: "70px",
+            }}
+            value={qr.copies.toString()}
           />
         </BlockContainer>
       )
@@ -2101,8 +2101,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 data-autofocus
                 disabled={isPrinting}
                 loading={isPrinting}
-                ref={printButtonRef}
-                variant="default"
                 onClick={async () => {
                   const printers = await window.api.invoke.getPrinters()
                   if (printers.length === 0) {
@@ -2135,11 +2133,12 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   }
                   setShowPrintModal(true)
                 }}
+                ref={printButtonRef}
+                variant="default"
               >
                 {t("routes.create.print")}…
               </Button>
               <Button
-                variant="default"
                 onClick={async () => {
                   const result = await window.api.invoke.save(qrs, [
                     "jpg",
@@ -2161,6 +2160,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                     })
                   }
                 }}
+                variant="default"
               >
                 {t("routes.create.save")}…
               </Button>
@@ -2169,10 +2169,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   there). Through the trigger, so blocks neither printed
                   nor saved are asked about first */}
               <Button
-                variant="default"
                 onClick={() => {
                   trigger(startScreenPath)
                 }}
+                variant="default"
               >
                 {t("common.done")}
               </Button>
@@ -2199,38 +2199,38 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             data={printerData}
             label={t("routes.create.printer")}
             maxDropdownHeight={240}
-            placeholder={`${t("routes.create.selectPrinter")}…`}
-            required
-            value={selectedPrinter}
             onChange={(value) => {
               if (value !== null) {
                 window.api.invokeSync.setConfig("printer", value)
                 void selectPrinter(value)
               }
             }}
+            placeholder={`${t("routes.create.selectPrinter")}…`}
+            required
+            value={selectedPrinter}
           />
           <Space h="md" />
           <Select
             comboboxProps={{ keepMounted: false }}
-            disabled={
-              selectedPrinter === null || supportedPaperSizes.length === 0
-            }
-            label={t("routes.create.paper")}
-            placeholder={`${t("routes.create.selectPaper")}…`}
-            required
             data={paperSizeOptions
               .filter((option) => supportedPaperSizes.includes(option.value))
               .map((option) => ({
                 value: option.value,
                 label: t(`routes.create.${option.label}`),
               }))}
-            value={paperSize}
+            disabled={
+              selectedPrinter === null || supportedPaperSizes.length === 0
+            }
+            label={t("routes.create.paper")}
             onChange={(value) => {
               if (value !== null && selectedPrinter !== null) {
                 setPaperSize(value as PaperSize)
                 applyPrintSettings(selectedPrinter, value as PaperSize)
               }
             }}
+            placeholder={`${t("routes.create.selectPaper")}…`}
+            required
+            value={paperSize}
           />
           <Space h="md" />
           {/* Options that only configure a print enable exactly when
@@ -2239,16 +2239,16 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             checked={heavyweight}
             disabled={printReady === false}
             label={t("routes.create.heavyweight")}
-            withThumbIndicator={false}
             onChange={(event) => setHeavyweight(event.currentTarget.checked)}
+            withThumbIndicator={false}
           />
           <Space h="md" />
           <Switch
             checked={customScale}
             disabled={printReady === false}
             label={t("routes.create.customScale")}
-            withThumbIndicator={false}
             onChange={(event) => setCustomScale(event.currentTarget.checked)}
+            withThumbIndicator={false}
           />
           {customScale ? (
             <Fragment>
@@ -2259,14 +2259,12 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 hideControls
                 label={t("routes.create.scale")}
                 min={0}
-                ref={scaleInputRef}
-                value={scale}
-                onChange={setScale}
                 onBlur={() => {
                   if (typeof scale !== "number") {
                     setScale(1)
                   }
                 }}
+                onChange={setScale}
                 onKeyDown={(event) => {
                   // Not a key still held from determining the scale,
                   // which puts the focus here — that would print
@@ -2275,13 +2273,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                     printBlocks()
                   }
                 }}
+                ref={scaleInputRef}
+                value={scale}
               />
               <Space h="xs" />
               <Button
-                fullWidth
                 disabled={printReady === false || isPrinting === true}
-                size="sm"
-                variant="signatureTextGradient"
+                fullWidth
                 onClick={() => {
                   // The steps reset as the modal opens rather than as it
                   // closes, which would swap them while it fades out
@@ -2289,6 +2287,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   setDetermineScaleStep("print")
                   setShowDetermineScaleModal(true)
                 }}
+                size="sm"
+                variant="signatureTextGradient"
               >
                 {t("routes.create.determineScale")}
               </Button>
@@ -2301,8 +2301,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             <Button
               data-autofocus={printReady === true ? true : undefined}
               disabled={printReady === false}
-              variant="signatureGradient"
               onClick={printBlocks}
+              variant="signatureGradient"
             >
               {t("routes.create.print")}
             </Button>
@@ -2339,8 +2339,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               <Group justify="flex-end">
                 <Button
                   disabled={isPrinting}
-                  variant="default"
                   onClick={cancelDetermineScale}
+                  variant="default"
                 >
                   {t("common.cancel")}
                 </Button>
@@ -2348,12 +2348,12 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   data-autofocus
                   disabled={printReady === false || isPrinting === true}
                   loading={isPrinting}
-                  variant="signatureGradient"
                   onClick={() => {
                     if (selectedPrinter !== null && paperSize !== null) {
                       void printCalibration(selectedPrinter, paperSize)
                     }
                   }}
+                  variant="signatureGradient"
                 >
                   {t("routes.create.print")}
                 </Button>
@@ -2369,8 +2369,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 hideControls
                 label={t("routes.create.width")}
                 min={0}
-                required
-                value={measuredWidth}
                 onChange={setMeasuredWidth}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
@@ -2380,18 +2378,20 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                     applyMeasuredWidth()
                   }
                 }}
+                required
+                value={measuredWidth}
               />
               <Space h="xl" />
               <Group justify="flex-end">
-                <Button variant="default" onClick={cancelDetermineScale}>
+                <Button onClick={cancelDetermineScale} variant="default">
                   {t("common.cancel")}
                 </Button>
                 <Button
                   disabled={
                     typeof measuredWidth !== "number" || measuredWidth <= 0
                   }
-                  variant="signatureGradient"
                   onClick={applyMeasuredWidth}
+                  variant="signatureGradient"
                 >
                   {t("routes.create.determine")}
                 </Button>

@@ -153,12 +153,12 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
       ) : (
         <form
           noValidate
-          ref={formRef}
           onSubmit={(event) => {
             // Wrapped at event time: handleUnlock names the passphrase
             // field through a ref, which render must not read
             form.onSubmit(handleUnlock)(event)
           }}
+          ref={formRef}
         >
           <PasswordInput
             // Marked although the rule would pick it while it is empty:

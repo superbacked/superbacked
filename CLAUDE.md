@@ -40,7 +40,7 @@
 
 - Avoid object property shorthand and prefer explicit `key: value` syntax (use `{ recoveryAllowedOn: recoveryAllowedOn }` instead of `{ recoveryAllowedOn }`)
 - Avoid using `!` operator for negation and prefer explicit comparisons (use `value === null` instead of `!value`, `value !== null` instead of `value`, `booleanValue === false` instead of `!booleanValue`, `booleanValue === true` instead of `booleanValue`)
-- Sort component props alphabetically
+- Sort component props alphabetically — when moving a prop, move the comment above it too (the linter enforces the order but its auto-fix leaves comments behind, so sort by hand)
 - Sort src/locales components, handlers and common child translation keys alphabetically
 - Sort src/locales translation keys in order they appear in components
 - Use `@src` imports rather than relative imports

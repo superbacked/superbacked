@@ -777,17 +777,17 @@ const TotpApplet: FunctionComponent<TotpAppletProps> = (props) => {
         <Text ta="left">
           {token}{" "}
           <RingProgress
+            roundCaps
             sections={[
               { value: timeRemaining, color: "dark.4" },
               { value: 100 - timeRemaining, color: "pink" },
             ]}
             size={18}
-            thickness={2}
-            roundCaps
             sx={{
               display: "inline-block",
               verticalAlign: "text-top",
             }}
+            thickness={2}
           />
         </Text>
       </Box>
@@ -1392,9 +1392,9 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         )}
         <ErrorModal error={error} onClose={() => setError(null)} />
         <Loading
-          visible={isRestoringDetachedArchive}
-          dialog="routes.restore.restoringArchive"
           count={1}
+          dialog="routes.restore.restoringArchive"
+          visible={isRestoringDetachedArchive}
         />
       </Fragment>
     )
@@ -1424,7 +1424,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       const lines = secret.split(/\n/)
       for (const line of lines) {
         if (line === "") {
-          nodes.push(<Space key={`node-${nodes.length}`} h="lg" />)
+          nodes.push(<Space h="lg" key={`node-${nodes.length}`} />)
         } else {
           const lineNodes: ReactNode[] = []
           const results = extract(line)
@@ -1479,18 +1479,18 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             <Button.Group sx={{ display: "inline-block" }}>
               <Button
                 data-autofocus
-                variant="default"
                 onClick={async () => {
                   await copySecretText(secret)
                 }}
+                variant="default"
               >
                 {t("common.copy")}
               </Button>
               <Button
-                variant="default"
                 onClick={() => {
                   trigger(startScreenPath)
                 }}
+                variant="default"
               >
                 {t("common.done")}
               </Button>
@@ -1538,26 +1538,26 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               <Button.Group sx={{ display: "inline-block" }}>
                 <Button
                   data-autofocus
-                  variant="default"
                   onClick={async () => {
                     await copySecretText(secret)
                   }}
+                  variant="default"
                 >
                   {t("common.copy")}
                 </Button>
                 <Button
-                  variant="default"
                   onClick={() => {
                     setShowSecret(true)
                   }}
+                  variant="default"
                 >
                   {t("routes.restore.showSecret")}
                 </Button>
                 <Button
-                  variant="default"
                   onClick={() => {
                     trigger(startScreenPath)
                   }}
+                  variant="default"
                 >
                   {t("common.done")}
                 </Button>
@@ -1571,7 +1571,14 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     return (
       <Container ref={viewRef}>
         <Scanner
-          ref={scannerRef}
+          autoBeep={false}
+          autoStop={false}
+          badge={
+            showScanNextBlockBadge === true
+              ? scanHint("routes.restore.scanDropOrChooseNextBlock")
+              : scanHint("routes.restore.scanDropOrChooseBlock")
+          }
+          dropzone={true}
           handleCode={(code) => {
             // A code that is not a block is passed over before
             // anything is asked — a passphrase could unlock nothing.
@@ -1593,14 +1600,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             }
             return true
           }}
-          autoBeep={false}
-          autoStop={false}
-          dropzone={true}
-          badge={
-            showScanNextBlockBadge === true
-              ? scanHint("routes.restore.scanDropOrChooseNextBlock")
-              : scanHint("routes.restore.scanDropOrChooseBlock")
-          }
+          ref={scannerRef}
           stopOnEscape={true}
           streamingBadge={
             showScanNextBlockBadge === true
@@ -1610,7 +1610,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         />
         <PassphraseModal
           error={passphraseError}
-          opened={showPassphraseModal}
+          isUnlocking={isUnlocking}
           onClose={() => {
             passphraseRef.current = ""
             yubikeySlotRef.current = undefined
@@ -1642,7 +1642,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               setIsUnlocking(false)
             }
           }}
-          isUnlocking={isUnlocking}
+          opened={showPassphraseModal}
         />
       </Container>
     )

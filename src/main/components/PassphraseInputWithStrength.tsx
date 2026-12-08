@@ -253,15 +253,9 @@ export const PassphraseInputWithStrength = forwardRef<
       </Popover.Dropdown>
       <Popover.Target>
         <Textarea
-          ref={textInputRef}
           autosize
           error={error ?? weakPassphraseAllowedError}
           maxRows={4}
-          onFocusCapture={() => {
-            if (otherProps.value !== "") {
-              setPopoverOpened(true)
-            }
-          }}
           onBlurCapture={(event) => {
             setPopoverOpened(false)
             // Focus leaving the window (switching apps, a native dialog)
@@ -287,15 +281,6 @@ export const PassphraseInputWithStrength = forwardRef<
             }
             promptWeakPassphrase()
           }}
-          onKeyDown={(event) => {
-            // A newline inside a passphrase would silently change the
-            // derived secret — Enter submits the enclosing form instead,
-            // behaving like a single-line input
-            if (event.key === "Enter") {
-              event.preventDefault()
-              event.currentTarget.form?.requestSubmit()
-            }
-          }}
           onChange={(event) => {
             // Pasted newlines become spaces — wrapped text joins visibly
             // instead of embedding invisible characters in the secret
@@ -313,21 +298,36 @@ export const PassphraseInputWithStrength = forwardRef<
               setPopoverOpened(false)
             }
           }}
+          onFocusCapture={() => {
+            if (otherProps.value !== "") {
+              setPopoverOpened(true)
+            }
+          }}
+          onKeyDown={(event) => {
+            // A newline inside a passphrase would silently change the
+            // derived secret — Enter submits the enclosing form instead,
+            // behaving like a single-line input
+            if (event.key === "Enter") {
+              event.preventDefault()
+              event.currentTarget.form?.requestSubmit()
+            }
+          }}
+          ref={textInputRef}
           rightSection={
             <ActionIcon
               aria-label={t(
                 "components.passphraseInputWithStrength.generatePassphrase"
               )}
               disabled={otherProps.disabled}
-              onMouseDown={(event) => {
-                event.preventDefault()
-              }}
               onClick={async () => {
                 focusOutlined(textInputRef.current)
                 const passphrase = await generatePassphrase()
                 withdrawOverride(passphrase)
                 updatePopover(passphrase)
                 setPopoverOpened(true)
+              }}
+              onMouseDown={(event) => {
+                event.preventDefault()
               }}
               variant="transparent"
             >

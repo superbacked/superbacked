@@ -771,11 +771,9 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
               // shows, which is nothing until the device list is loaded
               data-autofocus={source === null ? true : undefined}
               dropdownOpened={deviceDropdownOpened}
-              leftSection={<IconVideo size={16} />}
               label={t("components.scanner.device")}
+              leftSection={<IconVideo size={16} />}
               maxDropdownHeight={240}
-              placeholder={`${t("components.scanner.selectDevice")}…`}
-              value={source?.type === "device" ? source.id : null}
               onDropdownClose={() => setDeviceDropdownOpened(false)}
               onDropdownOpen={async () => {
                 await updateDevices()
@@ -786,25 +784,17 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
               // clicking the current device must still close settings and
               // start streaming
               onOptionSubmit={submitDevice}
+              placeholder={`${t("components.scanner.selectDevice")}…`}
+              value={source?.type === "device" ? source.id : null}
             />
             <Space h="lg" />
             <Select
               comboboxProps={{ keepMounted: false }}
               data={sourceData}
               dropdownOpened={sourceDropdownOpened}
-              leftSection={<IconDeviceDesktop size={16} />}
               label={t("components.scanner.source")}
+              leftSection={<IconDeviceDesktop size={16} />}
               maxDropdownHeight={240}
-              placeholder={`${t("components.scanner.selectSource")}…`}
-              renderOption={({ option }) => (
-                <Group wrap="nowrap">
-                  <Avatar
-                    src={(option as CustomComboboxItem).thumbnailDataUrl}
-                  />
-                  <Text>{option.label}</Text>
-                </Group>
-              )}
-              value={source?.type === "source" ? source.id : null}
               onDropdownClose={() => setSourceDropdownOpened(false)}
               onDropdownOpen={async () => {
                 await updateSources()
@@ -818,6 +808,16 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
               // clicking the current source must still close settings and
               // start streaming
               onOptionSubmit={submitSource}
+              placeholder={`${t("components.scanner.selectSource")}…`}
+              renderOption={({ option }) => (
+                <Group wrap="nowrap">
+                  <Avatar
+                    src={(option as CustomComboboxItem).thumbnailDataUrl}
+                  />
+                  <Text>{option.label}</Text>
+                </Group>
+              )}
+              value={source?.type === "source" ? source.id : null}
             />
             <Space h="xl" />
             <Button
@@ -873,7 +873,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         />
         <Video ref={videoRef} />
         {isLoading === true ? (
-          <Loading visible={isLoading} dialog="components.scanner.loading" />
+          <Loading dialog="components.scanner.loading" visible={isLoading} />
         ) : null}
         {isIdle === true ? (
           <Fragment>

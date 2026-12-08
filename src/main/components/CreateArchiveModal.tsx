@@ -227,24 +227,24 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
       onClose={handleClose}
       onExitTransitionEnd={handleExitTransitionEnd}
       opened={props.opened}
-      title={t("components.createArchiveModal.createArchive")}
       styles={{
         title: {
           lineHeight: "24px",
         },
       }}
+      title={t("components.createArchiveModal.createArchive")}
     >
       {touchAwaited === true && props.isLoading === true ? (
         <YubiKeyTouchPrompt />
       ) : (
         <form
           noValidate
-          ref={formRef}
           onSubmit={(event) => {
             // Wrapped at event time: handleSubmit reaches the passphrase
             // input through a ref, which render must not read
             form.onSubmit(handleSubmit, handleSubmit)(event)
           }}
+          ref={formRef}
         >
           <TextInput
             // Marked although the rule would pick it while it is empty:
@@ -264,23 +264,23 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
           />
           <Space h="lg" />
           <PassphraseInputWithStrength
-            key="archivePassphrase"
-            ref={passphraseInputRef}
             disabled={props.isLoading}
-            kdfProfile={activeKdfProfile}
-            label={t("common.passphrase")}
-            placeholder={t("common.typePassphrase")}
-            required
             generatePassphrase={async () => {
               const passphrase = await window.api.invoke.generatePassphrase()
               form.setFieldValue("passphrase", passphrase)
               return passphrase
             }}
+            kdfProfile={activeKdfProfile}
+            key="archivePassphrase"
+            label={t("common.passphrase")}
             onWeakPassphrasePrompt={(easyToBruteForce) => {
               setWeakPassphraseEasyToBruteForce(easyToBruteForce)
               setWeakPassphraseDisclaimerOpened(true)
             }}
             onWeakPassphraseReset={handleWeakPassphraseReset}
+            placeholder={t("common.typePassphrase")}
+            ref={passphraseInputRef}
+            required
             weakPassphraseAllowedFor={form.values.weakPassphraseAllowedFor}
             {...form.getInputProps("passphrase", { withFocus: false })}
           />

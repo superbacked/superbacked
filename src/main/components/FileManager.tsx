@@ -685,7 +685,6 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             <CreateArchiveModal
               error={archiveError}
               isLoading={isCreatingArchive}
-              opened={archiveModalOpened}
               onClose={closeArchiveModal}
               onReset={() => setArchiveError(null)}
               onSubmit={async (values) => {
@@ -722,10 +721,11 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                   }
                 }
               }}
+              opened={archiveModalOpened}
             />
             <RestoreArchiveModal
-              opened={passphraseModalOpened}
-              returnFocusTo={archivePromptFocusReturn}
+              error={restoreError}
+              isUnlocking={isRestoringArchive}
               onAddToArchive={() => {
                 archivePromptFocusReturn.set(overlayButtonRef)
                 closePassphraseModal()
@@ -772,8 +772,8 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                   setIsRestoringArchive(false)
                 }
               }}
-              isUnlocking={isRestoringArchive}
-              error={restoreError}
+              opened={passphraseModalOpened}
+              returnFocusTo={archivePromptFocusReturn}
             />
           </Fragment>
         ) : null}

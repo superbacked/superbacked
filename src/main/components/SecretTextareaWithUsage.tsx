@@ -303,11 +303,6 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
       </Popover.Dropdown>
       <Popover.Target>
         <Group
-          onFocusCapture={() => {
-            if (otherProps.value !== "") {
-              setPopoverOpened(true)
-            }
-          }}
           onBlurCapture={() => {
             setPopoverOpened(false)
             setCurrentSelection({
@@ -315,6 +310,11 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
               end: 0,
               element: textareaRef.current as HTMLTextAreaElement,
             })
+          }}
+          onFocusCapture={() => {
+            if (otherProps.value !== "") {
+              setPopoverOpened(true)
+            }
           }}
           sx={() => ({
             position: "relative",
@@ -355,7 +355,6 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
             {textChildren}
           </Text>
           <Textarea
-            ref={textareaRef}
             onBlur={(event) => {
               if (onBlur) {
                 onBlur(event)
@@ -376,6 +375,7 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
                 onFocus(event)
               }
             }}
+            ref={textareaRef}
             {...otherProps}
             spellCheck={false}
             styles={{

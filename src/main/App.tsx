@@ -64,8 +64,6 @@ const App = () => {
   return (
     <MantineEmotionProvider cache={emotionCache}>
       <MantineProvider
-        forceColorScheme="dark"
-        stylesTransform={emotionTransform}
         cssVariablesResolver={() => ({
           variables: {
             "--sb-border": "rgba(255,255,255,0.07)",
@@ -106,6 +104,8 @@ const App = () => {
           },
           light: {},
         })}
+        forceColorScheme="dark"
+        stylesTransform={emotionTransform}
         theme={{
           colors: {
             dark: [
@@ -668,24 +668,24 @@ const App = () => {
                       <Views>
                         <Routes>
                           <Route
-                            path={startScreenPath}
                             element={<StartScreen key={context.key} />}
+                            path={startScreenPath}
                           />
                           <Route
-                            path="/create"
                             element={<Create key={context.key} />}
+                            path="/create"
                           />
                           <Route
-                            path="/restore"
                             element={<Restore key={context.key} />}
+                            path="/restore"
                           />
                           <Route
-                            path="/duplicate"
                             element={<Duplicate key={context.key} />}
+                            path="/duplicate"
                           />
                           <Route
-                            path="/provision-yubikey"
                             element={<ProvisionYubiKey key={context.key} />}
+                            path="/provision-yubikey"
                           />
                         </Routes>
                         <StartScreenButton />

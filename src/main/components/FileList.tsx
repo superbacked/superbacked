@@ -38,8 +38,8 @@ const FileList: FunctionComponent<FileListProps> = (props) => {
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((file, index) => (
           <Tooltip
-            key={file.absolutePath}
             fz="xs"
+            key={file.absolutePath}
             label={file.absolutePath}
             style={{
               maxWidth: "480px",
@@ -48,7 +48,7 @@ const FileList: FunctionComponent<FileListProps> = (props) => {
               whiteSpace: "nowrap",
             }}
           >
-            <Group justify="space-between" gap="xs">
+            <Group gap="xs" justify="space-between">
               <Text
                 size="xs"
                 style={{

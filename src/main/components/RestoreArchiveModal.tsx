@@ -165,12 +165,12 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
       ) : (
         <form
           noValidate
-          ref={formRef}
           onSubmit={(event) => {
             // Wrapped at event time: handleRestore names the passphrase
             // field through a ref, which render must not read
             form.onSubmit(handleRestore)(event)
           }}
+          ref={formRef}
         >
           <PasswordInput
             // Marked although the rule would pick it while it is empty:

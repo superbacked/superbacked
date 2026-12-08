@@ -44,31 +44,31 @@ const Disclaimer: FunctionComponent = () => {
               of the switch under it */}
           <Text size="sm">
             <Trans
-              i18nKey="components.disclaimer.superbackedOsRecommendation"
               components={{
                 anchor: (
                   <Anchor
                     c="inherit"
                     component="button"
-                    type="button"
                     onClick={() => {
                       void window.api.invoke.openExternalUrl(
                         "https://superbacked.com/superbacked-os"
                       )
                     }}
+                    type="button"
                   />
                 ),
-                bold: <Text fw="bold" variant="signatureGradient" span />,
+                bold: <Text fw="bold" span variant="signatureGradient" />,
               }}
+              i18nKey="components.disclaimer.superbackedOsRecommendation"
             />
           </Text>
           <Space h="lg" />
           <Text size="sm">
             <Trans
-              i18nKey="components.disclaimer.limitationOfLiability"
               components={{
-                bold: <Text fw="bold" variant="signatureGradient" span />,
+                bold: <Text fw="bold" span variant="signatureGradient" />,
               }}
+              i18nKey="components.disclaimer.limitationOfLiability"
             />
           </Text>
           <Space h="lg" />
@@ -83,9 +83,9 @@ const Disclaimer: FunctionComponent = () => {
             <Button
               disabled={!form.values.accept}
               fullWidth
+              onClick={acceptLaunchTerms}
               size="sm"
               variant="signatureGradient"
-              onClick={acceptLaunchTerms}
             >
               {t("components.disclaimer.useSuperbacked")}
             </Button>
