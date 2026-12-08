@@ -217,9 +217,7 @@ export const PassphraseInputWithStrength = forwardRef<
         {time !== null ? (
           <Text
             c={
-              strength !== null &&
-              strength !== 0 &&
-              strength < minimumPassphraseStrength
+              strength !== null && strength < minimumPassphraseStrength
                 ? "red"
                 : undefined
             }
