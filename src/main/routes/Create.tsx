@@ -57,7 +57,7 @@ import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
 import SecretTextareaWithUsage from "@/src/main/components/SecretTextareaWithUsage"
 import WeakPassphraseDisclaimerModal from "@/src/main/components/WeakPassphraseDisclaimerModal"
 import YubiKeyProtection from "@/src/main/components/YubiKeyProtection"
-import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
+import YubiKeyTouchModal from "@/src/main/components/YubiKeyTouchModal"
 import { YubiKeySecretHandoff } from "@/src/main/routes/ProvisionYubiKey"
 import {
   useConcealedSecretsEnabled,
@@ -81,6 +81,7 @@ import {
 } from "@/src/main/utilities/selection"
 import { useActiveKdfProfile } from "@/src/main/utilities/useActiveKdfProfile"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
+import { useYubiKeyTouchAwaited } from "@/src/main/utilities/useYubiKeyTouchAwaited"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import { PaperSize, PrintSetting } from "@/src/shared/types/print"
 import {
@@ -336,11 +337,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   const [weakPassphraseEasyToBruteForce, setWeakPassphraseEasyToBruteForce] =
     useState(false)
   const [isCreating, setIsCreating] = useState(false)
-  // The YubiKey step appears only when the hardware reports it is awaiting
-  // touch (the key is blinking at that exact moment) — no-touch slots
-  // derive without any step (see onTouchRequired in
-  // src/utilities/yubikey/otp.ts)
-  const [touchAwaited, setTouchAwaited] = useState(false)
+  const touchAwaited = useYubiKeyTouchAwaited(isCreating)
   const [printerData, setPrinterData] = useState<ComboboxItem[]>([])
   const [showPrintModal, setShowPrintModal] = useState(false)
   const [selectedPrinter, setSelectedPrinter] = useState<null | string>(null)
@@ -648,7 +645,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     // Archives being written are stopped and removed by the main process
     void window.api.invoke.cancelArchiveRun()
     setIsCreating(false)
-    setTouchAwaited(false)
   }, [])
   useEffect(() => {
     return cancelCreation
@@ -841,9 +837,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         const cancelled = () => {
           return creationRef.current !== creation
         }
-        // Reset here rather than syncing state in an effect — a stale value
-        // cannot render, as the step also requires isCreating
-        setTouchAwaited(false)
         setYubikeyError(null)
         setCreationError(null)
         // Define defaults
@@ -1307,11 +1300,6 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     // (or restore) a passphrase-too-weak error without an edit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i18n.language, activeKdfProfile])
-  useEffect(() => {
-    return window.api.events.yubikeyTouchRequired(() => {
-      setTouchAwaited(true)
-    })
-  }, [])
   useEffect(() => {
     const removeListener = window.api.events.menuInsert(async (type) => {
       if (type === "mnemonic") {
@@ -1997,21 +1985,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           onEditPassphrase={handleWeakPassphraseEdit}
           opened={weakPassphraseDisclaimerOpened}
         />
-        {/* Same touch step as the standalone archive modals — shown while
-          the hardware is awaiting touch, dismissed by the touch itself (or
-          its timeout), never by the user */}
-        <Modal
-          centered
-          closeOnClickOutside={false}
-          closeOnEscape={false}
-          layer="decision"
-          onClose={() => {}}
-          opened={touchAwaited === true && isCreating === true}
-          size="sm"
-          withCloseButton={false}
-        >
-          <YubiKeyTouchPrompt />
-        </Modal>
+        <YubiKeyTouchModal opened={touchAwaited} />
       </Fragment>
     )
   } else {

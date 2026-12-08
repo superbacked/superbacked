@@ -7,7 +7,6 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
 } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -21,6 +20,7 @@ import {
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
+import { useYubiKeyTouchAwaited } from "@/src/main/utilities/useYubiKeyTouchAwaited"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import { SlotOption } from "@/src/shared/yubikeySlot"
@@ -74,11 +74,8 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
       },
     },
   })
-  // The YubiKey step appears only when the hardware reports it is awaiting
-  // touch (the key is blinking at that exact moment) — no-touch slots
-  // derive without any step (see onTouchRequired in
-  // src/utilities/yubikey/otp.ts)
-  const [touchAwaited, setTouchAwaited] = useState(false)
+  // The YubiKey step takes the form’s place while the key awaits touch
+  const touchAwaited = useYubiKeyTouchAwaited(props.isUnlocking)
   // A failed restore puts the caret back in the passphrase field, which
   // was disabled (or replaced by the touch step) while it ran — also
   // when the button was clicked, as when a block is unlocked (see
@@ -90,11 +87,6 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
     containerRef: formRef,
     focusReturn: passphraseFocusReturn,
   })
-  useEffect(() => {
-    return window.api.events.yubikeyTouchRequired(() => {
-      setTouchAwaited(true)
-    })
-  }, [])
   const handleAddToArchive = useCallback(() => {
     form.reset()
     props.onReset?.()
@@ -103,9 +95,6 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
   const handleRestore = useCallback(() => {
     const validation = form.validate()
     if (validation.hasErrors === false) {
-      // Reset here rather than syncing state in an effect — a stale value
-      // cannot render, as the step also requires isUnlocking
-      setTouchAwaited(false)
       if (form.values.yubikey === true) {
         setDefaultSlot(form.values.slot)
         // Updating the baseline keeps resets restoring the new default slot
@@ -161,7 +150,7 @@ const RestoreArchiveModal: FunctionComponent<RestoreArchiveModalProps> = (
       title={t("components.restoreArchiveModal.restoreArchive")}
       trapFocus={trapFocus}
     >
-      {touchAwaited === true && props.isUnlocking === true ? (
+      {touchAwaited === true ? (
         <YubiKeyTouchPrompt />
       ) : (
         <form

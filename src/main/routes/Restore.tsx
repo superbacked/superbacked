@@ -62,6 +62,7 @@ import {
   extract,
 } from "@/src/main/utilities/regexp"
 import { startScreenPath } from "@/src/main/utilities/routes"
+import { useYubiKeyTouchAwaited } from "@/src/main/utilities/useYubiKeyTouchAwaited"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import { yubikeyErrorMessage } from "@/src/shared/utilities/yubikeyErrorMessage"
 import { toSlot } from "@/src/shared/yubikeySlot"
@@ -631,27 +632,20 @@ const YubiKeyChallengeResponseSecretApplet: FunctionComponent<
 > = (props) => {
   const { t } = useTranslation()
   const [isVerifying, setIsVerifying] = useState(false)
-  const [touchAwaited, setTouchAwaited] = useState(false)
+  const touchAwaited = useYubiKeyTouchAwaited(isVerifying)
   const [verification, setVerification] = useState<
     | null
     | { outcome: "match"; slot: Slot }
     | { outcome: "noMatch" }
     | { outcome: "error"; message: TranslationKey }
   >(null)
-  useEffect(() => {
-    return window.api.events.yubikeyTouchRequired(() => {
-      setTouchAwaited(true)
-    })
-  }, [])
   const verify = async () => {
     setIsVerifying(true)
-    setTouchAwaited(false)
     setVerification(null)
     const result = await window.api.invoke.verifyYubiKeyChallengeResponseSecret(
       props.secret
     )
     setIsVerifying(false)
-    setTouchAwaited(false)
     if (result.success === false) {
       setVerification({
         outcome: "error",
@@ -702,7 +696,7 @@ const YubiKeyChallengeResponseSecretApplet: FunctionComponent<
           </Button>
         </Button.Group>
       </Group>
-      {isVerifying === true && touchAwaited === true ? (
+      {touchAwaited === true ? (
         <Fragment>
           <Space h="md" />
           <Text size="sm" ta="center">

@@ -24,6 +24,7 @@ import {
 } from "@/src/main/utilities/focus"
 import { useActiveKdfProfile } from "@/src/main/utilities/useActiveKdfProfile"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
+import { useYubiKeyTouchAwaited } from "@/src/main/utilities/useYubiKeyTouchAwaited"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import { isDetachedArchiveFilename } from "@/src/shared/utilities/detachedArchiveFilename"
 import zxcvbn, {
@@ -101,11 +102,8 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
       },
     },
   })
-  // The YubiKey step appears only when the hardware reports it is awaiting
-  // touch (the key is blinking at that exact moment) — no-touch slots
-  // derive without any step (see onTouchRequired in
-  // src/utilities/yubikey/otp.ts)
-  const [touchAwaited, setTouchAwaited] = useState(false)
+  // The YubiKey step takes the form’s place while the key awaits touch
+  const touchAwaited = useYubiKeyTouchAwaited(props.isLoading === true)
   // A creation that fails or is called off gives the focus to the
   // create button, also when Enter in a field started it, as the create
   // step does (see createFocusReturn in src/main/routes/Create.tsx):
@@ -119,11 +117,6 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
     containerRef: formRef,
     focusReturn: createFocusReturn,
   })
-  useEffect(() => {
-    return window.api.events.yubikeyTouchRequired(() => {
-      setTouchAwaited(true)
-    })
-  }, [])
   const handleSubmit = useCallback(() => {
     // Enter in a field submits like the button does, and like the
     // button does nothing while an archive is being created
@@ -132,9 +125,6 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
     }
     const validation = form.validate()
     if (validation.hasErrors === false) {
-      // Reset here rather than syncing state in an effect — a stale value
-      // cannot render, as the step also requires isLoading
-      setTouchAwaited(false)
       if (form.values.yubikey === true) {
         setDefaultSlot(form.values.slot)
         // Updating the baseline keeps resets restoring the new default slot
@@ -235,7 +225,7 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
       }}
       title={t("components.createArchiveModal.createArchive")}
     >
-      {touchAwaited === true && props.isLoading === true ? (
+      {touchAwaited === true ? (
         <YubiKeyTouchPrompt />
       ) : (
         <form

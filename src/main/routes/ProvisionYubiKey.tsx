@@ -27,8 +27,7 @@ import {
   useLeavePrompt,
   useMenuTrigger,
 } from "@/src/main/components/MenuEvents"
-import Modal from "@/src/main/components/Modal"
-import YubiKeyTouchPrompt from "@/src/main/components/YubiKeyTouchPrompt"
+import YubiKeyTouchModal from "@/src/main/components/YubiKeyTouchModal"
 import { copySecretText } from "@/src/main/utilities/clipboard"
 import {
   focusFirstInvalidField,
@@ -38,6 +37,7 @@ import {
 } from "@/src/main/utilities/focus"
 import { startScreenPath } from "@/src/main/utilities/routes"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
+import { useYubiKeyTouchAwaited } from "@/src/main/utilities/useYubiKeyTouchAwaited"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import { yubikeyErrorMessage } from "@/src/shared/utilities/yubikeyErrorMessage"
 import {
@@ -122,7 +122,11 @@ const ProvisionYubiKey: FunctionComponent = () => {
     },
   })
   const [isProvisioning, setIsProvisioning] = useState(false)
-  const [touchAwaited, setTouchAwaited] = useState(false)
+  // The part of provisioning that may ask the key for a touch — it ends
+  // before the work does, as the key’s model is read once it has
+  // answered and the button keeps spinning through that
+  const [isAskingKey, setIsAskingKey] = useState(false)
+  const touchAwaited = useYubiKeyTouchAwaited(isAskingKey)
   const [result, setResult] = useState<null | Result>(null)
   // Focus follows what the view shows: the form takes it as the view
   // opens, or once the host exposure warning is answered when that
@@ -186,11 +190,10 @@ const ProvisionYubiKey: FunctionComponent = () => {
     setConfirmation(null)
     setConfirmationPending(false)
   }, [])
+  // A key that awaits touch has been asked, so a confirmation still
+  // showing has been answered — it goes as the touch step shows
   useEffect(() => {
-    return window.api.events.yubikeyTouchRequired(() => {
-      setTouchAwaited(true)
-      closeConfirmation()
-    })
+    return window.api.events.yubikeyTouchRequired(closeConfirmation)
   }, [closeConfirmation])
   const confirm = useCallback((kind: Confirmation): Promise<boolean> => {
     return new Promise((resolve) => {
@@ -228,7 +231,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
     async (secret: string, slot: Slot, another: boolean) => {
       setError(null)
       setIsProvisioning(true)
-      setTouchAwaited(false)
+      setIsAskingKey(true)
       try {
         let statusResult = await window.api.invoke.getYubiKeyStatus()
         if (
@@ -295,7 +298,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
         // The key has answered, so the touch prompt ends here — the button
         // that started the work keeps spinning through the model read,
         // which the key answers slowly right after a write
-        setTouchAwaited(false)
+        setIsAskingKey(false)
         const model = await window.api.invoke.readYubiKeyModel()
         setResult({
           label: model.success === true ? model.label : null,
@@ -310,7 +313,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
         })
       } finally {
         setIsProvisioning(false)
-        setTouchAwaited(false)
+        setIsAskingKey(false)
         closeConfirmation()
       }
     },
@@ -532,21 +535,7 @@ const ProvisionYubiKey: FunctionComponent = () => {
   return (
     <Frame ref={frameRef} tabIndex={-1}>
       {content}
-      {/* Same touch step as the create route — shown while the hardware
-          is awaiting touch, dismissed by the touch itself (or its
-          timeout), never by the user */}
-      <Modal
-        centered
-        closeOnClickOutside={false}
-        closeOnEscape={false}
-        layer="decision"
-        onClose={() => {}}
-        opened={touchAwaited === true && isProvisioning === true}
-        size="sm"
-        withCloseButton={false}
-      >
-        <YubiKeyTouchPrompt />
-      </Modal>
+      <YubiKeyTouchModal opened={touchAwaited} />
       <ConfirmationModal
         callToAction="cancel"
         confirmLabel={t("routes.provisionYubiKey.continue")}
