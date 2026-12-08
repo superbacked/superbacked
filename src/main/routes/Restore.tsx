@@ -1357,9 +1357,10 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         {detachedArchive === null ? null : (
           <Fragment>
             <Dropzone
-              // Not while an archive is being restored — a second
-              // restoration would stop the first, so none is taken
-              active={isRestoringDetachedArchive === false}
+              // None is taken while an archive is being restored, when
+              // a second restoration would stop the first — the cover
+              // shown meanwhile turns every drop away (see
+              // src/main/components/Dropzone.tsx)
               onDrop={async (files: FileWithPath[]) => {
                 // Of several files, the archive the block points at is
                 // the one taken — else the first, to say why not

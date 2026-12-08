@@ -6,7 +6,11 @@ import {
 import { FunctionComponent } from "react"
 
 import { isModalOpened, useModalOpened } from "@/src/main/components/Modal"
-import { useLaunchTermsAccepted } from "@/src/main/utilities/cover"
+import {
+  isCovered,
+  useCovered,
+  useLaunchTermsAccepted,
+} from "@/src/main/utilities/cover"
 
 export type FileWithPath = MantineFileWithPath
 
@@ -25,20 +29,28 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
   // drop opens would open behind them (see src/main/utilities/cover.ts)
   const launchTermsAccepted = useLaunchTermsAccepted()
   // Nor while a modal shows — what is in front is to be answered first,
-  // and a drop would change what is behind it
+  // and a drop would change what is behind it — or while work covers
+  // the window (see src/main/components/Loading.tsx), when what is
+  // behind is out of reach of the keyboard and the pointer too
   const modalOpened = useModalOpened()
+  const covered = useCovered()
   if (launchTermsAccepted === false) {
     return null
+  }
+  // Asked again as files land — a modal or a cover that showed while
+  // they were being dragged leaves the overlay showing, as it only
+  // stops following drags once it is off
+  const isDropAllowed = (): boolean => {
+    return isModalOpened() === false && isCovered() === false
   }
   return (
     <MantineDropzone.FullScreen
       {...props}
-      active={props.active !== false && modalOpened === false}
-      // Asked again as files land — a modal that opened while they
-      // were being dragged leaves the overlay showing, as it only
-      // stops following drags once it is off
+      active={
+        props.active !== false && modalOpened === false && covered === false
+      }
       onDrop={(files) => {
-        if (isModalOpened() === false && props.onDrop !== undefined) {
+        if (isDropAllowed() === true && props.onDrop !== undefined) {
           props.onDrop(files)
         }
       }}
@@ -59,7 +71,7 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
       // src/handlers/focusWindow.ts for what each platform makes of it)
       onDropAny={(files, fileRejections) => {
         void window.api.invoke.focusWindow()
-        if (isModalOpened() === false && props.onDropAny !== undefined) {
+        if (isDropAllowed() === true && props.onDropAny !== undefined) {
           props.onDropAny(files, fileRejections)
         }
       }}

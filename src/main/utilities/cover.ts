@@ -65,6 +65,15 @@ export const acceptLaunchTerms = (): void => {
 }
 
 /**
+ * Tell whether anything covers the window right now — for an event
+ * handler, which asks as the event lands rather than as it rendered
+ * @returns `true` while a cover is showing
+ */
+export const isCovered = (): boolean => {
+  return covers > 0
+}
+
+/**
  * Tell whether the launch terms are accepted
  * @returns `true` once they are
  */
