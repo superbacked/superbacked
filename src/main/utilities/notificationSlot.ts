@@ -1,29 +1,84 @@
-import { randomId } from "@mantine/hooks"
-import { notifications } from "@mantine/notifications"
+import {
+  NotificationData,
+  notifications,
+  notificationsStore,
+} from "@mantine/notifications"
 
 // A slot holds one notification at a time, for what is said again or
 // said anew while the one before may still be showing (a second file
-// refused, a print cancelled). The next takes the place of the one
-// showing under an id of its own, so the one goes as the other comes —
-// which is seen, where a notification shown again under the same id is
-// neither replaced nor given its time again, and one updated in place
-// changes without a sign
-const shownIds = new Map<string, string>()
+// refused, a print cancelled). The slot’s name is the notification’s
+// id. What is said while the slot is empty is shown like any other
+// notification, and what is said while it is taken is said in place of
+// what shows — the notification stays where it is and says something
+// else, with two things Mantine’s own update leaves out:
+//
+// - a sign: it comes in again the way Mantine brings a notification in
+//   (see the keyframes in src/main/App.tsx), so that what is said
+//   twice over is seen to be said again
+// - its time anew: Mantine starts a notification’s time when it shows
+//   and again only when the time it is given changes, so the time
+//   given differs by a millisecond from one showing to the next
+//
+// Both turn on the same count, as an animation starts again only when
+// its name changes too
 
-// Hide what the slot shows, if anything — one that has gone on its own
-// is still on record, and hiding it again does nothing
-export const hideNotificationSlot = (slot: string) => {
-  const shownId = shownIds.get(slot)
-  if (shownId !== undefined) {
-    notifications.hide(shownId)
-    shownIds.delete(slot)
-  }
+// The time Mantine gives a notification by default, in milliseconds
+const autoCloseMs = 4000
+
+// The time and the curve are those Mantine brings a notification in
+// with — in one go, as the curve is what swings it past where it rests
+// and back
+const again = (name: "a" | "b"): string => {
+  return `sb-notification-again-${name} 250ms cubic-bezier(.51,.3,0,1.21)`
 }
 
-// Hide what the slot shows and return the id to show the next under
-export const takeNotificationSlot = (slot: string): string => {
-  hideNotificationSlot(slot)
-  const id = randomId()
-  shownIds.set(slot, id)
-  return id
+let shown = 0
+
+/**
+ * Hide what a slot shows, if anything
+ * @param slot slot’s name
+ */
+export const hideNotificationSlot = (slot: string) => {
+  notifications.hide(slot)
+}
+
+/**
+ * Show a notification in a slot, in place of the one showing there if
+ * any
+ * @param slot slot’s name
+ * @param data notification to show, whose id is the slot’s
+ */
+export const showInNotificationSlot = (
+  slot: string,
+  data: NotificationData
+) => {
+  shown += 1
+  const parity = shown % 2
+  const autoClose =
+    data.autoClose === false
+      ? false
+      : (typeof data.autoClose === "number" ? data.autoClose : autoCloseMs) +
+        parity
+  const state = notificationsStore.getState()
+  const taken = [...state.notifications, ...state.queue].some((item) => {
+    return item.id === slot
+  })
+  if (taken === false) {
+    notifications.show({ ...data, autoClose: autoClose, id: slot })
+    return
+  }
+  // Put in the place of the one showing whole, so that nothing of it
+  // stays on (Mantine’s update keeps what the next does not set — a
+  // notification without a close button would hand that down)
+  const next: NotificationData = {
+    ...data,
+    autoClose: autoClose,
+    id: slot,
+    style: { animation: again(parity === 0 ? "a" : "b") },
+  }
+  notifications.updateState(notificationsStore, (current) => {
+    return current.map((item) => {
+      return item.id === slot ? next : item
+    })
+  })
 }

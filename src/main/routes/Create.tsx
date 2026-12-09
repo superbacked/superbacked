@@ -18,7 +18,6 @@ import {
 } from "@mantine/core"
 import { useForm } from "@mantine/form"
 import { useDisclosure } from "@mantine/hooks"
-import { notifications } from "@mantine/notifications"
 import { IconPrinter } from "@tabler/icons-react"
 import leven from "leven"
 import {
@@ -73,7 +72,7 @@ import {
 } from "@/src/main/utilities/focus"
 import {
   hideNotificationSlot,
-  takeNotificationSlot,
+  showInNotificationSlot,
 } from "@/src/main/utilities/notificationSlot"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import { startScreenPath } from "@/src/main/utilities/routes"
@@ -125,7 +124,7 @@ const printingNotificationSlot = "printing"
 
 // Show the notification of a print: it stays for as long as the print
 // runs and offers to cancel it. The one of a print just cancelled may
-// still be showing, and goes as this one comes
+// still be showing, and this one is then said in its place
 const showPrintingNotification = (
   message: string,
   cancelLabel: string,
@@ -135,9 +134,9 @@ const showPrintingNotification = (
     autoClose: false,
     buttonLabel: cancelLabel,
     buttonOnClick: onCancel,
-    id: takeNotificationSlot(printingNotificationSlot),
     keepOnClick: true,
     message: message,
+    slot: printingNotificationSlot,
     withCloseButton: false,
   })
 }
@@ -1092,11 +1091,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     void window.api.invoke.cancelPrintJobs()
     setIsPrinting(false)
     setBlocksKept(run.blocksKept)
-    // Said in a notification that takes the place of the one the print
-    // showed — the one goes as the other comes, like every notification
-    // said in the place of another, and it goes after the usual delay
-    notifications.show({
-      id: takeNotificationSlot(printingNotificationSlot),
+    // Said in place of the notification the print showed, with the
+    // sign every notification said in the place of another gives (see
+    // src/main/utilities/notificationSlot.ts) — it then goes after the
+    // usual delay like any other
+    showInNotificationSlot(printingNotificationSlot, {
       message: t("routes.create.printingCancelled"),
     })
   }, [t])

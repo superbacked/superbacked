@@ -1,5 +1,4 @@
 import { Button, Group, Select, Space, Switch, Text } from "@mantine/core"
-import { notifications } from "@mantine/notifications"
 import { Fragment, FunctionComponent, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -7,7 +6,7 @@ import ConfirmationModal from "@/src/main/components/ConfirmationModal"
 import Modal from "@/src/main/components/Modal"
 import { useUtilityModal } from "@/src/main/components/ModalLayers"
 import { layers } from "@/src/main/utilities/layers"
-import { takeNotificationSlot } from "@/src/main/utilities/notificationSlot"
+import { showInNotificationSlot } from "@/src/main/utilities/notificationSlot"
 import { kdfProfileChangedEvent } from "@/src/main/utilities/useActiveKdfProfile"
 import {
   clipboardClearSecondsOptions,
@@ -42,11 +41,10 @@ const Settings: FunctionComponent = () => {
     () => window.api.invokeSync.getConfig("disableBlockBranding") === true
   )
   // One slot, so rapid toggles share one toast instead of stacking —
-  // each takes the place of the one before, a sign that this change
-  // was saved too (see src/main/utilities/notificationSlot.ts)
+  // each is said in the place of the one before, with a sign that this
+  // change was saved too (see src/main/utilities/notificationSlot.ts)
   const showSaved = () => {
-    notifications.show({
-      id: takeNotificationSlot(settingsNotificationSlot),
+    showInNotificationSlot(settingsNotificationSlot, {
       message: t("components.settings.saved"),
     })
   }
@@ -77,8 +75,7 @@ const Settings: FunctionComponent = () => {
     window.dispatchEvent(new Event(kdfProfileChangedEvent))
     setShowResetConfirmation(false)
     // In the slot of the saved toast, which no longer holds if showing
-    notifications.show({
-      id: takeNotificationSlot(settingsNotificationSlot),
+    showInNotificationSlot(settingsNotificationSlot, {
       message: t("components.settings.settingsReset"),
     })
   }

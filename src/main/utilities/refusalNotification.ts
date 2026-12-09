@@ -1,9 +1,8 @@
-import { notifications } from "@mantine/notifications"
 import { t } from "i18next"
 
 import {
   hideNotificationSlot,
-  takeNotificationSlot,
+  showInNotificationSlot,
 } from "@/src/main/utilities/notificationSlot"
 import { TranslationKey } from "@/src/shared/types/i18n"
 
@@ -24,11 +23,8 @@ export const hideRefusalNotification = () => {
   hideNotificationSlot(refusalNotificationSlot)
 }
 
-// One refusal shows at a time: the next takes the place of the one
+// One refusal shows at a time: the next is said in place of the one
 // showing (see src/main/utilities/notificationSlot.ts)
 export const showRefusalNotification = (message: TranslationKey) => {
-  notifications.show({
-    id: takeNotificationSlot(refusalNotificationSlot),
-    message: t(message),
-  })
+  showInNotificationSlot(refusalNotificationSlot, { message: t(message) })
 }

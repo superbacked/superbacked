@@ -2,6 +2,8 @@ import { Button, Group } from "@mantine/core"
 import { randomId } from "@mantine/hooks"
 import { NotificationData, notifications } from "@mantine/notifications"
 
+import { showInNotificationSlot } from "@/src/main/utilities/notificationSlot"
+
 interface NotificationWithButtonData extends NotificationData {
   buttonLabel: string
   buttonOnClick: () => void
@@ -9,6 +11,10 @@ interface NotificationWithButtonData extends NotificationData {
   // action that says what came of it in its place (a print cancelled)
   // — defaults to `false`
   keepOnClick?: boolean
+  // Show the notification in a slot, in place of the one showing there
+  // if any (see src/main/utilities/notificationSlot.ts) — its id is
+  // then the slot’s
+  slot?: string
 }
 
 // A notification that offers an action: the message says what happened
@@ -21,10 +27,11 @@ export const showNotificationWithButton = ({
   buttonLabel,
   buttonOnClick,
   keepOnClick,
+  slot,
   ...notificationData
 }: NotificationWithButtonData) => {
-  const id = notificationData.id ?? randomId()
-  notifications.show({
+  const id = slot ?? notificationData.id ?? randomId()
+  const data: NotificationData = {
     ...notificationData,
     id: id,
     message: (
@@ -49,5 +56,10 @@ export const showNotificationWithButton = ({
         </Button>
       </Group>
     ),
-  })
+  }
+  if (slot === undefined) {
+    notifications.show(data)
+  } else {
+    showInNotificationSlot(slot, data)
+  }
 }

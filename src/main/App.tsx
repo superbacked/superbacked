@@ -653,6 +653,24 @@ const App = () => {
             :is(button, a, [tabindex])[data-quiet-focus]:focus-visible {
               outline: none;
             }
+            /* The sign a notification gives when something else is said
+               in its place: it comes in again, from where Mantine
+               brings a notification in (out of sight past its own
+               width, at the right) to where it rests. Two of the same,
+               as an animation starts again only when its name changes
+               (see src/main/utilities/notificationSlot.ts) */
+            @keyframes sb-notification-again-a {
+              from {
+                opacity: 0;
+                transform: translateX(100%);
+              }
+            }
+            @keyframes sb-notification-again-b {
+              from {
+                opacity: 0;
+                transform: translateX(100%);
+              }
+            }
           `}
         />
         <TitleBar />
