@@ -54,6 +54,7 @@ import {
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
+import { showRefusalNotification } from "@/src/main/utilities/refusalNotification"
 import {
   Bip39PassphraseResult,
   Result,
@@ -1190,8 +1191,6 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   const [error, setError] = useState<null | ErrorState<
     | "routes.restore.archiveFailedVerification"
     | "routes.restore.couldNotRestoreArchive"
-    | "routes.restore.fileNotAnArchive"
-    | "routes.restore.fileNotExpectedArchive"
     | "routes.restore.restoringArchiveRequiresNewerVersion"
   >>(null)
   useEffect(() => {
@@ -1286,13 +1285,15 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       // or an archive that is not this block’s (renamed, a copy,
       // another block’s), whose expected name the badge shows. Either
       // would otherwise be taken in silence, as if nothing had been
-      // dropped or chosen
+      // dropped or chosen. Said in a notification, as nothing ran (see
+      // src/main/utilities/refusalNotification.ts) — a restoration
+      // that failed is said in the modal
       if (name.endsWith(".superbacked") === false) {
-        setError({ message: "routes.restore.fileNotAnArchive" })
+        showRefusalNotification("routes.restore.fileNotAnArchive")
         return
       }
       if (name.replace(/\.superbacked$/, "") !== detachedArchive.filename) {
-        setError({ message: "routes.restore.fileNotExpectedArchive" })
+        showRefusalNotification("routes.restore.fileNotExpectedArchive")
         return
       }
       const saveDialogReturnValue = await window.api.invoke.chooseDirectory(

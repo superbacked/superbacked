@@ -41,6 +41,7 @@ import {
 } from "@/src/main/utilities/focus"
 import { layers } from "@/src/main/utilities/layers"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
+import { showRefusalNotification } from "@/src/main/utilities/refusalNotification"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import { ValidateTranslationKeys } from "@/src/shared/types/i18n"
 import CustomError from "@/src/shared/utilities/CustomError"
@@ -440,9 +441,9 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
           deduplicatedFiles.length === 1 &&
           isDetachedArchiveFilename(deduplicatedFiles[0]?.name ?? "") === true
         ) {
-          setError({
-            message: "components.fileManager.archiveBoundToBlockOrBlockset",
-          })
+          showRefusalNotification(
+            "components.fileManager.archiveBoundToBlockOrBlockset"
+          )
           return
         }
         setSelectedFiles(deduplicatedFiles)
@@ -501,9 +502,12 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
     // right — creating the archive checks again (see
     // UnsupportedLinkError in src/utilities/core/archive.ts). Looked
     // through with the files already held, as a link may point to one
-    // of them. Said in the manager’s modal, as every file dropped or
-    // chosen and refused is — red text is for what a form says when it
-    // is submitted, beside the button that submitted it
+    // of them. Said in the manager’s modal, unlike the other files
+    // dropped or chosen and refused, which a notification says (see
+    // src/main/utilities/refusalNotification.ts) — it names a link to
+    // be read and put right, which is not to go away on its own. Red
+    // text is for what a form says when it is submitted, beside the
+    // button that submitted it
     const takeFiles = useCallback(
       async (files: FileWithAbsolutePath[]) => {
         const link = await window.api.invoke.findUnsupportedLink(
@@ -535,9 +539,9 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             await takeFiles(chosenFiles)
           }
         } catch {
-          setError({
-            message: "components.fileManager.couldNotHandleDroppedFiles",
-          })
+          showRefusalNotification(
+            "components.fileManager.couldNotHandleDroppedFiles"
+          )
         }
       },
       [hasLeft, takeFiles]
@@ -569,18 +573,18 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                 droppedFiles.push(fileManagerFile)
               }
               void takeFiles(droppedFiles).catch(() => {
-                setError({
-                  message: "components.fileManager.couldNotHandleDroppedFiles",
-                })
+                showRefusalNotification(
+                  "components.fileManager.couldNotHandleDroppedFiles"
+                )
               })
             } catch (onDropError) {
               if (onDropError instanceof FileManagerError) {
                 setError({ message: onDropError.message })
               } else {
                 // This should never occur but handling edge case
-                setError({
-                  message: "components.fileManager.couldNotHandleDroppedFiles",
-                })
+                showRefusalNotification(
+                  "components.fileManager.couldNotHandleDroppedFiles"
+                )
               }
             }
           }}

@@ -38,6 +38,7 @@ import {
   useFocusOnShow,
   useFocusReturnTarget,
 } from "@/src/main/utilities/focus"
+import { showRefusalNotification } from "@/src/main/utilities/refusalNotification"
 
 const audio = new Audio(confirmationSound)
 
@@ -234,9 +235,6 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     | "components.scanner.cameraDoesNotMeetMinimumRequirementOf720p"
     | "components.scanner.pleaseAllowScreenRecording"
     | "components.scanner.couldNotRunScanner"
-    | "components.scanner.couldNotHandleFile"
-    | "components.scanner.fileNotABlock"
-    | "components.scanner.dropOneFileAtATime"
   >>(null)
   const [isUsingCamera, setIsUsingCamera] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
@@ -353,7 +351,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         setImageDataUrl(canvas.toDataURL("image/jpeg", 100))
         const handled = handleCodeRef.current(code)
         if (handled === false && isUsingDropzone === true) {
-          setError({ message: "components.scanner.fileNotABlock" })
+          showRefusalNotification("components.scanner.fileNotABlock")
         }
         if (autoBeep === true) {
           void play()
@@ -365,7 +363,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         // A camera goes on looking when a frame holds no code — a file
         // dropped or chosen is all there is to look at, so it is
         // refused like one whose code is passed over
-        setError({ message: "components.scanner.fileNotABlock" })
+        showRefusalNotification("components.scanner.fileNotABlock")
       }
       computingRef.current = false
     },
@@ -630,7 +628,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         return
       }
       if (chosenFile.data === null) {
-        setError({ message: "components.scanner.fileNotABlock" })
+        showRefusalNotification("components.scanner.fileNotABlock")
         return
       }
       setIsUsingCamera(false)
@@ -641,7 +639,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       )
       await compute(imageData, true)
     } catch {
-      setError({ message: "components.scanner.couldNotHandleFile" })
+      showRefusalNotification("components.scanner.couldNotHandleFile")
     }
   }, [compute])
 
@@ -720,15 +718,12 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     setShowSourceSettings(false)
   }
   // An error of the camera or the screen recording leads to the source
-  // settings, where another source is chosen — one of a file dropped or
-  // chosen has nothing to do with them, and only closes
+  // settings, where another source is chosen — a file dropped or chosen
+  // and refused has nothing to do with them, and is said in a
+  // notification instead (see
+  // src/main/utilities/refusalNotification.ts)
   const closeError = () => {
-    if (
-      error !== null &&
-      error.message !== "components.scanner.couldNotHandleFile" &&
-      error.message !== "components.scanner.fileNotABlock" &&
-      error.message !== "components.scanner.dropOneFileAtATime"
-    ) {
+    if (error !== null) {
       setShowSourceSettings(true)
     }
     setError(null)
@@ -859,12 +854,12 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
           // them
           onDropAny={async (files, fileRejections) => {
             if (files.length + fileRejections.length > 1) {
-              setError({ message: "components.scanner.dropOneFileAtATime" })
+              showRefusalNotification("components.scanner.dropOneFileAtATime")
               return
             }
             const file = files[0]
             if (file === undefined) {
-              setError({ message: "components.scanner.fileNotABlock" })
+              showRefusalNotification("components.scanner.fileNotABlock")
               return
             }
             try {
@@ -872,7 +867,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
               const imageData = await fileToImageData(file)
               await compute(imageData, true)
             } catch {
-              setError({ message: "components.scanner.couldNotHandleFile" })
+              showRefusalNotification("components.scanner.couldNotHandleFile")
             }
           }}
         />

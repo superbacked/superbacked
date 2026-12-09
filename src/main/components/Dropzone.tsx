@@ -11,6 +11,7 @@ import {
   useCovered,
   useLaunchTermsAccepted,
 } from "@/src/main/utilities/cover"
+import { hideRefusalNotification } from "@/src/main/utilities/refusalNotification"
 
 export type FileWithPath = MantineFileWithPath
 
@@ -71,8 +72,16 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
       // src/handlers/focusWindow.ts for what each platform makes of it)
       onDropAny={(files, fileRejections) => {
         void window.api.invoke.focusWindow()
-        if (isDropAllowed() === true && props.onDropAny !== undefined) {
-          props.onDropAny(files, fileRejections)
+        if (isDropAllowed() === true) {
+          // A drop taken answers the refusal of the one before, which
+          // would otherwise show on over what this one opens — called
+          // before `onDrop`, so a host that refuses this one too says
+          // so afterwards (see
+          // src/main/utilities/refusalNotification.ts)
+          hideRefusalNotification()
+          if (props.onDropAny !== undefined) {
+            props.onDropAny(files, fileRejections)
+          }
         }
       }}
       styles={{
