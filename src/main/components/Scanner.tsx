@@ -136,9 +136,13 @@ export const Image = styled.img<ImageProps>`
   z-index: -1;
 `
 
+// What the scanner scans with: a device is a camera, a source a screen
+// or a window being recorded
+export type ScannerSourceType = "device" | "source"
+
 interface Source {
   id: string
-  type: "device" | "source"
+  type: ScannerSourceType
 }
 
 export interface Code {
@@ -152,10 +156,21 @@ export interface ScannerRef {
   cancel: () => void
   chooseFile: () => Promise<void>
   clear: () => void
+  // Hold a scan under way while what was scanned is seen to — the
+  // camera stays open and the image taken shows, until `start` takes
+  // the scan up again, at once. For what takes a moment and needs
+  // nothing of the user (a block being unlocked): `stop` closes the
+  // camera, which then takes its time to open again
+  pause: () => void
+  // Start a scan, or take up one that is paused
   start: () => void
   stop: () => void
   isUsingCamera: () => boolean
 }
+
+// How long a code has to be out of the camera’s sight to be handed
+// over again once it is back, in milliseconds
+const outOfSightMs = 2000
 
 type ScannerProps = {
   handleCode: (code: string, imageDataUrl?: string) => boolean
@@ -165,7 +180,7 @@ type ScannerProps = {
   dropzone?: boolean
   badge?: ReactNode
   stopOnEscape?: boolean
-  streamingBadge?: ReactNode
+  streamingBadge?: (sourceType: ScannerSourceType) => ReactNode
 }
 
 class NoDeviceError extends Error {
@@ -185,7 +200,7 @@ class NoDeviceError extends Error {
  * @param dropzone enable dropzone (inactive while streaming), defaults to `false`
  * @param badge display badge (optional)
  * @param stopOnEscape stop streaming on Escape and return to the idle state, and cancel the source settings on Escape, defaults to `false` — for full-view embeddings only, as in a modal Escape already closes the modal
- * @param streamingBadge badge displayed while streaming instead of `badge` (optional)
+ * @param streamingBadge badge displayed while streaming instead of `badge`, given what the scanner is scanning with so it can name what stopping stops — a camera until a source is chosen (optional)
  *
  * @example
  * const scannerRef = useRef<ScannerRef>(null)
@@ -203,6 +218,19 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   const videoRef = useRef<null | HTMLVideoElement>(null)
   const mediaStreamRef = useRef<null | MediaStream>(null)
   const computingRef = useRef(false)
+  // A scan that is paused reads no frame (see pause())
+  const pausedRef = useRef(false)
+  const [isPaused, setIsPaused] = useState(false)
+  // The code the camera last saw and when — a code is handed over as
+  // it comes into sight, not for as long as it stays there: a camera
+  // that scans on (one that is not stopped for the code, or that is
+  // started again with the code still in front of it) would otherwise
+  // hand the same code over with every frame. Out of sight for a moment
+  // (see outOfSightMs) and back, it is handed over again — longer than
+  // the frames a code held still is missed in. The time a scan is
+  // stopped or paused does not count, as nothing is looked at then
+  const lastSeenRef = useRef<null | { at: number; code: string }>(null)
+  const readingResumedRef = useRef(false)
   const handleCodeRef = useRef(props.handleCode)
   const getInitialSource = (): null | Source => {
     const deviceId = window.api.invokeSync.getConfig("scannerDevice")
@@ -255,6 +283,8 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
 
   const stop = useCallback(() => {
     setIsStreaming(false)
+    pausedRef.current = false
+    setIsPaused(false)
     // A capture still awaiting its stream (the permission prompt can hold
     // it for seconds) must not attach it once stopped — see capture()
     captureIdRef.current++
@@ -273,6 +303,9 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
 
   const compute = useCallback(
     async (imageData?: ImageData, isUsingDropzone = false) => {
+      if (imageData === undefined && pausedRef.current === true) {
+        return
+      }
       computingRef.current = true
       let canvas: null | HTMLCanvasElement = null
       if (imageData === undefined && videoRef.current !== null) {
@@ -339,6 +372,27 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
           code = decodeQR(imageData)
         } catch {
           // QR code not found, continue scanning
+        }
+      }
+      if (isUsingDropzone === false) {
+        // A code still in sight is not handed over again (see
+        // lastSeenRef) — a file dropped or chosen is, every time
+        const now = Date.now()
+        const lastSeen = lastSeenRef.current
+        if (lastSeen !== null && readingResumedRef.current === true) {
+          lastSeen.at = now
+        }
+        readingResumedRef.current = false
+        if (code !== null && code !== "") {
+          const inSight =
+            lastSeen !== null &&
+            lastSeen.code === code &&
+            now - lastSeen.at < outOfSightMs
+          lastSeenRef.current = { at: now, code: code }
+          if (inSight === true) {
+            computingRef.current = false
+            return
+          }
         }
       }
       if (
@@ -486,7 +540,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         }
         videoRef.current.ontimeupdate = async () => {
           clearTimeout(metadataTimeout)
-          if (computingRef.current === false) {
+          if (computingRef.current === false && pausedRef.current === false) {
             await debouncedCompute()
           }
         }
@@ -546,9 +600,24 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
     ) {
       setIsUsingCamera(true)
       setIsStreaming(true)
+      readingResumedRef.current = true
       void capture()
+    } else if (pausedRef.current === true) {
+      pausedRef.current = false
+      setIsPaused(false)
+      readingResumedRef.current = true
     }
   }, [capture])
+
+  const pause = useCallback(() => {
+    if (
+      mediaStreamRef.current !== null &&
+      mediaStreamRef.current.active === true
+    ) {
+      pausedRef.current = true
+      setIsPaused(true)
+    }
+  }, [])
 
   // Selecting a device or source is an explicit intent to scan (unlike
   // merely closing settings) — persist it, close settings and start streaming
@@ -610,10 +679,13 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   }, [isUsingCamera])
 
   // Back to the idle state — a scan stopped by the user, not one
-  // paused for a capture, so the camera is no longer in use
+  // paused for a capture, so the camera is no longer in use, and a
+  // scan started afterwards is a new one: the code last seen is handed
+  // over again, in sight or not
   const cancel = useCallback(() => {
     stop()
     setIsUsingCamera(false)
+    lastSeenRef.current = null
   }, [stop])
 
   // The keyboard’s way to what is otherwise dropped on the scanner: a
@@ -650,11 +722,12 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       cancel: cancel,
       chooseFile: chooseFile,
       clear: clear,
+      pause: pause,
       start: start,
       stop: stop,
       isUsingCamera: getIsUsingCamera,
     }),
-    [beep, cancel, chooseFile, clear, start, stop, getIsUsingCamera]
+    [beep, cancel, chooseFile, clear, pause, start, stop, getIsUsingCamera]
   )
 
   useEffect(() => {
@@ -670,8 +743,13 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   // Escape cancels the scan — the stream stops and the idle state (the
   // button that starts it) returns. Only while streaming, and never a
   // press that is for a modal showing over the scan (see
-  // src/main/utilities/escape.ts)
-  useEscape(stopOnEscape === true && isStreaming === true, cancel)
+  // src/main/utilities/escape.ts). Nor while the scan is paused: what
+  // was scanned is being seen to, and the badge that offers to stop it
+  // is not showing
+  useEscape(
+    stopOnEscape === true && isStreaming === true && isPaused === false,
+    cancel
+  )
 
   useEffect(() => {
     return () => {
@@ -842,7 +920,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         <Dropzone
           accept={["application/pdf", "image/jpeg"]}
           // Not while a scan is under way — the camera has the scanner
-          // then, and the hint shown offers to cancel only
+          // then, and the hint shown offers to stop it only
           active={dropzone === true && isStreaming === false}
           maxFiles={1}
           maxSize={1 * 1024 ** 2} // 1 MB
@@ -904,15 +982,17 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
             </CenterContainer>
           </Fragment>
         ) : null}
-        {isLoading === false && isStreaming === true ? (
+        {isLoading === false && isStreaming === true && isPaused === false ? (
           <Fragment>
             <GuideContainer>
               <Guide />
             </GuideContainer>
           </Fragment>
         ) : null}
+        {/* The image taken shows once the scan is stopped, and over the
+            video while it is paused — the camera stays open under it */}
         {isLoading === false &&
-        isStreaming === false &&
+        (isStreaming === false || isPaused === true) &&
         imageDataUrl !== null ? (
           <Image src={imageDataUrl} />
         ) : null}
@@ -920,7 +1000,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
           discovery hints — a capture always sets imageDataUrl (camera and
           dropzone alike) and clear() resets it, so the next-block badge
           reappears when a blockset restart clears the scanner. While
-          streaming, the streaming badge (which can offer to cancel) takes
+          streaming, the streaming badge (which can offer to stop) takes
           over when given */}
         {props.badge !== undefined &&
         props.badge !== null &&
@@ -928,7 +1008,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         imageDataUrl === null ? (
           <ActionBadge color="dark">
             {isStreaming === true && props.streamingBadge !== undefined
-              ? props.streamingBadge
+              ? props.streamingBadge(source?.type ?? "device")
               : props.badge}
           </ActionBadge>
         ) : null}

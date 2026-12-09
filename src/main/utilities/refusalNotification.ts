@@ -11,7 +11,7 @@ import { TranslationKey } from "@/src/shared/types/i18n"
 // nothing changed, so there is nothing to answer, and what puts it
 // right is to drop or choose again, which a modal would stand in the
 // way of (see src/main/components/Dropzone.tsx). It goes away on its
-// own, like the notification that asks for the next block. What failed
+// own, like every notification that says what happened. What failed
 // once work ran, or what names something to be read and put right (a
 // camera to allow, a link to fix), stays a modal (see
 // src/main/components/ErrorModal.tsx)

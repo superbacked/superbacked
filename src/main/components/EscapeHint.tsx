@@ -8,8 +8,10 @@ interface EscapeHintProps {
   // there — the hints are few, so they are named here
   i18nKey:
     | "components.qrCodeModal.close"
-    | "routes.restore.scanBlockOrCancel"
-    | "routes.restore.scanNextBlockOrCancel"
+    | "routes.restore.scanBlockOrStopCamera"
+    | "routes.restore.scanBlockOrStopScreenRecording"
+    | "routes.restore.scanNextBlockOrStopCamera"
+    | "routes.restore.scanNextBlockOrStopScreenRecording"
   // What Escape does there — left out where the hint only says so, and
   // the word for it is then plain text (a notification, which offers
   // the action as a button, see

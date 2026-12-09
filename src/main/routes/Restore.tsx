@@ -44,7 +44,10 @@ import {
 import Modal from "@/src/main/components/Modal"
 import PassphraseModal from "@/src/main/components/PassphraseModal"
 import QrCodeModal from "@/src/main/components/QrCodeModal"
-import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
+import Scanner, {
+  ScannerRef,
+  ScannerSourceType,
+} from "@/src/main/components/Scanner"
 import { copySecretText } from "@/src/main/utilities/clipboard"
 import {
   FocusReturnTarget,
@@ -55,6 +58,7 @@ import {
 import {
   archiveRestoredNotificationSlot,
   hideNotificationSlot,
+  showInNotificationSlot,
 } from "@/src/main/utilities/notificationSlot"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import { showRefusalNotification } from "@/src/main/utilities/refusalNotification"
@@ -72,14 +76,15 @@ import { yubikeyErrorMessage } from "@/src/shared/utilities/yubikeyErrorMessage"
 import { toSlot } from "@/src/shared/yubikeySlot"
 import { Slot } from "@/src/utilities/yubikey/otp"
 
+// The slot of the notifications of a blockset being restored — the
+// next block asked for, a block already scanned — hidden as a block is
+// taken and once the secret is restored (see
+// src/main/utilities/notificationSlot.ts)
+const blockNotificationSlot = "blockset"
+
 // The shared frame, with content sized by itself and centered rather
 // than stretched (results are not forms), growing past the window when a
 // result is taller than it and selectable so results can be copied
-// The slot of the notification that asks for the next block, hidden
-// once the secret is restored (see
-// src/main/utilities/notificationSlot.ts)
-const nextBlockNotificationSlot = "nextBlock"
-
 const Container = styled(Frame)`
   align-items: center;
   height: auto;
@@ -1084,53 +1089,57 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       />
     )
   }
-  // What a scan under way shows: what to scan, and the way to cancel —
-  // the word for it is a link that does what Escape does (see
-  // src/main/components/EscapeHint.tsx)
-  const cancelHint = (
-    key:
-      | "routes.restore.scanBlockOrCancel"
-      | "routes.restore.scanNextBlockOrCancel"
-  ) => {
+  // What a scan under way shows: what to scan, and the way out of it,
+  // named for what it does — it stops the camera or the screen
+  // recording, whichever the scanner is using, and nothing else: the
+  // blocks scanned so far are kept, and the scanner is back to where
+  // a block is dropped or chosen. The words for it are a link that
+  // does what Escape does (see src/main/components/EscapeHint.tsx)
+  const stopHint = (sourceType: ScannerSourceType, nextBlock: boolean) => {
     return (
       <EscapeHint
-        i18nKey={key}
+        i18nKey={
+          sourceType === "device"
+            ? nextBlock === true
+              ? "routes.restore.scanNextBlockOrStopCamera"
+              : "routes.restore.scanBlockOrStopCamera"
+            : nextBlock === true
+              ? "routes.restore.scanNextBlockOrStopScreenRecording"
+              : "routes.restore.scanBlockOrStopScreenRecording"
+        }
         onAction={() => {
           scannerRef.current?.cancel()
         }}
       />
     )
   }
-  // The notification that asks for the next block — the camera scans
-  // on when it is in use, so the sentence is the one of a scan under
-  // way. Like every notification that offers an action, it says the
-  // sentence in plain text and offers the action as a button (see
-  // src/main/utilities/notificationWithButton.tsx): the same sentence
-  // as the scanner’s badge, whose word for the action is a link. Asked
-  // again while it shows (a block scanned twice), it is said again in
-  // its place (see src/main/utilities/notificationSlot.ts)
+  // The notification of a block of a blockset that turns up a second
+  // time — scanned, dropped or chosen alike. It says what happened,
+  // which nothing else does, and offers nothing: what to do next is the
+  // scanner’s badge to say, which shows on and whose words for the
+  // actions (choose, stop) are links
+  const showBlockAlreadyScannedNotification = () => {
+    showInNotificationSlot(blockNotificationSlot, {
+      message: t("routes.restore.blockAlreadyScanned"),
+    })
+  }
+  // The notification that asks for the next block, once a block of a
+  // blockset is unlocked with more to come — the first, which the
+  // passphrase was just given for and which shows no secret, and every
+  // one after it. It says what the badge then says, where it is seen:
+  // the badge changes by a word, and what to do next should not be
+  // wondered at. In plain text and with nothing to offer, as the badge
+  // holds the links — a scan under way is asked to go on, and a
+  // scanner that is idle for a block by any of its ways
   const showNextBlockNotification = () => {
-    if (scannerRef.current?.isUsingCamera() === true) {
-      showNotificationWithButton({
-        buttonLabel: t("common.cancel"),
-        buttonOnClick: () => {
-          scannerRef.current?.cancel()
-        },
-        message: <EscapeHint i18nKey="routes.restore.scanNextBlockOrCancel" />,
-        slot: nextBlockNotificationSlot,
-      })
-    } else {
-      showNotificationWithButton({
-        buttonLabel: `${t("common.choose")}…`,
-        buttonOnClick: () => {
-          void scannerRef.current?.chooseFile()
-        },
-        message: (
+    showInNotificationSlot(blockNotificationSlot, {
+      message:
+        scannerRef.current?.isUsingCamera() === true ? (
+          t("routes.restore.scanNextBlock")
+        ) : (
           <ChooseHint i18nKey="routes.restore.scanDropOrChooseNextBlock" />
         ),
-        slot: nextBlockNotificationSlot,
-      })
-    }
+    })
   }
   const passphraseRef = useRef<string>("")
   // Slot for YubiKey-protected blocks — persists alongside the passphrase
@@ -1212,14 +1221,6 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     const code = codeRef.current
     if (code === null || code === "") {
       return
-    } else if (scannedCodesRef.current.has(code) === true) {
-      // Code already computed
-      showNextBlockNotification()
-      scannerRef.current?.clear()
-      if (scannerRef.current?.isUsingCamera() === true) {
-        scannerRef.current?.start()
-      }
-      return
     }
     const payload = parsePayload(code)
     if (payload === null) {
@@ -1267,7 +1268,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         setShowPassphraseModal(true)
       }
     } else if (result.success === true) {
-      hideNotificationSlot(nextBlockNotificationSlot)
+      hideNotificationSlot(blockNotificationSlot)
 
       scannerRef.current?.stop()
       scannedCodesRef.current.clear()
@@ -1599,24 +1600,44 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               scannerRef.current?.clear()
               return false
             }
+            // A block of the blockset scanned a second time is said to
+            // be, with the sound of a block scanned, and the camera
+            // scans on: there is nothing to unlock, so nothing to stop
+            // for. The scanner hands a code over as it comes into
+            // sight, so this is said once for as long as the block is
+            // held in front of the camera
+            if (scannedCodesRef.current.has(code) === true) {
+              scannerRef.current?.clear()
+              scannerRef.current?.beep()
+              showBlockAlreadyScannedNotification()
+              return true
+            }
+            // Said of the block before, or asked before this one came
+            hideNotificationSlot(blockNotificationSlot)
             codeRef.current = code
             scannerRef.current?.beep()
-            scannerRef.current?.stop()
+            // The camera is stopped for what asks something of the
+            // user, the passphrase, and only paused for what takes a
+            // moment on its own, a block being unlocked with the
+            // passphrase already given — it stays open, and scans on
+            // the moment the block is unlocked, where one stopped would
+            // take its time to open again between the blocks of a
+            // blockset
             if (props.exportMode === true || passphraseRef.current !== "") {
+              scannerRef.current?.pause()
               setPassphraseError(null)
               void compute()
             } else {
+              scannerRef.current?.stop()
               setShowPassphraseModal(true)
             }
             return true
           }}
           ref={scannerRef}
           stopOnEscape={true}
-          streamingBadge={
-            showScanNextBlockBadge === true
-              ? cancelHint("routes.restore.scanNextBlockOrCancel")
-              : cancelHint("routes.restore.scanBlockOrCancel")
-          }
+          streamingBadge={(sourceType) => {
+            return stopHint(sourceType, showScanNextBlockBadge)
+          }}
         />
         <PassphraseModal
           error={passphraseError}
