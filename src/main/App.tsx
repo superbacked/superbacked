@@ -35,7 +35,10 @@ import ProvisionYubiKey from "@/src/main/routes/ProvisionYubiKey"
 import Restore from "@/src/main/routes/Restore"
 import StartScreen from "@/src/main/routes/StartScreen"
 import { layers } from "@/src/main/utilities/layers"
-import { notificationAutoCloseMs } from "@/src/main/utilities/notificationSlot"
+import {
+  notificationAutoCloseMs,
+  notificationHeight,
+} from "@/src/main/utilities/notificationSlot"
 import { startScreenPath } from "@/src/main/utilities/routes"
 
 import "@fontsource/roboto-mono/latin-400.css"
@@ -449,10 +452,14 @@ const App = () => {
                 // container (whose width only caps wrapping — see
                 // containerWidth below); auto left margin keeps them
                 // pinned to the container’s right edge
+                // As tall without a close button as with one, so the
+                // hint badge beside them is centered on every one (see
+                // src/main/components/ActionBadge.tsx)
                 root: {
                   "&::before": { display: "none" },
                   marginLeft: "auto",
                   maxWidth: "100%",
+                  minHeight: notificationHeight,
                   width: "fit-content",
                 },
                 title: {

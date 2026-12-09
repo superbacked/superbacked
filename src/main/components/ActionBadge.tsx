@@ -2,6 +2,11 @@ import styled from "@emotion/styled"
 import { Badge, DefaultMantineColor } from "@mantine/core"
 import { FunctionComponent, ReactNode } from "react"
 
+import {
+  notificationHeight,
+  notificationOffset,
+} from "@/src/main/utilities/notificationSlot"
+
 const InlineActionBadgeContainer = styled.div`
   width: 100%;
   display: flex;
@@ -10,10 +15,14 @@ const InlineActionBadgeContainer = styled.div`
   justify-content: center;
 `
 
-// Where the floating badge sits above the window’s bottom edge and how
-// tall it is (Mantine’s lg badge), in pixels
-const floatingActionBadgeOffset = 30
+// How tall the floating badge is (Mantine’s lg badge) and where it
+// sits above the window’s bottom edge, in pixels — centered on the
+// notifications, which show beside it at the bottom of the window: a
+// hint and a notification are often on screen together (the scanner’s,
+// while a blockset is restored), and read as one row
 const floatingActionBadgeHeight = 26
+const floatingActionBadgeOffset =
+  notificationOffset + (notificationHeight - floatingActionBadgeHeight) / 2
 
 // What a view that scrolls leaves clear above and below its content, in
 // pixels, so nothing ends behind the floating badge at the bottom of the

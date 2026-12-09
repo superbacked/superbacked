@@ -35,6 +35,16 @@ import {
 export const archiveCreatedNotificationSlot = "archiveCreated"
 export const archiveRestoredNotificationSlot = "archiveRestored"
 
+// Where a notification sits above the window’s bottom edge (Mantine’s
+// md spacing) and how tall one line of it is — its close button, 28,
+// with the padding above and below it, 10 each — in pixels. Every
+// notification is at least that tall, one without a close button
+// included (see the Notification theme entry in src/main/App.tsx), so
+// that what shows beside them can be centered on them (see
+// src/main/components/ActionBadge.tsx)
+export const notificationOffset = 16
+export const notificationHeight = 48
+
 // The time a notification shows for unless it says otherwise, in
 // milliseconds — Mantine’s own default, which it keeps to itself (the
 // time is a prop of its component, on record nowhere a slot could read
