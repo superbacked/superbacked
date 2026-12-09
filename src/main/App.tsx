@@ -35,6 +35,7 @@ import ProvisionYubiKey from "@/src/main/routes/ProvisionYubiKey"
 import Restore from "@/src/main/routes/Restore"
 import StartScreen from "@/src/main/routes/StartScreen"
 import { layers } from "@/src/main/utilities/layers"
+import { notificationAutoCloseMs } from "@/src/main/utilities/notificationSlot"
 import { startScreenPath } from "@/src/main/utilities/routes"
 
 import "@fontsource/roboto-mono/latin-400.css"
@@ -726,6 +727,10 @@ const App = () => {
             src/main/utilities/layers.ts) — settings fires a saved toast
             while open */}
         <Notifications
+          // The time a notification shows for, which the slots count
+          // themselves (see src/main/utilities/notificationSlot.ts) —
+          // given here as well, for one shown outside a slot
+          autoClose={notificationAutoCloseMs}
           containerWidth={500}
           // The container is as wide as its width allows whatever it
           // holds, and a toast only as wide as its message — the rest

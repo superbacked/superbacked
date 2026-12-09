@@ -15,12 +15,18 @@ import {
 // - a sign: it comes in again the way Mantine brings a notification in
 //   (see the keyframes in src/main/App.tsx), so that what is said
 //   twice over is seen to be said again
-// - its time anew: Mantine starts a notification’s time when it shows
-//   and again only when the time it is given changes, so the time
-//   given differs by a millisecond from one showing to the next
+// - its time anew
 //
-// Both turn on the same count, as an animation starts again only when
-// its name changes too
+// The time a notification shows for is kept here, not by Mantine, whose
+// own count does not hold up to a notification that changes in place:
+// it starts one as the notification shows and another as the pointer
+// leaves it, without ending the first when the pointer was on the
+// notification all along (it was, for one that takes the place of the
+// one whose button was just clicked) — and the first then hides
+// whatever shows under that id when it runs out, a notification that
+// was to stay included (a print started again right after one was
+// cancelled). So Mantine is told every notification stays, and the
+// slot hides it when its time is up
 
 // Every notification that can be said again while it shows has a slot,
 // so that all of them are said again the same way — one that has none
@@ -29,17 +35,45 @@ import {
 export const archiveCreatedNotificationSlot = "archiveCreated"
 export const archiveRestoredNotificationSlot = "archiveRestored"
 
-// The time Mantine gives a notification by default, in milliseconds
-const autoCloseMs = 4000
+// The time a notification shows for unless it says otherwise, in
+// milliseconds — Mantine’s own default, which it keeps to itself (the
+// time is a prop of its component, on record nowhere a slot could read
+// it from), so it is set here and handed to Mantine too (see
+// src/main/App.tsx): one figure, whoever counts
+export const notificationAutoCloseMs = 4000
 
 // The time and the curve are those Mantine brings a notification in
 // with — in one go, as the curve is what swings it past where it rests
-// and back
+// and back. Two names for the same keyframes, taken in turn, as an
+// animation starts again only when its name changes
 const again = (name: "a" | "b"): string => {
   return `sb-notification-again-${name} 250ms cubic-bezier(.51,.3,0,1.21)`
 }
 
 let shown = 0
+
+// The time each slot’s notification has left, running
+const timers = new Map<string, number>()
+
+// The slots whose notification the pointer is on — its time does not
+// run meanwhile, as Mantine’s does not
+const hovered = new Set<string>()
+
+const stopTimer = (slot: string) => {
+  window.clearTimeout(timers.get(slot))
+  timers.delete(slot)
+}
+
+const startTimer = (slot: string, duration: number) => {
+  stopTimer(slot)
+  timers.set(
+    slot,
+    window.setTimeout(() => {
+      timers.delete(slot)
+      notifications.hide(slot)
+    }, duration)
+  )
+}
 
 /**
  * Hide what a slot shows, if anything
@@ -60,32 +94,68 @@ export const showInNotificationSlot = (
   data: NotificationData
 ) => {
   shown += 1
-  const parity = shown % 2
-  const autoClose =
+  const duration =
     data.autoClose === false
-      ? false
-      : (typeof data.autoClose === "number" ? data.autoClose : autoCloseMs) +
-        parity
+      ? null
+      : typeof data.autoClose === "number"
+        ? data.autoClose
+        : notificationAutoCloseMs
   const state = notificationsStore.getState()
   const taken = [...state.notifications, ...state.queue].some((item) => {
     return item.id === slot
   })
-  if (taken === false) {
-    notifications.show({ ...data, autoClose: autoClose, id: slot })
-    return
-  }
-  // Put in the place of the one showing whole, so that nothing of it
-  // stays on (Mantine’s update keeps what the next does not set — a
-  // notification without a close button would hand that down)
   const next: NotificationData = {
     ...data,
-    autoClose: autoClose,
+    autoClose: false,
     id: slot,
-    style: { animation: again(parity === 0 ? "a" : "b") },
+    // However the notification goes — its time is up, its close button,
+    // the slot hidden — nothing of it is left running
+    onClose: (closed) => {
+      stopTimer(slot)
+      hovered.delete(slot)
+      data.onClose?.(closed)
+    },
+    // The pointer’s events, as Mantine takes the mouse’s for its own
+    // count
+    onPointerEnter: () => {
+      hovered.add(slot)
+      stopTimer(slot)
+    },
+    onPointerLeave: () => {
+      hovered.delete(slot)
+      if (duration !== null) {
+        startTimer(slot, duration)
+      }
+    },
+    // The sign, for one said in place of another only — one shown
+    // while the slot is empty comes in as Mantine brings it in
+    style:
+      taken === true
+        ? { animation: again(shown % 2 === 0 ? "a" : "b") }
+        : undefined,
   }
-  notifications.updateState(notificationsStore, (current) => {
-    return current.map((item) => {
-      return item.id === slot ? next : item
+  if (taken === false) {
+    // The pointer is not on one that is not there yet — whatever was
+    // on record of the one before, had it gone unseen (notifications
+    // cleared all at once say nothing of it)
+    hovered.delete(slot)
+    notifications.show(next)
+  } else {
+    // Put in the place of the one showing whole, so that nothing of it
+    // stays on (Mantine’s update keeps what the next does not set — a
+    // notification without a close button would hand that down)
+    notifications.updateState(notificationsStore, (current) => {
+      return current.map((item) => {
+        return item.id === slot ? next : item
+      })
     })
-  })
+  }
+  // Its time starts now, or once the pointer leaves it when the pointer
+  // is on it — the one it takes the place of included, whose button may
+  // just have been clicked
+  if (duration === null || hovered.has(slot) === true) {
+    stopTimer(slot)
+  } else {
+    startTimer(slot, duration)
+  }
 }
