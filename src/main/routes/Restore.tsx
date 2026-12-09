@@ -14,7 +14,6 @@ import {
   useMantineTheme,
 } from "@mantine/core"
 import { FileWithPath } from "@mantine/dropzone"
-import { notifications } from "@mantine/notifications"
 import { IconQrcode } from "@tabler/icons-react"
 import {
   Fragment,
@@ -53,6 +52,10 @@ import {
   useFocusReturnTarget,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
+import {
+  archiveRestoredNotificationSlot,
+  hideNotificationSlot,
+} from "@/src/main/utilities/notificationSlot"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import { showRefusalNotification } from "@/src/main/utilities/refusalNotification"
 import {
@@ -72,6 +75,11 @@ import { Slot } from "@/src/utilities/yubikey/otp"
 // The shared frame, with content sized by itself and centered rather
 // than stretched (results are not forms), growing past the window when a
 // result is taller than it and selectable so results can be copied
+// The slot of the notification that asks for the next block, hidden
+// once the secret is restored (see
+// src/main/utilities/notificationSlot.ts)
+const nextBlockNotificationSlot = "nextBlock"
+
 const Container = styled(Frame)`
   align-items: center;
   height: auto;
@@ -1098,7 +1106,9 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   // way. Like every notification that offers an action, it says the
   // sentence in plain text and offers the action as a button (see
   // src/main/utilities/notificationWithButton.tsx): the same sentence
-  // as the scanner’s badge, whose word for the action is a link
+  // as the scanner’s badge, whose word for the action is a link. Asked
+  // again while it shows (a block scanned twice), it is said again in
+  // its place (see src/main/utilities/notificationSlot.ts)
   const showNextBlockNotification = () => {
     if (scannerRef.current?.isUsingCamera() === true) {
       showNotificationWithButton({
@@ -1106,8 +1116,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         buttonOnClick: () => {
           scannerRef.current?.cancel()
         },
-        id: "scanOrDropNextBlock",
         message: <EscapeHint i18nKey="routes.restore.scanNextBlockOrCancel" />,
+        slot: nextBlockNotificationSlot,
       })
     } else {
       showNotificationWithButton({
@@ -1115,10 +1125,10 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         buttonOnClick: () => {
           void scannerRef.current?.chooseFile()
         },
-        id: "scanOrDropNextBlock",
         message: (
           <ChooseHint i18nKey="routes.restore.scanDropOrChooseNextBlock" />
         ),
+        slot: nextBlockNotificationSlot,
       })
     }
   }
@@ -1257,7 +1267,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         setShowPassphraseModal(true)
       }
     } else if (result.success === true) {
-      notifications.hide("scanOrDropNextBlock")
+      hideNotificationSlot(nextBlockNotificationSlot)
 
       scannerRef.current?.stop()
       scannedCodesRef.current.clear()
@@ -1328,6 +1338,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             buttonOnClick: () => {
               void window.api.invoke.openPath(outputDir)
             },
+            slot: archiveRestoredNotificationSlot,
           })
         }
       } catch {

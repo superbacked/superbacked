@@ -40,6 +40,10 @@ import {
   usePopoverFocusReturn,
 } from "@/src/main/utilities/focus"
 import { layers } from "@/src/main/utilities/layers"
+import {
+  archiveCreatedNotificationSlot,
+  archiveRestoredNotificationSlot,
+} from "@/src/main/utilities/notificationSlot"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import { showRefusalNotification } from "@/src/main/utilities/refusalNotification"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
@@ -710,6 +714,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                       buttonOnClick: () => {
                         void window.api.invoke.openPath(result.archivePath)
                       },
+                      slot: archiveCreatedNotificationSlot,
                     })
                     closeArchiveModal()
                     hideOverlay()
@@ -755,6 +760,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                       buttonOnClick: () => {
                         void window.api.invoke.openPath(result.outputDir)
                       },
+                      slot: archiveRestoredNotificationSlot,
                     })
                     closePassphraseModal()
                     hideOverlay()

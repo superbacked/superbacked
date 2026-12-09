@@ -22,6 +22,13 @@ import {
 // Both turn on the same count, as an animation starts again only when
 // its name changes too
 
+// Every notification that can be said again while it shows has a slot,
+// so that all of them are said again the same way — one that has none
+// would stack, or would not be said again at all under an id of its
+// own. The slots of what more than one view says are named here
+export const archiveCreatedNotificationSlot = "archiveCreated"
+export const archiveRestoredNotificationSlot = "archiveRestored"
+
 // The time Mantine gives a notification by default, in milliseconds
 const autoCloseMs = 4000
 

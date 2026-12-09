@@ -71,6 +71,7 @@ import {
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
 import {
+  archiveCreatedNotificationSlot,
   hideNotificationSlot,
   showInNotificationSlot,
 } from "@/src/main/utilities/notificationSlot"
@@ -121,6 +122,10 @@ const trimMarkWidthMm = 101.6
 // once the print is through or left, and of the one that says a print
 // was cancelled (see src/main/utilities/notificationSlot.ts)
 const printingNotificationSlot = "printing"
+
+// The slot of the notification that says a block or a blockset was
+// saved, said again in its place when saved again
+const savedNotificationSlot = "blockSaved"
 
 // Show the notification of a print: it stays for as long as the print
 // runs and offers to cancel it. The one of a print just cancelled may
@@ -981,6 +986,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             buttonOnClick: () => {
               void window.api.invoke.openPath(archivesDir)
             },
+            slot: archiveCreatedNotificationSlot,
           })
         }
         resetForm()
@@ -2138,6 +2144,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                       buttonOnClick: () => {
                         void window.api.invoke.openPath(directoryPath)
                       },
+                      slot: savedNotificationSlot,
                     })
                   }
                 }}
