@@ -71,6 +71,10 @@ import {
   usePopoverFocusReturn,
   useRestoreFocusAfter,
 } from "@/src/main/utilities/focus"
+import {
+  hideNotificationSlot,
+  takeNotificationSlot,
+} from "@/src/main/utilities/notificationSlot"
 import { showNotificationWithButton } from "@/src/main/utilities/notificationWithButton"
 import { startScreenPath } from "@/src/main/utilities/routes"
 import {
@@ -114,25 +118,24 @@ const paperSizeOptions = [
 // used to compute the scale from a measured width.
 const trimMarkWidthMm = 101.6
 
-// The notification a print shows while it runs, hidden by its id once
-// the print is through, cancelled or left
-const printingNotificationId = "printing"
+// The slot of the notification a print shows while it runs, hidden
+// once the print is through or left, and of the one that says a print
+// was cancelled (see src/main/utilities/notificationSlot.ts)
+const printingNotificationSlot = "printing"
 
 // Show the notification of a print: it stays for as long as the print
 // runs and offers to cancel it. The one of a print just cancelled may
-// still be showing, under the same id — and one that is showing is not
-// shown again, so it goes first
+// still be showing, and goes as this one comes
 const showPrintingNotification = (
   message: string,
   cancelLabel: string,
   onCancel: () => void
 ): void => {
-  notifications.hide(printingNotificationId)
   showNotificationWithButton({
     autoClose: false,
     buttonLabel: cancelLabel,
     buttonOnClick: onCancel,
-    id: printingNotificationId,
+    id: takeNotificationSlot(printingNotificationSlot),
     keepOnClick: true,
     message: message,
     withCloseButton: false,
@@ -1087,13 +1090,12 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     void window.api.invoke.cancelPrintJobs()
     setIsPrinting(false)
     setBlocksKept(run.blocksKept)
-    // Said in place of the notification the print showed, which then
-    // goes after the usual delay like any other
-    notifications.update({
-      autoClose: undefined,
-      id: printingNotificationId,
+    // Said in a notification that takes the place of the one the print
+    // showed — the one goes as the other comes, like every notification
+    // said in the place of another, and it goes after the usual delay
+    notifications.show({
+      id: takeNotificationSlot(printingNotificationSlot),
       message: t("routes.create.printingCancelled"),
-      withCloseButton: true,
     })
   }, [t])
   useEffect(() => {
@@ -1103,7 +1105,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         return
       }
       printRunRef.current = null
-      notifications.hide(printingNotificationId)
+      hideNotificationSlot(printingNotificationSlot)
       if (run.queued === false) {
         void window.api.invoke.cancelPrintJobs()
       }
@@ -1192,14 +1194,14 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           return
         }
         printRunRef.current = null
-        notifications.hide(printingNotificationId)
+        hideNotificationSlot(printingNotificationSlot)
         setIsPrinting(false)
       } catch (printError) {
         if (cancelled() === true) {
           return
         }
         printRunRef.current = null
-        notifications.hide(printingNotificationId)
+        hideNotificationSlot(printingNotificationSlot)
         setIsPrinting(false)
         // Only the genuine unsupported-size refusal (see print.ts) gets
         // the paper-size message — every other failure in the flow (a
@@ -1266,7 +1268,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           return
         }
         printRunRef.current = null
-        notifications.hide(printingNotificationId)
+        hideNotificationSlot(printingNotificationSlot)
         setIsPrinting(false)
         setDetermineScaleStep("measure")
       } catch (printError) {
@@ -1274,7 +1276,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           return
         }
         printRunRef.current = null
-        notifications.hide(printingNotificationId)
+        hideNotificationSlot(printingNotificationSlot)
         setIsPrinting(false)
         // Only the genuine unsupported-size refusal (see print.ts) gets
         // the paper-size message — every other failure in the flow (a

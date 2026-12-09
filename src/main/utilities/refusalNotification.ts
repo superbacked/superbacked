@@ -1,6 +1,10 @@
 import { notifications } from "@mantine/notifications"
 import { t } from "i18next"
 
+import {
+  hideNotificationSlot,
+  takeNotificationSlot,
+} from "@/src/main/utilities/notificationSlot"
 import { TranslationKey } from "@/src/shared/types/i18n"
 
 // A file dropped or chosen and turned away — too many, not a block, not
@@ -12,21 +16,19 @@ import { TranslationKey } from "@/src/shared/types/i18n"
 // once work ran, or what names something to be read and put right (a
 // camera to allow, a link to fix), stays a modal (see
 // src/main/components/ErrorModal.tsx)
-let shownId: null | string = null
+const refusalNotificationSlot = "refusal"
 
 // Retire the refusal showing, if any — what it says no longer holds
 // once files are dropped again
 export const hideRefusalNotification = () => {
-  if (shownId !== null) {
-    notifications.hide(shownId)
-    shownId = null
-  }
+  hideNotificationSlot(refusalNotificationSlot)
 }
 
 // One refusal shows at a time: the next takes the place of the one
-// showing, under an id of its own — shown again under the same id, a
-// notification is neither replaced nor given its time again
+// showing (see src/main/utilities/notificationSlot.ts)
 export const showRefusalNotification = (message: TranslationKey) => {
-  hideRefusalNotification()
-  shownId = notifications.show({ message: t(message) })
+  notifications.show({
+    id: takeNotificationSlot(refusalNotificationSlot),
+    message: t(message),
+  })
 }
