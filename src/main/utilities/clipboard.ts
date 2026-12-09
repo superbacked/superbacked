@@ -1,6 +1,6 @@
-import { notifications } from "@mantine/notifications"
 import { t } from "i18next"
 
+import { showInNotificationSlot } from "@/src/main/utilities/notificationSlot"
 import { defaultClipboardClearSeconds } from "@/src/shared/clipboardClearSeconds"
 
 // Copy a secret and schedule its deferred clearing — the write stays in
@@ -21,8 +21,11 @@ export const copySecretText = async (text: string): Promise<void> => {
   const seconds =
     window.api.invokeSync.getConfig("clipboardClearSeconds") ??
     defaultClipboardClearSeconds
-  notifications.show({
-    id: "copy",
+  // Copied again while the toast shows, it is said again in its place
+  // — with a sign that the copy was taken, and its time anew, as the
+  // clearing was scheduled anew (see
+  // src/main/utilities/notificationSlot.ts)
+  showInNotificationSlot("copy", {
     message: t("common.copiedToClipboard", { count: seconds }),
   })
 }

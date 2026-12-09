@@ -18,6 +18,7 @@ import {
 } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
+import { focusOutlined } from "@/src/main/utilities/focus"
 import { KdfProfile } from "@/src/shared/kdfProfiles"
 import zxcvbn, {
   ZxcvbnTranslationKey,
@@ -71,8 +72,10 @@ const attackTimeScenariosKey = (
 }
 
 export interface PassphraseInputWithStrengthRef {
-  // Cancelling the disclaimer returns focus to the field for editing
-  focus: () => void
+  // The field itself — changing the passphrase from the disclaimer
+  // names it as where the focus goes when the disclaimer closes (see
+  // src/main/components/WeakPassphraseDisclaimerModal.tsx)
+  input: () => null | HTMLElement
   // Requests the weak passphrase disclaimer when the current passphrase
   // is weak and not allowed — the submit path, as Enter inside the field
   // submits without blurring it
@@ -85,12 +88,12 @@ interface PassphraseInputWithStrengthProps extends TextareaProps {
   // attack times and the gate together (see
   // src/shared/utilities/zxcvbn.ts). Omitted, the creation default applies
   kdfProfile?: KdfProfile
-  onPopoverChange?: (opened: boolean) => void
   // Called at every decision point (blur and submit) while the passphrase
   // is weak and not allowed — the enclosing form hosts the disclaimer (see
   // src/main/components/WeakPassphraseDisclaimerModal.tsx) and records
-  // the decision
-  onWeakPassphrasePrompt: () => void
+  // the decision. Carries which of the two warnings the disclaimer
+  // shows (see computeEasyToBruteForce in src/shared/utilities/zxcvbn.ts)
+  onWeakPassphrasePrompt: (easyToBruteForce: boolean) => void
   // Called when the passphrase moves away from the allowed one — the
   // override covers one uninterrupted commit, so editing withdraws it
   // for good and returning to the same text prompts again
@@ -109,22 +112,28 @@ export const PassphraseInputWithStrength = forwardRef<
   const textInputRef = useRef<HTMLTextAreaElement>(null)
   const timeoutRef = useRef<NodeJS.Timeout>(null)
   const [popoverOpened, setPopoverOpened] = useState(false)
-  const [strength, setStrength] = useState<null | number>(null)
-  const [time, setTime] = useState<null | Time>(null)
-  const color =
-    strength && strength >= minimumPassphraseStrength ? "pink" : "red"
   const {
     error,
     generatePassphrase,
     kdfProfile,
     onChange,
-    onPopoverChange,
     onWeakPassphrasePrompt,
     onWeakPassphraseReset,
     weakPassphraseAllowedFor,
     ...otherProps
   } = props
   const value = otherProps.value as string
+  // Priced as the field mounts, not a moment after like the changes
+  // that follow (see the effect below): a field that mounts holding a
+  // passphrase (one of several secrets, shown again) would otherwise
+  // paint once without its meter and its “weak passphrase allowed”
+  // notice, then again with them
+  const [strength, setStrength] = useState<null | number>(() => {
+    return value === "" ? null : zxcvbn(value, kdfProfile).strength
+  })
+  const [time, setTime] = useState<null | Time>(null)
+  const color =
+    strength !== null && strength >= minimumPassphraseStrength ? "pink" : "red"
   // Handled where the value changes (typing, generating) rather than in
   // an effect, which would set host state during render
   const withdrawOverride = useCallback(
@@ -157,7 +166,7 @@ export const PassphraseInputWithStrength = forwardRef<
     [kdfProfile]
   )
   useLayoutEffect(() => {
-    if (timeoutRef.current) {
+    if (timeoutRef.current !== null) {
       clearTimeout(timeoutRef.current)
     }
     timeoutRef.current = setTimeout(() => {
@@ -169,20 +178,20 @@ export const PassphraseInputWithStrength = forwardRef<
   // Cancelling records nothing: the disclaimer returns at every decision
   // point until the passphrase is allowed or edited to pass
   const promptWeakPassphrase = useCallback(() => {
-    if (
-      value === "" ||
-      zxcvbn(value, kdfProfile).strength >= minimumPassphraseStrength ||
-      weakPassphraseAllowedFor === value
-    ) {
+    if (value === "" || weakPassphraseAllowedFor === value) {
       return
     }
-    onWeakPassphrasePrompt()
+    const result = zxcvbn(value, kdfProfile)
+    if (result.strength >= minimumPassphraseStrength) {
+      return
+    }
+    onWeakPassphrasePrompt(result.easyToBruteForce)
   }, [kdfProfile, onWeakPassphrasePrompt, value, weakPassphraseAllowedFor])
   useImperativeHandle(
     ref,
     () => ({
-      focus: () => {
-        textInputRef.current?.focus()
+      input: () => {
+        return textInputRef.current
       },
       promptWeakPassphrase: promptWeakPassphrase,
     }),
@@ -197,13 +206,7 @@ export const PassphraseInputWithStrength = forwardRef<
       ? t("components.passphraseInputWithStrength.weakPassphraseAllowed")
       : undefined
   return (
-    <Popover
-      onOpen={() => onPopoverChange?.(true)}
-      onExitTransitionEnd={() => onPopoverChange?.(false)}
-      opened={popoverOpened}
-      width={"440px"}
-      withArrow
-    >
+    <Popover opened={popoverOpened} width={"440px"} withArrow>
       <Popover.Dropdown>
         <Text fw="bold" size="sm" ta="center" variant="signatureGradient">
           {t("components.passphraseInputWithStrength.passphraseStrength")}
@@ -214,7 +217,7 @@ export const PassphraseInputWithStrength = forwardRef<
         {time !== null ? (
           <Text
             c={
-              strength && strength < minimumPassphraseStrength
+              strength !== null && strength < minimumPassphraseStrength
                 ? "red"
                 : undefined
             }
@@ -250,15 +253,9 @@ export const PassphraseInputWithStrength = forwardRef<
       </Popover.Dropdown>
       <Popover.Target>
         <Textarea
-          ref={textInputRef}
           autosize
           error={error ?? weakPassphraseAllowedError}
           maxRows={4}
-          onFocusCapture={() => {
-            if (otherProps.value !== "") {
-              setPopoverOpened(true)
-            }
-          }}
           onBlurCapture={(event) => {
             setPopoverOpened(false)
             // Focus leaving the window (switching apps, a native dialog)
@@ -284,15 +281,6 @@ export const PassphraseInputWithStrength = forwardRef<
             }
             promptWeakPassphrase()
           }}
-          onKeyDown={(event) => {
-            // A newline inside a passphrase would silently change the
-            // derived secret — Enter submits the enclosing form instead,
-            // behaving like a single-line input
-            if (event.key === "Enter") {
-              event.preventDefault()
-              event.currentTarget.form?.requestSubmit()
-            }
-          }}
           onChange={(event) => {
             // Pasted newlines become spaces — wrapped text joins visibly
             // instead of embedding invisible characters in the secret
@@ -300,7 +288,7 @@ export const PassphraseInputWithStrength = forwardRef<
               /\r?\n+/g,
               " "
             )
-            if (onChange) {
+            if (onChange !== undefined) {
               onChange(event)
             }
             withdrawOverride(event.currentTarget.value)
@@ -310,20 +298,36 @@ export const PassphraseInputWithStrength = forwardRef<
               setPopoverOpened(false)
             }
           }}
+          onFocusCapture={() => {
+            if (otherProps.value !== "") {
+              setPopoverOpened(true)
+            }
+          }}
+          onKeyDown={(event) => {
+            // A newline inside a passphrase would silently change the
+            // derived secret — Enter submits the enclosing form instead,
+            // behaving like a single-line input
+            if (event.key === "Enter") {
+              event.preventDefault()
+              event.currentTarget.form?.requestSubmit()
+            }
+          }}
+          ref={textInputRef}
           rightSection={
             <ActionIcon
+              aria-label={t(
+                "components.passphraseInputWithStrength.generatePassphrase"
+              )}
               disabled={otherProps.disabled}
-              onMouseDown={(event) => {
-                event.preventDefault()
-              }}
               onClick={async () => {
-                if (textInputRef.current) {
-                  textInputRef.current.focus()
-                }
+                focusOutlined(textInputRef.current)
                 const passphrase = await generatePassphrase()
                 withdrawOverride(passphrase)
                 updatePopover(passphrase)
                 setPopoverOpened(true)
+              }}
+              onMouseDown={(event) => {
+                event.preventDefault()
               }}
               variant="transparent"
             >

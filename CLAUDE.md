@@ -16,6 +16,7 @@
 
 - The implementation is the ground truth for documentation — verify claims against the source and update `docs/` in the same pass as behavior changes
 - Mirror every `src/locales/en.json` change in `fr.json` (same keys, translated) in the same pass
+- Archive naming follows the layer — user-visible strings, command names and the file, component and locale key names of archive surfaces say “archive”, naming the kind (“bound to block” or “bound to blockset”, “block-protected archive” or “blockset-protected archive” as a label) only where one must be told from the other, while handlers, `core/`, their tests and technical documentation keep “standalone archive” and “detached archive”, the terms frozen in the schemes — as do identifiers and comments anywhere that must tell the two kinds apart (`handlers` locale key names follow their handlers, their values are app copy)
 - Describe UX and interaction changes and get approval before implementing — mechanical fixes can proceed
 - Small visual glitches are product-quality issues, not “just cosmetic”
 
@@ -39,7 +40,7 @@
 
 - Avoid object property shorthand and prefer explicit `key: value` syntax (use `{ recoveryAllowedOn: recoveryAllowedOn }` instead of `{ recoveryAllowedOn }`)
 - Avoid using `!` operator for negation and prefer explicit comparisons (use `value === null` instead of `!value`, `value !== null` instead of `value`, `booleanValue === false` instead of `!booleanValue`, `booleanValue === true` instead of `booleanValue`)
-- Sort component props alphabetically
+- Sort component props alphabetically — when moving a prop, move the comment above it too (the linter enforces the order but its auto-fix leaves comments behind, so sort by hand)
 - Sort src/locales components, handlers and common child translation keys alphabetically
 - Sort src/locales translation keys in order they appear in components
 - Use `@src` imports rather than relative imports

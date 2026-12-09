@@ -1,7 +1,8 @@
-import { MantineSize, Modal, Text } from "@mantine/core"
+import { MantineSize, Text } from "@mantine/core"
 import { FunctionComponent, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import Modal from "@/src/main/components/Modal"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
 import {
   TranslationKey,
@@ -11,6 +12,8 @@ import {
 export type ErrorState<TKeys extends TranslationKey = TranslationKey> = {
   message: ValidateTranslationKeys<TKeys>
   count?: number
+  // What the message names, when it names something (a path)
+  values?: Record<string, string>
 }
 
 interface ErrorModalProps {
@@ -36,6 +39,7 @@ const ErrorModal: FunctionComponent<ErrorModalProps> = (props) => {
   return (
     <Modal
       centered
+      layer="decision"
       onClose={props.onClose}
       opened={props.error !== null}
       size={props.size ?? "sm"}
@@ -43,8 +47,11 @@ const ErrorModal: FunctionComponent<ErrorModalProps> = (props) => {
       trapFocus={trapFocus}
     >
       <Text size="sm">
-        {displayedError
-          ? t(displayedError.message, { count: displayedError.count })
+        {displayedError !== null
+          ? t(displayedError.message, {
+              ...displayedError.values,
+              count: displayedError.count,
+            })
           : null}
       </Text>
     </Modal>

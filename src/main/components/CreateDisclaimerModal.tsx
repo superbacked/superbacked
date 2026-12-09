@@ -1,10 +1,14 @@
-import { Button, Group, Modal, Space, Text } from "@mantine/core"
 import { FunctionComponent } from "react"
 import { useTranslation } from "react-i18next"
 
+import ConfirmationModal from "@/src/main/components/ConfirmationModal"
 import { TranslationKey } from "@/src/shared/types/i18n"
 
 interface CreateDisclaimerModalProps {
+  // No secret holds text — each is there for its detached archive
+  // alone, so the requirement reads for archives only (see
+  // archiveOnlySecret in src/utilities/core/block.ts)
+  archiveOnly?: boolean
   backupType: "singleBlock" | "2of3" | "3of5" | "4of7"
   detachedArchiveCount?: number
   secretCount?: number
@@ -29,7 +33,28 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
   // Drives plural selection — the secret count everywhere, except the
   // mixed-protection sentences whose plural noun is the protected secrets
   let descriptionCount = secretCount
-  if (
+  if (props.archiveOnly === true) {
+    // Every secret has an archive and nothing else, so archives are
+    // what the sentences count — the same three cases as below
+    descriptionCount = detachedArchiveCount
+    if (
+      props.backupType === "singleBlock" &&
+      yubikeyProtectedCount > 0 &&
+      yubikeyProtectedCount === secretCount
+    ) {
+      descriptionKey =
+        "components.createDisclaimerModal.singleBlockArchiveOnlyWithYubiKeyDescription"
+    } else if (
+      props.backupType === "singleBlock" &&
+      yubikeyProtectedCount > 0
+    ) {
+      descriptionCount = yubikeyProtectedCount
+      descriptionKey =
+        "components.createDisclaimerModal.singleBlockArchiveOnlyWithSomeYubiKeyDescription"
+    } else {
+      descriptionKey = `components.createDisclaimerModal.${props.backupType}ArchiveOnlyDescription`
+    }
+  } else if (
     props.backupType === "singleBlock" &&
     yubikeyProtectedCount > 0 &&
     yubikeyProtectedCount === secretCount
@@ -41,10 +66,10 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
         "components.createDisclaimerModal.singleBlockWithYubiKeyDescription"
     } else if (detachedArchiveCount === 1) {
       descriptionKey =
-        "components.createDisclaimerModal.singleBlockWithOneDetachedArchiveAndYubiKeyDescription"
+        "components.createDisclaimerModal.singleBlockWithOneArchiveAndYubiKeyDescription"
     } else {
       descriptionKey =
-        "components.createDisclaimerModal.singleBlockWithMultipleDetachedArchivesAndYubiKeyDescription"
+        "components.createDisclaimerModal.singleBlockWithMultipleArchivesAndYubiKeyDescription"
     }
   } else if (props.backupType === "singleBlock" && yubikeyProtectedCount > 0) {
     // Some secrets protected, others not — the YubiKey clause names the
@@ -56,52 +81,43 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
         "components.createDisclaimerModal.singleBlockWithSomeYubiKeyDescription"
     } else if (detachedArchiveCount === 1) {
       descriptionKey =
-        "components.createDisclaimerModal.singleBlockWithOneDetachedArchiveAndSomeYubiKeyDescription"
+        "components.createDisclaimerModal.singleBlockWithOneArchiveAndSomeYubiKeyDescription"
     } else {
       descriptionKey =
-        "components.createDisclaimerModal.singleBlockWithMultipleDetachedArchivesAndSomeYubiKeyDescription"
+        "components.createDisclaimerModal.singleBlockWithMultipleArchivesAndSomeYubiKeyDescription"
     }
   } else if (detachedArchiveCount === 0) {
     descriptionKey = `components.createDisclaimerModal.${props.backupType}Description`
   } else if (detachedArchiveCount === 1) {
-    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithOneDetachedArchiveDescription`
+    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithOneArchiveDescription`
   } else {
-    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithMultipleDetachedArchivesDescription`
+    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithMultipleArchivesDescription`
   }
 
+  // Asked like every question before an action (see
+  // src/main/components/ConfirmationModal.tsx): what creating means,
+  // and two answers
   return (
-    <Modal
-      centered
-      onClose={props.onClose}
+    <ConfirmationModal
+      callToAction="confirm"
+      confirmLabel={t("components.createDisclaimerModal.create")}
+      description={t(descriptionKey, {
+        count: descriptionCount,
+        positions: new Intl.ListFormat(i18n.language, {
+          type: "conjunction",
+        }).format(yubikeyProtectedPositions.map(String)),
+        totalCount: secretCount,
+      })}
+      layer="decision"
+      onCancel={props.onClose}
+      onConfirm={props.onConfirm}
       opened={props.opened}
-      size="sm"
       title={t(
         props.backupType === "singleBlock"
           ? "components.createDisclaimerModal.createBlock"
           : "components.createDisclaimerModal.createBlockset"
       )}
-      styles={{
-        title: {
-          fontWeight: "bold",
-        },
-      }}
-    >
-      <Text size="sm">
-        {t(descriptionKey, {
-          count: descriptionCount,
-          positions: new Intl.ListFormat(i18n.language, {
-            type: "conjunction",
-          }).format(yubikeyProtectedPositions.map(String)),
-          totalCount: secretCount,
-        })}
-      </Text>
-      <Space h="xl" />
-      <Group justify="flex-end">
-        <Button onClick={props.onConfirm} variant="signatureGradient">
-          {t("components.createDisclaimerModal.create")}
-        </Button>
-      </Group>
-    </Modal>
+    />
   )
 }
 

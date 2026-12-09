@@ -3,5 +3,7 @@
 *.code-workspace
 dist/
 node_modules/
+release-checklist.md
+review-instructions.md
 superbacked-os/.borgignore
 superbacked-os/*.img

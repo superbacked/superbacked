@@ -1,6 +1,6 @@
 import { hkdfSync } from "crypto"
 
-import type { ErrorCorrection } from "qr"
+import { ErrorCorrection } from "qr"
 
 import { KdfProfile } from "@/src/shared/kdfProfiles"
 import {
@@ -58,11 +58,20 @@ export interface Payload {
   metadata: Metadata
 }
 
+// What an archive-only block carries as its secret — a block created
+// for its detached archive alone, the secret left empty. The block
+// content declares as much (`archiveOnly`), which is what this build
+// reads; the text is there for builds that predate the declaration,
+// which ignore it and would otherwise show an empty secret as a block
+// that failed to unlock. Frozen: blocks in the wild carry it
+export const archiveOnlySecret = "No secret — archive only"
+
 /**
  * Encode block content — the plaintext a block secret carries: the
  * secret itself, or, when a detached archive is paired, JSON binding the
  * secret and the archive master key (see
- * src/handlers/detachedArchive.ts)
+ * src/handlers/detachedArchive.ts). An empty secret paired with an
+ * archive makes the block archive-only (see archiveOnlySecret)
  * @param secret secret text
  * @param masterKey optional base64-encoded detached archive master key
  * @returns block content
@@ -74,6 +83,17 @@ export const encodeBlockContent = (
   if (masterKey === undefined) {
     return secret
   }
+  if (secret === "") {
+    return JSON.stringify(
+      {
+        secret: archiveOnlySecret,
+        masterKey: masterKey,
+        archiveOnly: true,
+      },
+      null,
+      2
+    )
+  }
   return JSON.stringify(
     {
       secret: secret,
@@ -84,36 +104,60 @@ export const encodeBlockContent = (
   )
 }
 
+// A master key as block content carries it — 32 bytes in canonical
+// base64, which a field of that name in a secret someone typed (a
+// credential pair, say) will not be
+const isMasterKey = (value: string): boolean => {
+  const decoded = Buffer.from(value, "base64")
+  return decoded.length === 32 && decoded.toString("base64") === value
+}
+
 /**
  * Decode block content into the secret and, when present, the detached
- * archive master key — plain (non-JSON) content is the secret itself
+ * archive master key — any other content is the secret itself, JSON or
+ * not. A block is archive-only when its content says so, carries a master
+ * key and holds no secret of its own — the stand-in or nothing (see
+ * archiveOnlySecret). Content that says so over any other text is not,
+ * so the declaration can never keep a secret from being shown
  * @param blockContent decrypted block content
- * @returns secret and base64-encoded master key (`null` when the block
- * carries none)
+ * @returns secret, base64-encoded master key (`null` when the block
+ * carries none) and whether the block is archive-only
  */
 export const decodeBlockContent = (
   blockContent: string
-): { masterKey: null | string; secret: string } => {
+): { archiveOnly: boolean; masterKey: null | string; secret: string } => {
   try {
     const parsed: unknown = JSON.parse(blockContent)
+    // Content is JSON only in the shapes the encoder writes — one so
+    // far: a secret bound to a master key (32 bytes, base64-encoded, as
+    // every version has generated it), never a secret on its own.
+    // Anything else is a secret that happens to be JSON and is returned
+    // whole, never partly unwrapped. A shape added later is recognized
+    // here by what marks it, alongside this one — block content has no
+    // version of its own, so each shape has to tell itself apart from
+    // text a user could have typed
     if (
       parsed !== null &&
       typeof parsed === "object" &&
       "secret" in parsed &&
-      typeof parsed.secret === "string"
+      typeof parsed.secret === "string" &&
+      "masterKey" in parsed &&
+      typeof parsed.masterKey === "string" &&
+      isMasterKey(parsed.masterKey) === true
     ) {
       return {
-        masterKey:
-          "masterKey" in parsed && typeof parsed.masterKey === "string"
-            ? parsed.masterKey
-            : null,
+        archiveOnly:
+          "archiveOnly" in parsed &&
+          parsed.archiveOnly === true &&
+          (parsed.secret === archiveOnlySecret || parsed.secret === ""),
+        masterKey: parsed.masterKey,
         secret: parsed.secret,
       }
     }
   } catch {
     // Not JSON — the content is the secret itself
   }
-  return { masterKey: null, secret: blockContent }
+  return { archiveOnly: false, masterKey: null, secret: blockContent }
 }
 
 // Frozen format constants — blocks encrypted under these derivations must
@@ -265,7 +309,7 @@ const decodeVersionedMessage = (plaintext: Buffer): Buffer => {
   }
   if (decoded.version !== schemeVersion) {
     throw new UnsupportedVersionError(
-      "Block requires a newer version of Superbacked"
+      "Restoring block requires a newer version of Superbacked"
     )
   }
   return decoded.message

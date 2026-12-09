@@ -2,8 +2,10 @@ import assert from "assert"
 import { createHmac } from "crypto"
 import { suite, test } from "node:test"
 
+import calibrationBlock from "@/src/handlers/calibrationBlock.json"
 import { legacyKdfProfile } from "@/src/shared/kdfProfiles"
 import {
+  archiveOnlySecret,
   blockSize,
   computeBlockKdfKey,
   decodeBlockContent,
@@ -163,6 +165,24 @@ suite("block", () => {
     assert.strictEqual(blockUsage.remainingSpace, -30 - schemeHeaderLength)
   })
 
+  test("ships calibration block of the size of any block", () => {
+    // A block to whoever looks at it — the fixed size is what gives
+    // every block the same QR code — and the same one every time (see
+    // renderCalibrationPdf in src/handlers/create.ts)
+    assert.deepStrictEqual(Object.keys(calibrationBlock), [
+      "salt",
+      "data",
+      "metadata",
+    ])
+    assert.strictEqual(Buffer.from(calibrationBlock.salt, "base64").length, 16)
+    assert.strictEqual(
+      Buffer.from(calibrationBlock.data, "base64").length,
+      blockSize
+    )
+    // No label of its own — the page labels it in the app’s language
+    assert.deepStrictEqual(calibrationBlock.metadata, {})
+  })
+
   test("round-trips block message", () => {
     const plaintext = encodeBlockMessage("secret message")
     const decoded = decodeBlockMessage(plaintext)
@@ -199,6 +219,7 @@ suite("block", () => {
     const masterKey = Buffer.alloc(32, 5).toString("base64")
     const bound = encodeBlockContent("bound secret", masterKey)
     assert.deepStrictEqual(decodeBlockContent(bound), {
+      archiveOnly: false,
       masterKey: masterKey,
       secret: "bound secret",
     })
@@ -207,9 +228,86 @@ suite("block", () => {
     const plain = encodeBlockContent("plain secret")
     assert.strictEqual(plain, "plain secret")
     assert.deepStrictEqual(decodeBlockContent(plain), {
+      archiveOnly: false,
       masterKey: null,
       secret: "plain secret",
     })
+  })
+
+  test("encodes empty secret with master key as archive-only", () => {
+    const masterKey = Buffer.alloc(32, 5).toString("base64")
+    const archiveOnly = encodeBlockContent("", masterKey)
+    // The stand-in and the declaration are both frozen — builds that
+    // predate the declaration show the stand-in as the secret
+    assert.strictEqual(
+      archiveOnly,
+      JSON.stringify(
+        {
+          secret: "No secret — archive only",
+          masterKey: masterKey,
+          archiveOnly: true,
+        },
+        null,
+        2
+      )
+    )
+    assert.deepStrictEqual(decodeBlockContent(archiveOnly), {
+      archiveOnly: true,
+      masterKey: masterKey,
+      secret: archiveOnlySecret,
+    })
+    // Without a master key an empty secret stays empty — nothing to be
+    // archive-only for
+    assert.strictEqual(encodeBlockContent(""), "")
+  })
+
+  test("decodes archive-only declaration only alongside master key", () => {
+    const masterKey = Buffer.alloc(32, 5).toString("base64")
+    // The stand-in typed as a secret is a secret like any other
+    assert.deepStrictEqual(
+      decodeBlockContent(encodeBlockContent(archiveOnlySecret, masterKey)),
+      {
+        archiveOnly: false,
+        masterKey: masterKey,
+        secret: archiveOnlySecret,
+      }
+    )
+    // Nor does the declaration hide a secret it is set over
+    assert.deepStrictEqual(
+      decodeBlockContent(
+        JSON.stringify({
+          secret: "text",
+          masterKey: masterKey,
+          archiveOnly: true,
+        })
+      ),
+      { archiveOnly: false, masterKey: masterKey, secret: "text" }
+    )
+    // An empty secret under the declaration is archive-only too — what
+    // a build that drops the stand-in would write
+    assert.deepStrictEqual(
+      decodeBlockContent(
+        JSON.stringify({ secret: "", masterKey: masterKey, archiveOnly: true })
+      ),
+      { archiveOnly: true, masterKey: masterKey, secret: "" }
+    )
+    // The declaration means nothing without a master key, or unless true
+    assert.strictEqual(
+      decodeBlockContent(
+        JSON.stringify({ secret: archiveOnlySecret, archiveOnly: true })
+      ).archiveOnly,
+      false
+    )
+    assert.strictEqual(
+      decodeBlockContent(
+        JSON.stringify({
+          secret: archiveOnlySecret,
+          masterKey: masterKey,
+          archiveOnly: "true",
+        })
+      ).archiveOnly,
+      false
+    )
   })
 
   test("decodes JSON-shaped secrets as themselves", () => {
@@ -217,8 +315,45 @@ suite("block", () => {
     // secret itself — never partially unwrapped
     const jsonSecret = '{"note":"not block content"}'
     assert.deepStrictEqual(decodeBlockContent(jsonSecret), {
+      archiveOnly: false,
       masterKey: null,
       secret: jsonSecret,
     })
+    // Nor is one with a field named like the content’s — the encoder
+    // never writes a secret without a master key, so this is a secret
+    // someone typed (an API key pair, say)
+    for (const typedSecret of [
+      '{"key":"AKIA","secret":"abc"}',
+      '{"secret":"abc","masterKey":123}',
+      '{"secret":"abc","archiveOnly":true}',
+      // A master key is 32 bytes in canonical base64 — a field of that
+      // name holding anything else is part of a typed secret
+      '{"secret":"abc","masterKey":"xyz"}',
+      '{"secret":"abc","masterKey":""}',
+      `{"secret":"abc","masterKey":"${Buffer.alloc(31, 5).toString("base64")}"}`,
+      `{"secret":"abc","masterKey":"${Buffer.alloc(32, 5).toString("base64")} "}`,
+      '{"secret":{"nested":"abc"},"masterKey":"xyz"}',
+      // JSON that is no object at all
+      "123",
+      "null",
+      "[]",
+      '"abc"',
+    ]) {
+      assert.deepStrictEqual(decodeBlockContent(typedSecret), {
+        archiveOnly: false,
+        masterKey: null,
+        secret: typedSecret,
+      })
+    }
+  })
+
+  test("decodes empty secret bound to master key without declaration", () => {
+    // Not something the app writes, but not archive-only either — the
+    // declaration is what says so
+    const masterKey = Buffer.alloc(32, 5).toString("base64")
+    assert.deepStrictEqual(
+      decodeBlockContent(JSON.stringify({ secret: "", masterKey: masterKey })),
+      { archiveOnly: false, masterKey: masterKey, secret: "" }
+    )
   })
 })

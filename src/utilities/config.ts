@@ -5,7 +5,8 @@ import {
   minimumClipboardClearSeconds,
   nearestClipboardClearSeconds,
 } from "@/src/shared/clipboardClearSeconds"
-import type { PaperSize, PrintSetting } from "@/src/shared/types/print"
+import { PaperSize, PrintSetting } from "@/src/shared/types/print"
+import { SlotOption } from "@/src/shared/yubikeySlot"
 
 // width/height are the window’s *content* size (createWindow consumes them
 // with useContentSize: true); x/y are the outer window position.
@@ -20,7 +21,7 @@ export interface YubiKeySettings {
   // Last used HMAC-SHA1 challenge-response slot (never its secret),
   // preselected wherever the app offers YubiKey protection — the
   // command-line interface reads flags only
-  challengeResponseSlot?: "1" | "2"
+  challengeResponseSlot?: SlotOption
 }
 
 export interface Store {
@@ -156,7 +157,7 @@ export function set<Key extends keyof Store>(
 export function get(): Store
 export function get<Key extends keyof Store>(key?: Key): Store[Key]
 export function get<Key extends keyof Store>(key?: Key): Store | Store[Key] {
-  if (key) {
+  if (key !== undefined) {
     return config.get(key)
   } else {
     return config.store
@@ -165,4 +166,17 @@ export function get<Key extends keyof Store>(key?: Key): Store | Store[Key] {
 
 export function unset<Key extends keyof Store>(key: Key): void {
   return config.delete(key)
+}
+
+// Back to defaults: every key the schema knows is deleted, the ones
+// set in Settings and the ones remembered along the way (scanner
+// source, printer, YubiKey slot) alike. The window’s geometry stays —
+// it is not a choice made anywhere, and the window saves it again as
+// it closes (see src/windows.ts), so deleting it would not last
+export function reset(): void {
+  for (const key of Object.keys(schema) as (keyof Store)[]) {
+    if (key !== "windowGeometry") {
+      config.delete(key)
+    }
+  }
 }

@@ -243,4 +243,72 @@ suite("detachedArchive", () => {
       )
     )
   })
+
+  // The tests below use an archive far larger than a stream chunk, so
+  // extraction and the stages feeding it (HMAC, decipher) hand over many
+  // times — where a stall or a skipped byte would hide (the HMAC check
+  // fails the round trip if any byte skips it). Each carries a timeout,
+  // as the failure these guard against is a restore that never settles
+  const largeContent = randomBytes(4 * 1024 * 1024)
+
+  const createLargeArchive = async () => {
+    const fixture = await createFixture()
+    await writeFile(fixture.filePath, largeContent)
+    await createDetachedArchive(
+      [fixture.filePath],
+      fixture.archivePath,
+      fixture.key,
+      fixture.hmacKey,
+      blockContent
+    )
+    return fixture
+  }
+
+  test(
+    "round-trips archive spanning many chunks",
+    { timeout: 60000 },
+    async () => {
+      const fixture = await createLargeArchive()
+      const files = await restoreDetachedArchive(
+        fixture.archivePath,
+        fixture.outputDir,
+        fixture.key,
+        fixture.hmacKey,
+        blockContent
+      )
+      assert.strictEqual(files.length, 1)
+      const restoredPath = files[0]
+      assert.ok(restoredPath !== undefined)
+      assert.deepStrictEqual(
+        await readFile(join(fixture.outputDir, restoredPath)),
+        largeContent
+      )
+    }
+  )
+
+  test(
+    "fails to restore large archive tampered at its start",
+    { timeout: 60000 },
+    async () => {
+      // The flip lands in the first tar header, so extraction fails while
+      // nearly all of the archive is still to be read — and the failure
+      // reported is tar’s own (the header checksum no longer matches),
+      // not a stream torn down around it
+      const fixture = await createLargeArchive()
+      const file = await readFile(fixture.archivePath)
+      const offset = probeBlockLength + 12
+      file.writeUInt8(file.readUInt8(offset) ^ 1, offset)
+      await writeFile(fixture.archivePath, file)
+      await assert.rejects(
+        restoreDetachedArchive(
+          fixture.archivePath,
+          fixture.outputDir,
+          fixture.key,
+          fixture.hmacKey,
+          blockContent
+        ),
+        { tarCode: "TAR_ENTRY_INVALID" }
+      )
+    }
+  )
 })

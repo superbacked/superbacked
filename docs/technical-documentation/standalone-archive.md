@@ -17,7 +17,7 @@ Files that should stay bound to a block belong in a [detached archive](detached-
 ## Terminology
 
 - **Passphrase**: user-provided passphrase used to derive the encryption key.
-- **Standalone archive**: encrypted tar archive containing files and/or folders.
+- **Standalone archive**: encrypted tar archive containing files and/or folders — named “archive” in the app and the command-line interface (`create-archive` and `restore-archive`).
 
 Block and blockset carry the same meaning as in the [block](block.md) and [blockset](blockset.md) technical documentation.
 
@@ -38,8 +38,9 @@ A portable tar archive of the files and folders is encrypted using AES-256-GCM a
 - **Authenticated encryption** — a wrong passphrase, a wrong YubiKey or a tampered archive fails to restore
 - **Indistinguishability** — every byte of the file is ciphertext or random cryptographic metadata, indistinguishable from random data
 - **Portability** — the tar container omits system-specific metadata and preserves file names, sizes and permissions, so archives restore across platforms
+- **Self-containment** — a symbolic link is archived only when it points directly to a file or folder that is in the archive too. Files and folders holding any other link (one to an absolute path, one out of the archive, one to or through another link) are refused when they are dropped or chosen and again when the archive is created (see `findUnsupportedLink` in [src/utilities/core/archive.ts](../../src/utilities/core/archive.ts)). Archives created before this rule can hold such links, and fail to restore. A file archived under more than one name (a hard link) is stored once and restored under each of its names (see `createTarStream` in [src/utilities/core/archive.ts](../../src/utilities/core/archive.ts))
 
-Verification follows extraction: AES-256-GCM authenticates the whole stream, so restoration streams decrypted content to disk and the tag verdict lands only at end of stream. A tampered archive is always detected and reported, but its content has already been written — delete the output of a failed restore.
+Verification follows extraction: AES-256-GCM authenticates the whole stream, so restoration streams decrypted content to disk and the tag verdict lands only at end of stream. A tampered archive is always detected and reported, but its content has already been written — delete the output of a failed or interrupted restore.
 
 ## Key derivation
 
@@ -127,26 +128,28 @@ Restoration discovers the version and KDF profile by trial, newest profile first
 
 1. Each trial is one Argon2d stretch (and, with a YubiKey, one challenge-response) expanded into the probe and encryption keys
 2. A probe revealing the header restores at the declared version — an unsupported version reports that the archive requires a newer version of Superbacked, never a wrong passphrase
-3. No probe match means the headerless version 1 format, restored through the [legacy scheme](legacy/standalone-archive.md) with the legacy trial’s key — already in hand, so version 1 restoration costs no extra stretch
-4. Failing that, the passphrase is wrong or the archive corrupted — cryptographically indistinguishable outcomes
+3. An archive that fails after its probe matched is reported as failing verification, never as a wrong passphrase — the probe has proven the key by then (see `restoreStandaloneArchive` in [src/handlers/standaloneArchive.ts](../../src/handlers/standaloneArchive.ts))
+4. No probe match means the headerless version 1 format, restored through the [legacy scheme](legacy/standalone-archive.md) with the legacy trial’s key — already in hand, so version 1 restoration costs no extra stretch
+5. Failing that, the passphrase is wrong or the archive corrupted — cryptographically indistinguishable outcomes
 
 ## Creation workflow
 
-With the app on its home view:
+With the app on its start screen:
 
-1. Drag and drop files and/or folders.
-2. Click “Create standalone archive…”.
-3. Enter a filename and passphrase — and optionally enable “[Protect with YubiKey](#yubikey-second-factor)”.
-4. Click “Create”.
-5. Choose where to save the standalone archive.
-6. The app creates, encrypts and saves the standalone archive using the `.superbacked` extension.
+1. Drag and drop or choose files and/or folders.
+2. Click “Continue”.
+3. Click “Create archive…”.
+4. Enter a filename and passphrase — and optionally enable “[Protect with YubiKey](#yubikey-second-factor)”. A filename of 32 lowercase hexadecimal characters is rejected — that format is reserved for [detached archives](detached-archive.md#key-derivation).
+5. Click “Create”.
+6. Choose where to save the standalone archive — when an archive of the same name exists there, click “Replace” to replace it.
+7. The app creates, encrypts and saves the standalone archive using the `.superbacked` extension.
 
 ## Restoration workflow
 
-With the app on its home view — standalone archives are created and restored from the same screen:
+With the app on its start screen — standalone archives are created and restored from the same screen:
 
-1. Drag and drop the standalone archive.
+1. Drag and drop or choose the standalone archive — a file with a [detached archive](detached-archive.md#key-derivation) filename is rejected, as it is restored using a block or blockset.
 2. Enter the passphrase — enabling “Protected with YubiKey” for [YubiKey-protected](#yubikey-second-factor) archives.
 3. Click “Restore”.
 4. Choose where to save the standalone archive content.
-5. The app decrypts and saves the standalone archive content.
+5. The app decrypts and saves the standalone archive content — an archive that fails once its passphrase is proven is reported as “Archive failed verification — delete restored files if applicable”.

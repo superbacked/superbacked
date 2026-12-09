@@ -30,11 +30,11 @@ const shamirSharesBySender = new Map<number, Buffer[]>()
 
 const getShamirShares = (): Buffer[] => {
   const sender = getSenderWebContents()
-  if (!sender) {
+  if (sender === null) {
     throw new Error("Could not resolve sender")
   }
   let shamirShares = shamirSharesBySender.get(sender.id)
-  if (!shamirShares) {
+  if (shamirShares === undefined) {
     shamirShares = []
     shamirSharesBySender.set(sender.id, shamirShares)
     // Free share material when the window goes away — an abandoned restore
@@ -62,7 +62,7 @@ const duplicateShamirShare = (
 
 export const restoreReset = () => {
   const sender = getSenderWebContents()
-  if (sender) {
+  if (sender !== null) {
     shamirSharesBySender.delete(sender.id)
   }
 }
@@ -80,6 +80,10 @@ export type Result =
       yubikeyErrorCode?: YubiKeyErrorCode
     }
   | {
+      // Present when the block was created for its detached archive
+      // alone — the message is then a stand-in or empty, not a secret
+      // to show (see archiveOnlySecret in src/utilities/core/block.ts)
+      archiveOnly?: boolean
       // Present when the block content carries a master key — what the
       // renderer needs to prompt for the paired detached archive (see
       // src/handlers/detachedArchive.ts)
@@ -89,18 +93,19 @@ export type Result =
     }
 
 // Unwrap the block content into the secret and, when a master key is
-// present, the detached archive description — plain (non-JSON) messages
-// are the secret itself
+// present, the detached archive description — any other message is the
+// secret itself, JSON or not (see decodeBlockContent)
 const assembleSuccess = (
   blockContent: string,
   legacy: boolean
 ): Extract<Result, { success: true }> => {
-  const { secret } = decodeBlockContent(blockContent)
+  const { archiveOnly, secret } = decodeBlockContent(blockContent)
   const detachedArchive = describeDetachedArchive(blockContent, legacy)
   if (detachedArchive === null) {
     return { message: secret, success: true }
   }
   return {
+    archiveOnly: archiveOnly === true ? true : undefined,
     detachedArchive: detachedArchive,
     message: secret,
     success: true,

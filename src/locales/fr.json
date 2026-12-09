@@ -8,7 +8,6 @@
     },
     "file": {
       "file": "Fichier",
-      "home": "Accueil",
       "create": "Créer",
       "restore": "Restaurer",
       "duplicate": "Dupliquer",
@@ -35,12 +34,16 @@
     "view": {
       "view": "Affichage",
       "chooseLanguage": "Choisir la langue de l’application",
-      "showSelectionAsQrCode": "Afficher la sélection en tant que code QR",
+      "enableConcealedSecrets": "Activer les secrets dissimulés",
+      "disableConcealedSecrets": "Désactiver les secrets dissimulés",
       "reload": "Actualiser",
       "toggleDeveloperTools": "Activer/désactiver les outils de développement"
     }
   },
   "block": {
+    "sample": "Spécimen",
+    "calibrationBlock": "Bloc d’étalonnage",
+    "measureBetweenTheseTwoCutMarks": "Mesurez entre ces deux repères de coupe",
     "importantDocumentDoNotDiscard": "Document important, ne pas jeter"
   },
   "components": {
@@ -57,18 +60,27 @@
       "saved": "Enregistré",
       "disableBlockBrandingDescription": "Les blocs sont rendus sans la mention “{{notice}}”, sans superbacked.com/recover et sans le logo Superbacked.",
       "paranoidMode": "Activer le mode paranoïaque",
-      "paranoidModeDescription": "La restauration nécessite le mode paranoïaque, au moins 1 Go de mémoire libre et plusieurs secondes par tentative."
+      "paranoidModeDescription": "La restauration nécessite le mode paranoïaque, au moins 1 Go de mémoire libre et plusieurs secondes par tentative.",
+      "resetSettings": "Réinitialiser les réglages",
+      "resetSettingsDescription": "Tous les réglages reviennent aux valeurs par défaut, y compris les réglages d’impression, la source du scanner et le slot YubiKey.",
+      "reset": "Réinitialiser",
+      "settingsReset": "Réglages réinitialisés"
     },
-    "addSecretDisclaimerModal": {
-      "add": "Ajouter",
-      "addSecret": "Ajouter un secret",
-      "description": "Les secrets additionnels utilisent des phrases de passe distinctes et sont dissimulés dans l’espace de bloc inutilisé."
+    "concealedSecrets": {
+      "enableConcealedSecrets": "Activer les secrets dissimulés",
+      "enableConcealedSecretsDescription": "Les secrets dissimulés utilisent des phrases de passe distinctes et sont cachés dans l’espace de bloc inutilisé.",
+      "enable": "Activer",
+      "disableConcealedSecrets": "Désactiver les secrets dissimulés",
+      "disableConcealedSecretsDescription": "Les secrets dissimulés seront perdus.",
+      "disable": "Désactiver"
     },
-    "createStandaloneArchiveModal": {
-      "createStandaloneArchive": "Créer une archive autonome",
+    "createArchiveModal": {
+      "createArchive": "Créer une archive",
       "filename": "Nom de fichier",
       "typeFilename": "Taper le nom de fichier…",
-      "createArchive": "Créer",
+      "filenameRequired": "Nom de fichier requis",
+      "filenameReserved": "Nom de fichier réservé aux archives liées aux blocs ou aux ensembles de blocs",
+      "create": "Créer",
       "restoringRequiresYubiKey": "La restauration de l’archive nécessite une YubiKey provisionnée avec le même secret défi-réponse"
     },
     "createDisclaimerModal": {
@@ -77,40 +89,52 @@
       "createBlockset": "Créer un ensemble de blocs",
       "singleBlockDescription_one": "Le bloc et la phrase de passe sont requis pour restaurer le secret",
       "singleBlockDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets",
-      "singleBlockWithOneDetachedArchiveDescription_one": "Le bloc et la phrase de passe sont requis pour restaurer le secret et l’archive détachée",
-      "singleBlockWithOneDetachedArchiveDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et l’archive détachée",
-      "singleBlockWithMultipleDetachedArchivesDescription_one": "Le bloc et la phrase de passe sont requis pour restaurer le secret et les archives détachées",
-      "singleBlockWithMultipleDetachedArchivesDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et les archives détachées",
+      "singleBlockWithOneArchiveDescription_one": "Le bloc et la phrase de passe sont requis pour restaurer le secret et l’archive",
+      "singleBlockWithOneArchiveDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et l’archive",
+      "singleBlockWithMultipleArchivesDescription_one": "Le bloc et la phrase de passe sont requis pour restaurer le secret et les archives",
+      "singleBlockWithMultipleArchivesDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et les archives",
       "2of3Description_one": "2 des 3 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret",
       "2of3Description_other": "2 des 3 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets",
-      "2of3WithOneDetachedArchiveDescription_one": "2 des 3 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et l’archive détachée",
-      "2of3WithOneDetachedArchiveDescription_other": "2 des 3 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et l’archive détachée",
-      "2of3WithMultipleDetachedArchivesDescription_one": "2 des 3 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et les archives détachées",
-      "2of3WithMultipleDetachedArchivesDescription_other": "2 des 3 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et les archives détachées",
+      "2of3WithOneArchiveDescription_one": "2 des 3 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et l’archive",
+      "2of3WithOneArchiveDescription_other": "2 des 3 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et l’archive",
+      "2of3WithMultipleArchivesDescription_one": "2 des 3 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et les archives",
+      "2of3WithMultipleArchivesDescription_other": "2 des 3 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et les archives",
       "3of5Description_one": "3 des 5 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret",
       "3of5Description_other": "3 des 5 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets",
-      "3of5WithOneDetachedArchiveDescription_one": "3 des 5 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et l’archive détachée",
-      "3of5WithOneDetachedArchiveDescription_other": "3 des 5 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et l’archive détachée",
-      "3of5WithMultipleDetachedArchivesDescription_one": "3 des 5 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et les archives détachées",
-      "3of5WithMultipleDetachedArchivesDescription_other": "3 des 5 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et les archives détachées",
+      "3of5WithOneArchiveDescription_one": "3 des 5 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et l’archive",
+      "3of5WithOneArchiveDescription_other": "3 des 5 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et l’archive",
+      "3of5WithMultipleArchivesDescription_one": "3 des 5 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et les archives",
+      "3of5WithMultipleArchivesDescription_other": "3 des 5 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et les archives",
       "4of7Description_one": "4 des 7 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret",
       "4of7Description_other": "4 des 7 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets",
-      "4of7WithOneDetachedArchiveDescription_one": "4 des 7 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et l’archive détachée",
-      "4of7WithOneDetachedArchiveDescription_other": "4 des 7 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et l’archive détachée",
-      "4of7WithMultipleDetachedArchivesDescription_one": "4 des 7 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et les archives détachées",
-      "4of7WithMultipleDetachedArchivesDescription_other": "4 des 7 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et les archives détachées",
+      "4of7WithOneArchiveDescription_one": "4 des 7 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et l’archive",
+      "4of7WithOneArchiveDescription_other": "4 des 7 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et l’archive",
+      "4of7WithMultipleArchivesDescription_one": "4 des 7 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret et les archives",
+      "4of7WithMultipleArchivesDescription_other": "4 des 7 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les secrets et les archives",
       "singleBlockWithYubiKeyDescription_one": "Le bloc, la phrase de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer le secret",
       "singleBlockWithYubiKeyDescription_other": "Le bloc, les phrases de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer les secrets",
-      "singleBlockWithOneDetachedArchiveAndYubiKeyDescription_one": "Le bloc, la phrase de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer le secret et l’archive détachée",
-      "singleBlockWithOneDetachedArchiveAndYubiKeyDescription_other": "Le bloc, les phrases de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer les secrets et l’archive détachée",
-      "singleBlockWithMultipleDetachedArchivesAndYubiKeyDescription_one": "Le bloc, la phrase de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer le secret et les archives détachées",
-      "singleBlockWithMultipleDetachedArchivesAndYubiKeyDescription_other": "Le bloc, les phrases de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer les secrets et les archives détachées",
+      "singleBlockWithOneArchiveAndYubiKeyDescription_one": "Le bloc, la phrase de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer le secret et l’archive",
+      "singleBlockWithOneArchiveAndYubiKeyDescription_other": "Le bloc, les phrases de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer les secrets et l’archive",
+      "singleBlockWithMultipleArchivesAndYubiKeyDescription_one": "Le bloc, la phrase de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer le secret et les archives",
+      "singleBlockWithMultipleArchivesAndYubiKeyDescription_other": "Le bloc, les phrases de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer les secrets et les archives",
       "singleBlockWithSomeYubiKeyDescription_one": "Le bloc et les phrases de passe sont requis pour restaurer les secrets — la restauration du secret {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
       "singleBlockWithSomeYubiKeyDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets — la restauration des secrets {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
-      "singleBlockWithOneDetachedArchiveAndSomeYubiKeyDescription_one": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et l’archive détachée — la restauration du secret {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
-      "singleBlockWithOneDetachedArchiveAndSomeYubiKeyDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et l’archive détachée — la restauration des secrets {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
-      "singleBlockWithMultipleDetachedArchivesAndSomeYubiKeyDescription_one": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et les archives détachées — la restauration du secret {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
-      "singleBlockWithMultipleDetachedArchivesAndSomeYubiKeyDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et les archives détachées — la restauration des secrets {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse"
+      "singleBlockWithOneArchiveAndSomeYubiKeyDescription_one": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et l’archive — la restauration du secret {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
+      "singleBlockWithOneArchiveAndSomeYubiKeyDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et l’archive — la restauration des secrets {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
+      "singleBlockWithMultipleArchivesAndSomeYubiKeyDescription_one": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et les archives — la restauration du secret {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
+      "singleBlockWithMultipleArchivesAndSomeYubiKeyDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les secrets et les archives — la restauration des secrets {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
+      "singleBlockArchiveOnlyDescription_one": "Le bloc et la phrase de passe sont requis pour restaurer l’archive",
+      "singleBlockArchiveOnlyDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les archives",
+      "2of3ArchiveOnlyDescription_one": "2 des 3 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer l’archive",
+      "2of3ArchiveOnlyDescription_other": "2 des 3 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les archives",
+      "3of5ArchiveOnlyDescription_one": "3 des 5 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer l’archive",
+      "3of5ArchiveOnlyDescription_other": "3 des 5 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les archives",
+      "4of7ArchiveOnlyDescription_one": "4 des 7 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer l’archive",
+      "4of7ArchiveOnlyDescription_other": "4 des 7 blocs de l’ensemble de blocs et les phrases de passe sont requis pour restaurer les archives",
+      "singleBlockArchiveOnlyWithYubiKeyDescription_one": "Le bloc, la phrase de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer l’archive",
+      "singleBlockArchiveOnlyWithYubiKeyDescription_other": "Le bloc, les phrases de passe et une YubiKey provisionnée avec le même secret défi-réponse sont requis pour restaurer les archives",
+      "singleBlockArchiveOnlyWithSomeYubiKeyDescription_one": "Le bloc et les phrases de passe sont requis pour restaurer les archives — la restauration de l’archive {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse",
+      "singleBlockArchiveOnlyWithSomeYubiKeyDescription_other": "Le bloc et les phrases de passe sont requis pour restaurer les archives — la restauration des archives {{positions}} sur {{totalCount}} nécessite également une YubiKey provisionnée avec le même secret défi-réponse"
     },
     "disclaimer": {
       "superbackedOsRecommendation": "Pour les secrets à enjeux élevés, utiliser <anchor><bold>Superbacked OS</bold></anchor> — un système d’exploitation durci qui fonctionne hors ligne et ne persiste rien sur le disque.",
@@ -121,36 +145,40 @@
     "errorModal": {
       "headsUp": "Attention"
     },
-    "featureDescriptionModal": {
-      "learnMore": "En savoir plus",
-      "detachedArchiveBlockDescription": "Les archives détachées chiffrent les fichiers et dossiers à l’aide de clés maîtresses intégrées dans les blocs et sont restaurées à l’aide de blocs, de phrases de passe et optionnellement d’une YubiKey.",
-      "detachedArchiveBlocksetDescription": "Les archives détachées chiffrent les fichiers et dossiers à l’aide de clés maîtresses intégrées dans les ensembles de blocs et sont restaurées à l’aide d’un seuil de blocs et de phrases de passe.",
-      "standaloneArchiveDescription": "Les archives autonomes chiffrent les fichiers et dossiers à l’aide de phrases de passe et optionnellement d’une YubiKey et sont restaurées sans blocs."
+    "fileList": {
+      "removeFile": "Retirer le fichier"
     },
     "fileManager": {
-      "addToBlock": "Ajouter au bloc",
-      "addToBlockset": "Ajouter à l’ensemble de blocs",
-      "addFiles": "Ajouter des fichiers",
-      "createStandaloneArchive": "Créer une archive autonome…",
-      "addToStandaloneArchive": "Ajouter à une archive autonome",
-      "showFiles_one": "Afficher le fichier",
-      "showFiles_other": "Afficher les fichiers",
-      "dragAndDropFiles": "Glisser-déposer les fichiers",
+      "createArchive": "Créer une archive…",
+      "addToArchive": "Ajouter à une archive",
+      "showFilesAndFolders": "Afficher les fichiers et les dossiers",
+      "dropOrChooseFilesOrFolders": "Déposer ou <choose>choisir</choose> des <file>fichiers</file> ou des <folder>dossiers</folder>",
+      "discardArchive": "Abandonner l’archive",
+      "discardArchiveDescription": "L’archive n’a pas été créée.",
       "couldNotHandleDroppedFiles": "Impossible de traiter les fichiers déposés",
-      "couldNotCreateStandaloneArchive": "Impossible de créer l’archive autonome",
-      "couldNotRestoreStandaloneArchive": "Impossible de restaurer l’archive autonome",
-      "archiveRequiresNewerVersion": "L’archive nécessite une version plus récente de Superbacked",
+      "replaceArchive": "Remplacer l’archive",
+      "replaceArchiveDescription": "{{name}} existe déjà dans ce dossier.",
+      "replace": "Remplacer",
+      "couldNotCreateArchive": "Impossible de créer l’archive",
+      "couldNotRestoreArchive": "Impossible de restaurer l’archive",
+      "restoringArchiveRequiresNewerVersion": "La restauration de l’archive nécessite une version plus récente de Superbacked",
       "wrongPassphraseOrCorruptedArchive": "Phrase de passe erronée ou archive corrompue",
       "wrongPassphraseYubiKeyOrCorruptedArchive": "Phrase de passe erronée, mauvaise YubiKey ou mauvais slot, ou archive corrompue",
-      "standaloneArchiveCreated": "Archive autonome créée",
-      "standaloneArchiveRestored": "Archive autonome restaurée"
+      "archiveFailedVerification": "La vérification de l’archive a échoué — supprimez les fichiers restaurés, le cas échéant",
+      "archiveBoundToBlockOrBlockset": "L’archive est liée à un bloc ou à un ensemble de blocs",
+      "linkDoesNotPointToFileOrFolderInArchive": "Le lien {{path}} ne pointe pas directement vers un fichier ou un dossier de l’archive",
+      "archiveCreated": "Archive créée",
+      "archiveRestored": "Archive restaurée",
+      "createArchiveDescription": "Les archives chiffrent les fichiers et dossiers et sont restaurées à l’aide de phrases de passe et optionnellement d’une YubiKey.",
+      "continue": "Continuer"
     },
-    "navigationMenu": {
-      "menu": "Menu"
+    "menuEvents": {
+      "discard": "Abandonner"
     },
     "passphraseInputWithStrength": {
       "passphraseStrength": "Force de la phrase de passe",
       "estimatedAttackTime": "Temps estimé d’attaque",
+      "generatePassphrase": "Générer une phrase de passe",
       "entropy": "{{bits, number}} bits",
       "entropyEstimate": "~{{bits, number}} bits",
       "attackTimeScenarioMillion": "<bold>{{slow}}</bold> avec un budget d’attaque d’un million de dollars",
@@ -183,20 +211,26 @@
       "unlockBlock": "Déverrouiller le bloc",
       "unlock": "Déverrouiller"
     },
-    "restoreStandaloneArchiveModal": {
-      "restoreStandaloneArchive": "Restaurer une archive autonome",
+    "qrCodeModal": {
+      "close": "<action>Fermer</action>"
+    },
+    "restoreArchiveModal": {
+      "restoreArchive": "Restaurer une archive",
       "restore": "Restaurer",
       "yubiKeyProtected": "Protégée avec une YubiKey"
     },
     "scanner": {
       "loading": "Chargement",
-      "useCameraOrScreenRecording": "Utiliser la caméra ou l’enregistrement de l’écran",
+      "scanUsingCamera": "Scanner avec la caméra",
+      "scanUsingScreenRecording": "Scanner avec l’enregistrement de l’écran",
       "pleaseAllowCameraAccess": "Veuillez autoriser l’accès à la caméra",
       "pleaseConnectCamera": "Veuillez connecter la caméra",
       "cameraDoesNotMeetMinimumRequirementOf720p": "La caméra ne répond pas à l’exigence minimale de 720p",
       "pleaseAllowScreenRecording": "Veuillez autoriser l’enregistrement de l’écran",
       "couldNotRunScanner": "Impossible d’exécuter le scanner",
       "couldNotHandleFile": "Impossible de traiter le fichier",
+      "fileNotABlock": "Le fichier n’est pas un bloc",
+      "dropOneFileAtATime": "Déposez un fichier à la fois",
       "device": "Appareil",
       "selectDevice": "Sélectionner l’appareil",
       "source": "Source",
@@ -218,27 +252,31 @@
       "found_one": "trouvé",
       "found_other": "trouvés"
     },
+    "startScreenButton": {
+      "startScreen": "Écran de démarrage"
+    },
     "weakPassphraseDisclaimerModal": {
       "weakPassphrase": "Phrase de passe faible",
-      "weakPassphraseWarning": "Une phrase de passe faible est plus vulnérable aux attaques par force brute — n’utilisez pas cette phrase de passe pour protéger un secret à enjeux élevés.",
+      "easyToBruteForceWarning": "Cette phrase de passe est très vulnérable aux attaques par force brute — ne l’utilisez pas pour protéger un secret à enjeux élevés.",
+      "easierToBruteForceWarning": "Cette phrase de passe est plus vulnérable aux attaques par force brute — ne l’utilisez pas pour protéger un secret à enjeux élevés.",
       "useWeakPassphrase": "Utiliser une phrase de passe faible",
-      "edit": "Modifier"
+      "change": "Modifier"
     }
   },
   "handlers": {
     "createStandaloneArchive": {
-      "chooseWhereToCreateStandaloneArchive_one": "Choisir où créer l’archive autonome",
-      "chooseWhereToCreateStandaloneArchive_other": "Choisir où créer les archives autonomes"
+      "chooseWhereToCreateStandaloneArchive_one": "Choisir où créer l’archive",
+      "chooseWhereToCreateStandaloneArchive_other": "Choisir où créer les archives"
     },
     "restoreStandaloneArchive": {
-      "chooseWhereToRestoreStandaloneArchive": "Choisir où restaurer l’archive autonome"
+      "chooseWhereToRestoreStandaloneArchive": "Choisir où restaurer l’archive"
     },
     "createDetachedArchive": {
-      "chooseWhereToCreateDetachedArchive_one": "Choisir où créer l’archive détachée",
-      "chooseWhereToCreateDetachedArchive_other": "Choisir où créer les archives détachées"
+      "chooseWhereToCreateDetachedArchive_one": "Choisir où créer l’archive",
+      "chooseWhereToCreateDetachedArchive_other": "Choisir où créer les archives"
     },
     "restoreDetachedArchive": {
-      "chooseWhereToRestoreDetachedArchive": "Choisir où restaurer l’archive détachée"
+      "chooseWhereToRestoreDetachedArchive": "Choisir où restaurer l’archive"
     },
     "save": {
       "chooseWhereToSaveBlock": "Choisir où enregistrer le bloc",
@@ -248,12 +286,17 @@
   "common": {
     "back": "Retour",
     "cancel": "Annuler",
+    "choose": "Choisir",
+    "close": "Fermer",
     "copiedToClipboard_one": "Copié dans le presse-papiers, effacement dans {{count}} seconde…",
     "copiedToClipboard_other": "Copié dans le presse-papiers, effacement dans {{count}} secondes…",
     "copy": "Copier",
     "done": "Terminer",
     "next": "Suivant",
     "show": "Afficher",
+    "stop": "Arrêter",
+    "stopRestore": "Arrêter la restauration",
+    "stopRestoreDescription": "L’archive n’a pas été entièrement restaurée — les fichiers restaurés jusqu’ici ne seront pas supprimés.",
     "passphrase": "Phrase de passe",
     "passphraseRequired": "Phrase de passe requise",
     "passphraseTooWeak": "Phrase de passe trop faible",
@@ -265,7 +308,7 @@
     "protectedWithYubiKey": "Protégé avec une YubiKey",
     "couldNotCommunicateWithYubiKey": "Impossible de communiquer avec la YubiKey",
     "noYubiKeyDetected": "Aucune YubiKey détectée",
-    "multipleYubiKeysDetected": "Plusieurs YubiKey détectées — n’en garder qu’une seule connectée",
+    "multipleYubiKeysDetected": "Plusieurs YubiKey détectées — n’en gardez qu’une seule connectée",
     "yubiKeyConfigurationLocked": "Configuration YubiKey protégée par un code de verrouillage",
     "yubiKeyOtpInterfaceDisabled": "YubiKey détectée mais interface OTP désactivée",
     "yubiKeyOtpNotSupported": "YubiKey non compatible avec le défi-réponse OTP (séries Bio et Security Key)",
@@ -277,11 +320,15 @@
   "routes": {
     "create": {
       "secret": "Secret",
+      "secretNumbered": "Secret {{number}}",
       "typeSecret": "Taper le secret…",
+      "typeSecretOptional": "Taper le secret (facultatif)…",
       "secretRequired": "Secret requis",
       "secretTooLong": "Secret trop long",
-      "detachedArchive": "Archive détachée",
-      "dragAndDropFileToProvisionDetachedArchive": "Glisser-déposer un fichier pour provisionner une archive détachée",
+      "blockProtectedArchive": "Archive protégée par un bloc",
+      "blocksetProtectedArchive": "Archive protégée par un ensemble de blocs",
+      "dropOrChooseFileOrFolderToCreateAndBindArchiveToBlock": "Déposer ou <choose>choisir</choose> un <file>fichier</file> ou un <folder>dossier</folder> pour créer et lier une archive au bloc",
+      "dropOrChooseFileOrFolderToCreateAndBindArchiveToBlockset": "Déposer ou <choose>choisir</choose> un <file>fichier</file> ou un <folder>dossier</folder> pour créer et lier une archive à l’ensemble de blocs",
       "passphraseUsed": "Phrase de passe utilisée",
       "passphraseTooSimilar": "Phrase de passe trop similaire",
       "label": "Étiquette (facultatif)",
@@ -290,6 +337,12 @@
       "backupType": "Type de sauvegarde",
       "selectBackupType": "Sélectionner le type de sauvegarde…",
       "backupTypeRequired": "Type de sauvegarde requis",
+      "discardBackup": "Abandonner la sauvegarde",
+      "discardBackupDescription": "La sauvegarde n’a pas été créée.",
+      "discardBlock": "Abandonner le bloc",
+      "discardBlockDescription": "Le bloc n’a pas été imprimé ni enregistré.",
+      "discardBlockset": "Abandonner l’ensemble de blocs",
+      "discardBlocksetDescription": "L’ensemble de blocs n’a pas été imprimé ni enregistré.",
       "singleBlock": "Bloc unique",
       "singleBlockDescription": "Le bloc et la phrase de passe sont requis pour restaurer le secret",
       "2of3": "Ensemble de blocs (seuil 2 sur 3)",
@@ -300,20 +353,27 @@
       "4of7Description": "4 des 7 blocs de l’ensemble de blocs et la phrase de passe sont requis pour restaurer le secret",
       "addSecret": "Ajouter un secret",
       "removeSecret": "Supprimer le secret",
-      "secretActions": "Actions sur les secrets",
       "createBlock": "Créer le bloc",
-      "createBlockAndDetachedArchive_one": "Créer le bloc et l’archive détachée",
-      "createBlockAndDetachedArchive_other": "Créer le bloc et les archives détachées",
+      "createBlockAndArchive_one": "Créer le bloc et l’archive",
+      "createBlockAndArchive_other": "Créer le bloc et les archives",
       "createBlockset": "Créer l’ensemble de blocs",
-      "createBlocksetAndDetachedArchive_one": "Créer l’ensemble de blocs et l’archive détachée",
-      "createBlocksetAndDetachedArchive_other": "Créer l’ensemble de blocs et les archives détachées",
-      "couldNotCreateDetachedArchive_one": "Impossible de créer l’archive détachée",
-      "couldNotCreateDetachedArchive_other": "Impossible de créer les archives détachées",
+      "createBlocksetAndArchive_one": "Créer l’ensemble de blocs et l’archive",
+      "createBlocksetAndArchive_other": "Créer l’ensemble de blocs et les archives",
+      "couldNotCreateArchive_one": "Impossible de créer l’archive",
+      "couldNotCreateArchive_other": "Impossible de créer les archives",
       "couldNotCreateBlock": "Impossible de créer le bloc",
       "couldNotCreateBlockset": "Impossible de créer l’ensemble de blocs",
-      "detachedArchiveCreated_one": "Archive détachée créée",
-      "detachedArchiveCreated_other": "Archives détachées créées",
+      "archiveCreated_one": "Archive créée",
+      "archiveCreated_other": "Archives créées",
+      "createArchive": "Créer une archive",
+      "createArchiveBlockDescription": "Les archives liées aux blocs chiffrent les fichiers et dossiers à l’aide de clés maîtresses intégrées dans les blocs et sont restaurées à l’aide de blocs, de phrases de passe et optionnellement d’une YubiKey.",
+      "createArchiveBlocksetDescription": "Les archives liées aux ensembles de blocs chiffrent les fichiers et dossiers à l’aide de clés maîtresses intégrées dans les ensembles de blocs et sont restaurées à l’aide d’un seuil de blocs et de phrases de passe.",
+      "continue": "Continuer",
+      "removeSecretDescription": "Le secret, la phrase de passe et les fichiers saisis pour ce secret seront perdus.",
+      "remove": "Supprimer",
       "print": "Imprimer",
+      "printBlock": "Imprimer le bloc",
+      "printBlockset": "Imprimer l’ensemble de blocs",
       "pleaseConnectPrinter": "Veuillez connecter l’imprimante",
       "printerCommunicationFailed": "Impossible de communiquer avec l’imprimante (elle sort peut-être de veille), veuillez réessayer",
       "printerDoesNotSupportPaperSize": "Cette imprimante ne prend pas en charge le format de papier sélectionné",
@@ -323,6 +383,8 @@
       "customScale": "Échelle personnalisée",
       "printingBlock": "Impression du bloc",
       "printingBlockset": "Impression de l’ensemble de blocs",
+      "printingCalibrationBlock": "Impression du bloc d’étalonnage",
+      "printingCancelled": "Impression annulée",
       "paper": "Papier",
       "paperLetter": "Letter (8,5 × 11 pouces)",
       "paperStatement": "Statement (5,5 × 8,5 pouces)",
@@ -330,8 +392,9 @@
       "scale": "Échelle",
       "determineScale": "Déterminer l’échelle",
       "width": "Largeur",
-      "determineScalePrint": "Insérez du papier {{paper}} ordinaire dans {{printer}} et appuyez sur Imprimer.",
-      "determineScaleMeasure": "Mesurez la largeur en millimètres entre les repères de coupe horizontaux, saisissez-la et appuyez sur Terminer.",
+      "determineScalePrint": "Insérez du papier {{paper}} ordinaire dans {{printer}}, appuyez sur Imprimer et attendez la fin de l’impression du bloc d’étalonnage.",
+      "determineScaleMeasure": "Mesurez la distance indiquée sur le bloc d’étalonnage en millimètres, saisissez-la et appuyez sur Déterminer.",
+      "determine": "Déterminer",
       "save": "Enregistrer",
       "blockSaved": "Bloc enregistré",
       "blocksetSaved": "Ensemble de blocs enregistré"
@@ -339,15 +402,12 @@
     "duplicate": {
       "couldNotDuplicateBlock": "Impossible de dupliquer le bloc"
     },
-    "home": {
-      "createDescription": "Sauvegarder un secret sous forme de bloc ou d’ensemble de blocs",
-      "restoreDescription": "Restaurer un secret à partir d’un bloc ou d’un ensemble de blocs",
-      "duplicateDescription": "Copier un bloc sans déchiffrer le secret",
-      "provisionYubiKeyDescription": "Programmer un secret défi-réponse sur une YubiKey",
-      "dragAndDropFileToCreateOrRestoreStandaloneArchive": "Glisser-déposer un fichier pour créer ou restaurer une archive autonome"
-    },
     "provisionYubiKey": {
       "challengeResponseSecretInvalid": "Le secret défi-réponse doit comporter 40 caractères hexadécimaux",
+      "generateSecret": "Générer un secret",
+      "discardSecret": "Abandonner le secret",
+      "discardSecretDescription": "Le secret défi-réponse n’a pas été provisionné.",
+      "discardProvisionedSecretDescription": "Le secret défi-réponse n’a pas été sauvegardé dans un bloc ni provisionné sur une autre YubiKey.",
       "couldNotProvisionYubiKey": "Impossible de provisionner la YubiKey",
       "enableOtpInterface": "Activer l’interface OTP",
       "enableOtpInterfaceDescription": "YubiKey détectée mais l’interface OTP est désactivée — l’activer redémarre la YubiKey",
@@ -368,34 +428,49 @@
       "continue": "Continuer"
     },
     "restore": {
+      "archiveFailedVerification": "La vérification de l’archive a échoué — supprimez les fichiers restaurés, le cas échéant",
+      "archiveRestored": "Archive restaurée",
       "bip32RootFingerprint": "Empreinte racine BIP32",
       "bip39Mnemonic": "Mnémonique BIP39",
       "bip39Passphrase": "Phrase de passe BIP39",
-      "bip85Mnemonic": "Mnémonique BIP85",
-      "blockRequiresNewerVersion": "Le bloc nécessite une version plus récente de Superbacked",
-      "couldNotRestoreDetachedArchive": "Impossible de restaurer l’archive détachée",
+      "chooseAndRestoreArchive": "Choisir et restaurer l’archive…",
+      "couldNotRestoreArchive": "Impossible de restaurer l’archive",
       "couldNotUnlockBlock": "Impossible de déverrouiller le bloc",
       "couldNotUnlockBlockYubiKey": "Impossible de déverrouiller le bloc — phrase de passe, YubiKey ou slot erroné",
       "deriveBip85Mnemonic": "Dériver la mnémonique BIP85",
-      "detachedArchiveRequiresNewerVersion": "L’archive détachée nécessite une version plus récente de Superbacked",
-      "detachedArchiveRestored": "Archive détachée restaurée",
-      "dragAndDropArchiveToRestore": "Glisser-déposer {{filename}} pour restaurer l’archive",
+      "deriveBip85MnemonicFrom": "Dériver la mnémonique BIP85 à partir de {{mnemonic}}",
+      "dropOrChooseArchiveToRestore": "Déposer ou <file>choisir</file> {{filename}} pour restaurer l’archive",
+      "fileNotAnArchive": "Le fichier n’est pas une archive",
+      "fileNotExpectedArchive": "Le fichier n’est pas l’archive attendue",
       "index": "Index",
       "notProvisionedOnYubiKey": "Non provisionné sur la YubiKey connectée",
       "provision": "Provisionner",
       "provisionedInSlot": "Provisionné dans le slot {{slot}}",
-      "restoringDetachedArchive": "Restauration de l’archive détachée",
-      "scanOrDragAndDropBlock": "Scanner ou glisser-déposer le bloc",
-      "scanOrDragAndDropNextBlock": "Scanner ou glisser-déposer le bloc suivant",
-      "scanOrDragAndDropBlockOrPressEscToCancel": "Scanner ou glisser-déposer le bloc ou appuyer sur Échap pour annuler",
-      "scanOrDragAndDropNextBlockOrPressEscToCancel": "Scanner ou glisser-déposer le bloc suivant ou appuyer sur Échap pour annuler",
+      "restoringArchive": "Restauration de l’archive",
+      "restoringArchiveRequiresNewerVersion": "La restauration de l’archive nécessite une version plus récente de Superbacked",
+      "restoringBlockRequiresNewerVersion": "La restauration du bloc nécessite une version plus récente de Superbacked",
+      "scanDropOrChooseBlock": "Scanner, déposer ou <file>choisir</file> le bloc",
+      "scanDropOrChooseNextBlock": "Scanner, déposer ou <file>choisir</file> le bloc suivant",
+      "scanBlockOrStopCamera": "Scanner le bloc ou <action>arrêter la caméra</action>",
+      "scanBlockOrStopScreenRecording": "Scanner le bloc ou <action>arrêter l’enregistrement de l’écran</action>",
+      "scanNextBlockOrStopCamera": "Scanner le bloc suivant ou <action>arrêter la caméra</action>",
+      "scanNextBlockOrStopScreenRecording": "Scanner le bloc suivant ou <action>arrêter l’enregistrement de l’écran</action>",
+      "blockAlreadyScanned": "Bloc déjà scanné",
+      "scanNextBlock": "Scanner le bloc suivant",
       "showAsQrCode": "Afficher en code QR",
       "showSecret": "Afficher le secret",
       "token": "Jeton",
-      "totp": "TOTP",
+      "totpUri": "URI TOTP",
       "verify": "Vérifier",
       "words": "Mots",
       "yubikeyChallengeResponseSecret": "Secret défi-réponse YubiKey"
+    },
+    "startScreen": {
+      "createDescription": "Sauvegarder un secret sous forme de bloc ou d’ensemble de blocs",
+      "restoreDescription": "Restaurer un secret à partir d’un bloc ou d’un ensemble de blocs",
+      "duplicateDescription": "Copier un bloc sans déchiffrer le secret",
+      "provisionYubiKeyDescription": "Programmer un secret défi-réponse sur une YubiKey",
+      "dropOrChooseFileOrFolderToCreateOrRestoreArchive": "Déposer ou <choose>choisir</choose> un <file>fichier</file> ou un <folder>dossier</folder> pour créer ou restaurer une archive"
     }
   }
 }

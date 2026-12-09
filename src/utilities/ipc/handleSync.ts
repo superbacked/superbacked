@@ -1,7 +1,7 @@
 import { IpcMainEvent, ipcMain } from "electron"
 
-import { validateSender } from "@/src/index"
 import { IpcSyncHandlers } from "@/src/registerHandlers"
+import { validateSender } from "@/src/windows"
 
 // Extract channel names from IpcSyncHandlers
 type HandleSyncChannel = keyof IpcSyncHandlers
@@ -35,7 +35,12 @@ export function handleSync<Channel extends HandleSyncChannel>(
   handler: (...args: SyncHandlerParams<Channel>) => unknown
 ): void {
   ipcMain.on(channel as string, (event: IpcMainEvent, ...args: unknown[]) => {
-    if (event.senderFrame && validateSender(event.senderFrame) !== true) {
+    // A frame with no sender frame left is refused too (see
+    // src/utilities/ipc/handle.ts)
+    if (
+      event.senderFrame === null ||
+      validateSender(event.senderFrame) !== true
+    ) {
       throw new Error("Wrong sender")
     }
     event.returnValue = handler(...(args as SyncHandlerParams<Channel>))

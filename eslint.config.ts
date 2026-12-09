@@ -51,6 +51,56 @@ const eslintConfig = defineConfig([
       "prefer-const": "error",
       "no-var": "error",
 
+      // No module imports a function that removes files but
+      // src/utilities/archiveFiles.ts, which removes only an archive or
+      // an archive’s temporary file — a wrong path anywhere else can
+      // then not cost the user a file by that route. A guard against slips, not a boundary: it
+      // names the functions that remove, in the modules that have them,
+      // and cannot see a file replaced by a write or a rename, nor what
+      // a dependency does (tar, when restoring)
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            "fs",
+            "fs/promises",
+            "node:fs",
+            "node:fs/promises",
+            "fs-extra",
+          ].map((name) => {
+            return {
+              name: name,
+              importNames: [
+                "default",
+                "emptyDir",
+                "emptyDirSync",
+                "emptydir",
+                "emptydirSync",
+                "promises",
+                "remove",
+                "removeSync",
+                "rm",
+                "rmSync",
+                "rmdir",
+                "rmdirSync",
+                "unlink",
+                "unlinkSync",
+              ],
+              message:
+                "Remove files through src/utilities/archiveFiles.ts only.",
+            }
+          }),
+        },
+      ],
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "shell",
+          property: "trashItem",
+          message: "Remove files through src/utilities/archiveFiles.ts only.",
+        },
+      ],
+
       // Import organization
       "import/order": [
         "error",
@@ -76,6 +126,10 @@ const eslintConfig = defineConfig([
       // React best practices
       "react/jsx-no-bind": ["warn", { allowArrowFunctions: true }],
       "react/jsx-no-leaked-render": "warn",
+      // Props are sorted on each side of a spread, never across it — a
+      // prop after a spread overrides it, so moving one across would
+      // change what the component gets
+      "react/jsx-sort-props": ["error", { ignoreCase: true }],
       "react/no-array-index-key": "warn",
       "react/self-closing-comp": "error",
       "react/prop-types": "off", // Using TypeScript
@@ -131,6 +185,30 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-non-null-assertion": "warn",
       "@typescript-eslint/prefer-nullish-coalescing": "warn",
       "@typescript-eslint/prefer-optional-chain": "warn",
+      // One way to import, for types and values alike — the build drops
+      // an import whose names are only used as types, so `import type`
+      // protects nothing (see CLAUDE.md)
+      "@typescript-eslint/consistent-type-imports": [
+        "error",
+        { prefer: "no-type-imports" },
+      ],
+      // A condition says what it tests: a value that may be missing, a
+      // string or a number is compared with what it must not be, as a
+      // bare test also takes an empty string and zero for missing. A
+      // real boolean passes as it is — nothing enforces `=== true` on
+      // one, which stays a convention (see CLAUDE.md)
+      "@typescript-eslint/strict-boolean-expressions": [
+        "error",
+        {
+          allowAny: false,
+          allowNullableBoolean: false,
+          allowNullableNumber: false,
+          allowNullableObject: false,
+          allowNullableString: false,
+          allowNumber: false,
+          allowString: false,
+        },
+      ],
       "@typescript-eslint/no-floating-promises": [
         "error",
         {

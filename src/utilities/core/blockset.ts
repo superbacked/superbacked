@@ -48,7 +48,7 @@ export const decodeBlocksetShare = (message: Buffer): Buffer => {
   }
   if (version !== schemeVersion) {
     throw new UnsupportedVersionError(
-      "Blockset requires a newer version of Superbacked"
+      "Restoring blockset requires a newer version of Superbacked"
     )
   }
   return message.subarray(1)
@@ -113,7 +113,7 @@ export const encryptBlockset = async (
         passphrase: secret.passphrase,
       }
       const blockSecrets = shareSecretsByBlock[index]
-      if (blockSecrets) {
+      if (blockSecrets !== undefined) {
         blockSecrets.push(shareSecret)
       } else {
         shareSecretsByBlock[index] = [shareSecret]

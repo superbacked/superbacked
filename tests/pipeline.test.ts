@@ -348,6 +348,41 @@ suite("standaloneArchivePipeline", () => {
     assert.strictEqual(result.unsupportedVersion, true)
     assert.strictEqual(result.authenticationFailed, false)
   })
+
+  test("reports an archive that fails once its key is proven", async () => {
+    const fixture = await createFixture()
+    const created = await createStandaloneArchive(
+      [fixture.filePath],
+      fixture.archivePath,
+      passphrase,
+      false
+    )
+    assert.ok(created.success === true)
+    // Alter the authentication tag, the last bytes of the archive — the
+    // probe still matches, so the passphrase is proven and the failure
+    // must never read as a wrong one
+    const file = await readFile(fixture.archivePath)
+    file.writeUInt8(file.readUInt8(file.length - 1) ^ 1, file.length - 1)
+    await writeFile(fixture.archivePath, file)
+    const result = await restoreStandaloneArchive(
+      fixture.archivePath,
+      fixture.outputDir,
+      passphrase,
+      false
+    )
+    assert.ok(result.success === false)
+    assert.strictEqual(result.verificationFailed, true)
+    assert.strictEqual(result.authenticationFailed, false)
+    // An archive that cannot be read fails as the file system’s
+    const missing = await restoreStandaloneArchive(
+      join(fixture.outputDir, "missing.superbacked"),
+      fixture.outputDir,
+      passphrase,
+      false
+    )
+    assert.ok(missing.success === false)
+    assert.strictEqual(missing.verificationFailed, undefined)
+  })
 })
 
 suite("detachedArchivePipeline", () => {
@@ -403,6 +438,17 @@ suite("detachedArchivePipeline", () => {
     )
     assert.ok(altered.success === false)
     assert.strictEqual(altered.unsupportedVersion, undefined)
+    // It is the archive that failed, not reading or writing it — what
+    // was extracted is there and not to be trusted
+    assert.strictEqual(altered.verificationFailed, true)
+    // An archive that cannot be read fails as the file system’s
+    const missing = await restoreDetachedArchive(
+      join(outputDir, "missing.superbacked"),
+      outputDir,
+      blockContent
+    )
+    assert.ok(missing.success === false)
+    assert.strictEqual(missing.verificationFailed, undefined)
   })
 
   // The probe → legacy fallback is pinned against the real legacy

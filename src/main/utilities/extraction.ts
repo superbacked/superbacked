@@ -97,12 +97,12 @@ export const createExtractor = (options: ExtractorOptions) => {
       "|"
     )})){6})?(( (${wordlist.join("|")})){12})?(?![a-z])`
   )
-  return (secret: string, bip39MnemonicPresent = false): Result[] => {
+  return (secret: string): Result[] => {
     const results: Result[] = []
     // Extract valid BIP39 mnemonics
     let mnemonicWordExecArray: null | RegExpExecArray
     let lastWordIndex: number = -1
-    while ((mnemonicWordExecArray = mnemonicWordRegExp.exec(secret))) {
+    while ((mnemonicWordExecArray = mnemonicWordRegExp.exec(secret)) !== null) {
       const firstWord = mnemonicWordExecArray[0]
       const firstWordIndex = mnemonicWordExecArray.index
       if (lastWordIndex !== -1 && firstWordIndex < lastWordIndex) {
@@ -110,7 +110,7 @@ export const createExtractor = (options: ExtractorOptions) => {
       }
       const remainder = secret.substring(mnemonicWordRegExp.lastIndex)
       const mnemonicRemainderExecArray = mnemonicRemainderRegExp.exec(remainder)
-      if (mnemonicRemainderExecArray) {
+      if (mnemonicRemainderExecArray !== null) {
         const mnemonic = `${firstWord}${mnemonicRemainderExecArray[0]}`
         const valid = validateMnemonic(mnemonic)
         if (valid === true) {
@@ -129,22 +129,25 @@ export const createExtractor = (options: ExtractorOptions) => {
     }
     // Extract TOTP URIs
     let totpUriExecArray: null | RegExpExecArray
-    while ((totpUriExecArray = totpUriRegExp.exec(secret))) {
+    // A part of the URI that is absent or empty is left out
+    const decodePart = (part: undefined | string): undefined | string => {
+      return part !== undefined && part !== ""
+        ? decodeURIComponent(part)
+        : undefined
+    }
+    while ((totpUriExecArray = totpUriRegExp.exec(secret)) !== null) {
       const totpUriExecArraySecret = totpUriExecArray[5]
-      if (!totpUriExecArraySecret) {
+      if (
+        totpUriExecArraySecret === undefined ||
+        totpUriExecArraySecret === ""
+      ) {
         continue
       }
       const properties = {
-        label: totpUriExecArray[2]
-          ? decodeURIComponent(totpUriExecArray[2])
-          : undefined,
-        username: totpUriExecArray[4]
-          ? decodeURIComponent(totpUriExecArray[4])
-          : undefined,
+        label: decodePart(totpUriExecArray[2]),
+        username: decodePart(totpUriExecArray[4]),
         secret: totpUriExecArraySecret,
-        issuer: totpUriExecArray[6]
-          ? decodeURIComponent(totpUriExecArray[6])
-          : undefined,
+        issuer: decodePart(totpUriExecArray[6]),
         algorithm: totpUriExecArray[8] ?? "SHA1",
         digits: totpUriExecArray[10] ?? "6",
         period: totpUriExecArray[12] ?? "30",
@@ -165,7 +168,7 @@ export const createExtractor = (options: ExtractorOptions) => {
     let yubikeySecretExecArray: null | RegExpExecArray
     while (
       (yubikeySecretExecArray =
-        yubikeyChallengeResponseSecretRegExp.exec(secret))
+        yubikeyChallengeResponseSecretRegExp.exec(secret)) !== null
     ) {
       const run = yubikeySecretExecArray[0]
       const start = yubikeySecretExecArray.index
@@ -188,50 +191,52 @@ export const createExtractor = (options: ExtractorOptions) => {
         })
       }
     }
-    // Extract generated BIP39 passphrases — only when the secret holds a
-    // BIP39 mnemonic (usually on another line, hence the caller-supplied
-    // flag): a maximal run of password characters of exactly the
-    // generated length (the password generator’s contract, see
-    // src/utilities/crypto/password.ts) containing all four character
-    // classes. Maximality and the class rule keep prose and TOTP URI
-    // fragments out; overlap with an extracted mnemonic or URI
-    // disqualifies
-    if (bip39MnemonicPresent) {
-      let runStart = -1
-      for (let index = 0; index <= secret.length; index++) {
-        const character = secret[index]
-        if (character !== undefined && passwordCharacters.has(character)) {
-          if (runStart === -1) {
-            runStart = index
-          }
-          continue
+    // Extract generated BIP39 passphrases: a maximal run of password
+    // characters of exactly the generated length (the password
+    // generator’s contract, see src/utilities/crypto/password.ts)
+    // containing all four character classes. Recognized with or without
+    // a mnemonic beside it — a passphrase is often kept apart from the
+    // mnemonic it goes with, on a backup of its own. The shape is all
+    // there is to go by, so another password of that length and those
+    // classes reads as one too, unless it holds a character the
+    // generator never emits (the look-alikes it leaves out, see
+    // src/utilities/crypto/derivedPassword.ts). Maximality and the
+    // class rule keep prose and TOTP URI fragments out; overlap with an
+    // extracted mnemonic or URI disqualifies
+    let runStart = -1
+    for (let index = 0; index <= secret.length; index++) {
+      const character = secret[index]
+      if (character !== undefined && passwordCharacters.has(character)) {
+        if (runStart === -1) {
+          runStart = index
         }
-        if (runStart !== -1) {
-          const run = secret.substring(runStart, index)
-          const start = runStart
-          const compliant =
-            run.length === bip39PassphraseLength &&
-            characterClasses.every((characterClass) =>
-              [...run].some((runCharacter) =>
-                characterClass.includes(runCharacter)
-              )
+        continue
+      }
+      if (runStart !== -1) {
+        const run = secret.substring(runStart, index)
+        const start = runStart
+        const compliant =
+          run.length === bip39PassphraseLength &&
+          characterClasses.every((characterClass) =>
+            [...run].some((runCharacter) =>
+              characterClass.includes(runCharacter)
             )
-          const overlaps = results.some(
-            (result) => start < result.end && index > result.start
           )
-          if (compliant && overlaps === false) {
-            results.push({
-              string: run,
-              type: "bip39Passphrase",
-              start: start,
-              end: index,
-              properties: {
-                passphrase: run,
-              },
-            })
-          }
-          runStart = -1
+        const overlaps = results.some(
+          (result) => start < result.end && index > result.start
+        )
+        if (compliant && overlaps === false) {
+          results.push({
+            string: run,
+            type: "bip39Passphrase",
+            start: start,
+            end: index,
+            properties: {
+              passphrase: run,
+            },
+          })
         }
+        runStart = -1
       }
     }
     return results.sort((a, b) => (a.start > b.start ? 1 : -1))

@@ -8,7 +8,6 @@
     },
     "file": {
       "file": "File",
-      "home": "Home",
       "create": "Create",
       "restore": "Restore",
       "duplicate": "Duplicate",
@@ -35,12 +34,16 @@
     "view": {
       "view": "View",
       "chooseLanguage": "Choose app language",
-      "showSelectionAsQrCode": "Show selection as QR code",
+      "enableConcealedSecrets": "Enable concealed secrets",
+      "disableConcealedSecrets": "Disable concealed secrets",
       "reload": "Reload",
       "toggleDeveloperTools": "Toggle developer tools"
     }
   },
   "block": {
+    "sample": "Sample",
+    "calibrationBlock": "Calibration block",
+    "measureBetweenTheseTwoCutMarks": "Measure between these two cut marks",
     "importantDocumentDoNotDiscard": "Important document, do not discard"
   },
   "components": {
@@ -57,18 +60,27 @@
       "saved": "Saved",
       "disableBlockBrandingDescription": "Blocks are rendered without “{{notice}}” notice, superbacked.com/recover and Superbacked logo.",
       "paranoidMode": "Enable paranoid mode",
-      "paranoidModeDescription": "Restoring requires paranoid mode, at least 1 GiB of free memory and several seconds per attempt."
+      "paranoidModeDescription": "Restoring requires paranoid mode, at least 1 GiB of free memory and several seconds per attempt.",
+      "resetSettings": "Reset settings",
+      "resetSettingsDescription": "All settings return to defaults, including print settings, scanner source and YubiKey slot.",
+      "reset": "Reset",
+      "settingsReset": "Settings reset"
     },
-    "addSecretDisclaimerModal": {
-      "add": "Add",
-      "addSecret": "Add secret",
-      "description": "Additional secrets use separate passphrases and are concealed in unused block space."
+    "concealedSecrets": {
+      "enableConcealedSecrets": "Enable concealed secrets",
+      "enableConcealedSecretsDescription": "Concealed secrets use separate passphrases and are hidden in unused block space.",
+      "enable": "Enable",
+      "disableConcealedSecrets": "Disable concealed secrets",
+      "disableConcealedSecretsDescription": "Concealed secrets will be lost.",
+      "disable": "Disable"
     },
-    "createStandaloneArchiveModal": {
-      "createStandaloneArchive": "Create standalone archive",
+    "createArchiveModal": {
+      "createArchive": "Create archive",
       "filename": "Filename",
       "typeFilename": "Type filename…",
-      "createArchive": "Create",
+      "filenameRequired": "Filename required",
+      "filenameReserved": "Filename reserved for archives bound to blocks or blocksets",
+      "create": "Create",
       "restoringRequiresYubiKey": "Restoring archive requires YubiKey provisioned with the same challenge-response secret"
     },
     "createDisclaimerModal": {
@@ -77,40 +89,52 @@
       "createBlockset": "Create blockset",
       "singleBlockDescription_one": "Block and passphrase required to restore secret",
       "singleBlockDescription_other": "Block and passphrases required to restore secrets",
-      "singleBlockWithOneDetachedArchiveDescription_one": "Block and passphrase required to restore secret and detached archive",
-      "singleBlockWithOneDetachedArchiveDescription_other": "Block and passphrases required to restore secrets and detached archive",
-      "singleBlockWithMultipleDetachedArchivesDescription_one": "Block and passphrase required to restore secret and detached archives",
-      "singleBlockWithMultipleDetachedArchivesDescription_other": "Block and passphrases required to restore secrets and detached archives",
+      "singleBlockWithOneArchiveDescription_one": "Block and passphrase required to restore secret and archive",
+      "singleBlockWithOneArchiveDescription_other": "Block and passphrases required to restore secrets and archive",
+      "singleBlockWithMultipleArchivesDescription_one": "Block and passphrase required to restore secret and archives",
+      "singleBlockWithMultipleArchivesDescription_other": "Block and passphrases required to restore secrets and archives",
       "2of3Description_one": "2 of 3 blocks of blockset and passphrase required to restore secret",
       "2of3Description_other": "2 of 3 blocks of blockset and passphrases required to restore secrets",
-      "2of3WithOneDetachedArchiveDescription_one": "2 of 3 blocks of blockset and passphrase required to restore secret and detached archive",
-      "2of3WithOneDetachedArchiveDescription_other": "2 of 3 blocks of blockset and passphrases required to restore secrets and detached archive",
-      "2of3WithMultipleDetachedArchivesDescription_one": "2 of 3 blocks of blockset and passphrase required to restore secret and detached archives",
-      "2of3WithMultipleDetachedArchivesDescription_other": "2 of 3 blocks of blockset and passphrases required to restore secrets and detached archives",
+      "2of3WithOneArchiveDescription_one": "2 of 3 blocks of blockset and passphrase required to restore secret and archive",
+      "2of3WithOneArchiveDescription_other": "2 of 3 blocks of blockset and passphrases required to restore secrets and archive",
+      "2of3WithMultipleArchivesDescription_one": "2 of 3 blocks of blockset and passphrase required to restore secret and archives",
+      "2of3WithMultipleArchivesDescription_other": "2 of 3 blocks of blockset and passphrases required to restore secrets and archives",
       "3of5Description_one": "3 of 5 blocks of blockset and passphrase required to restore secret",
       "3of5Description_other": "3 of 5 blocks of blockset and passphrases required to restore secrets",
-      "3of5WithOneDetachedArchiveDescription_one": "3 of 5 blocks of blockset and passphrase required to restore secret and detached archive",
-      "3of5WithOneDetachedArchiveDescription_other": "3 of 5 blocks of blockset and passphrases required to restore secrets and detached archive",
-      "3of5WithMultipleDetachedArchivesDescription_one": "3 of 5 blocks of blockset and passphrase required to restore secret and detached archives",
-      "3of5WithMultipleDetachedArchivesDescription_other": "3 of 5 blocks of blockset and passphrases required to restore secrets and detached archives",
+      "3of5WithOneArchiveDescription_one": "3 of 5 blocks of blockset and passphrase required to restore secret and archive",
+      "3of5WithOneArchiveDescription_other": "3 of 5 blocks of blockset and passphrases required to restore secrets and archive",
+      "3of5WithMultipleArchivesDescription_one": "3 of 5 blocks of blockset and passphrase required to restore secret and archives",
+      "3of5WithMultipleArchivesDescription_other": "3 of 5 blocks of blockset and passphrases required to restore secrets and archives",
       "4of7Description_one": "4 of 7 blocks of blockset and passphrase required to restore secret",
       "4of7Description_other": "4 of 7 blocks of blockset and passphrases required to restore secrets",
-      "4of7WithOneDetachedArchiveDescription_one": "4 of 7 blocks of blockset and passphrase required to restore secret and detached archive",
-      "4of7WithOneDetachedArchiveDescription_other": "4 of 7 blocks of blockset and passphrases required to restore secrets and detached archive",
-      "4of7WithMultipleDetachedArchivesDescription_one": "4 of 7 blocks of blockset and passphrase required to restore secret and detached archives",
-      "4of7WithMultipleDetachedArchivesDescription_other": "4 of 7 blocks of blockset and passphrases required to restore secrets and detached archives",
+      "4of7WithOneArchiveDescription_one": "4 of 7 blocks of blockset and passphrase required to restore secret and archive",
+      "4of7WithOneArchiveDescription_other": "4 of 7 blocks of blockset and passphrases required to restore secrets and archive",
+      "4of7WithMultipleArchivesDescription_one": "4 of 7 blocks of blockset and passphrase required to restore secret and archives",
+      "4of7WithMultipleArchivesDescription_other": "4 of 7 blocks of blockset and passphrases required to restore secrets and archives",
       "singleBlockWithYubiKeyDescription_one": "Block, passphrase and YubiKey provisioned with the same challenge-response secret required to restore secret",
       "singleBlockWithYubiKeyDescription_other": "Block, passphrases and YubiKey provisioned with the same challenge-response secret required to restore secrets",
-      "singleBlockWithOneDetachedArchiveAndYubiKeyDescription_one": "Block, passphrase and YubiKey provisioned with the same challenge-response secret required to restore secret and detached archive",
-      "singleBlockWithOneDetachedArchiveAndYubiKeyDescription_other": "Block, passphrases and YubiKey provisioned with the same challenge-response secret required to restore secrets and detached archive",
-      "singleBlockWithMultipleDetachedArchivesAndYubiKeyDescription_one": "Block, passphrase and YubiKey provisioned with the same challenge-response secret required to restore secret and detached archives",
-      "singleBlockWithMultipleDetachedArchivesAndYubiKeyDescription_other": "Block, passphrases and YubiKey provisioned with the same challenge-response secret required to restore secrets and detached archives",
+      "singleBlockWithOneArchiveAndYubiKeyDescription_one": "Block, passphrase and YubiKey provisioned with the same challenge-response secret required to restore secret and archive",
+      "singleBlockWithOneArchiveAndYubiKeyDescription_other": "Block, passphrases and YubiKey provisioned with the same challenge-response secret required to restore secrets and archive",
+      "singleBlockWithMultipleArchivesAndYubiKeyDescription_one": "Block, passphrase and YubiKey provisioned with the same challenge-response secret required to restore secret and archives",
+      "singleBlockWithMultipleArchivesAndYubiKeyDescription_other": "Block, passphrases and YubiKey provisioned with the same challenge-response secret required to restore secrets and archives",
       "singleBlockWithSomeYubiKeyDescription_one": "Block and passphrases required to restore secrets — restoring secret {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
       "singleBlockWithSomeYubiKeyDescription_other": "Block and passphrases required to restore secrets — restoring secrets {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
-      "singleBlockWithOneDetachedArchiveAndSomeYubiKeyDescription_one": "Block and passphrases required to restore secrets and detached archive — restoring secret {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
-      "singleBlockWithOneDetachedArchiveAndSomeYubiKeyDescription_other": "Block and passphrases required to restore secrets and detached archive — restoring secrets {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
-      "singleBlockWithMultipleDetachedArchivesAndSomeYubiKeyDescription_one": "Block and passphrases required to restore secrets and detached archives — restoring secret {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
-      "singleBlockWithMultipleDetachedArchivesAndSomeYubiKeyDescription_other": "Block and passphrases required to restore secrets and detached archives — restoring secrets {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret"
+      "singleBlockWithOneArchiveAndSomeYubiKeyDescription_one": "Block and passphrases required to restore secrets and archive — restoring secret {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
+      "singleBlockWithOneArchiveAndSomeYubiKeyDescription_other": "Block and passphrases required to restore secrets and archive — restoring secrets {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
+      "singleBlockWithMultipleArchivesAndSomeYubiKeyDescription_one": "Block and passphrases required to restore secrets and archives — restoring secret {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
+      "singleBlockWithMultipleArchivesAndSomeYubiKeyDescription_other": "Block and passphrases required to restore secrets and archives — restoring secrets {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
+      "singleBlockArchiveOnlyDescription_one": "Block and passphrase required to restore archive",
+      "singleBlockArchiveOnlyDescription_other": "Block and passphrases required to restore archives",
+      "2of3ArchiveOnlyDescription_one": "2 of 3 blocks of blockset and passphrase required to restore archive",
+      "2of3ArchiveOnlyDescription_other": "2 of 3 blocks of blockset and passphrases required to restore archives",
+      "3of5ArchiveOnlyDescription_one": "3 of 5 blocks of blockset and passphrase required to restore archive",
+      "3of5ArchiveOnlyDescription_other": "3 of 5 blocks of blockset and passphrases required to restore archives",
+      "4of7ArchiveOnlyDescription_one": "4 of 7 blocks of blockset and passphrase required to restore archive",
+      "4of7ArchiveOnlyDescription_other": "4 of 7 blocks of blockset and passphrases required to restore archives",
+      "singleBlockArchiveOnlyWithYubiKeyDescription_one": "Block, passphrase and YubiKey provisioned with the same challenge-response secret required to restore archive",
+      "singleBlockArchiveOnlyWithYubiKeyDescription_other": "Block, passphrases and YubiKey provisioned with the same challenge-response secret required to restore archives",
+      "singleBlockArchiveOnlyWithSomeYubiKeyDescription_one": "Block and passphrases required to restore archives — restoring archive {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret",
+      "singleBlockArchiveOnlyWithSomeYubiKeyDescription_other": "Block and passphrases required to restore archives — restoring archives {{positions}} of {{totalCount}} also requires YubiKey provisioned with the same challenge-response secret"
     },
     "disclaimer": {
       "superbackedOsRecommendation": "For high-stakes secrets, use <anchor><bold>Superbacked OS</bold></anchor> — a hardened operating system that runs offline and persists nothing to disk.",
@@ -121,36 +145,40 @@
     "errorModal": {
       "headsUp": "Heads-up"
     },
-    "featureDescriptionModal": {
-      "learnMore": "Learn more",
-      "detachedArchiveBlockDescription": "Detached archives encrypt files and folders using master keys embedded in blocks and are restored using blocks, passphrases and optional YubiKeys.",
-      "detachedArchiveBlocksetDescription": "Detached archives encrypt files and folders using master keys embedded in blocksets and are restored using a threshold of blocks and passphrases.",
-      "standaloneArchiveDescription": "Standalone archives encrypt files and folders using passphrases and optional YubiKeys and are restored without blocks."
+    "fileList": {
+      "removeFile": "Remove file"
     },
     "fileManager": {
-      "addToBlock": "Add to block",
-      "addToBlockset": "Add to blockset",
-      "addFiles": "Add files",
-      "createStandaloneArchive": "Create standalone archive…",
-      "addToStandaloneArchive": "Add to standalone archive",
-      "showFiles_one": "Show file",
-      "showFiles_other": "Show files",
-      "dragAndDropFiles": "Drag and drop files",
+      "createArchive": "Create archive…",
+      "addToArchive": "Add to archive",
+      "showFilesAndFolders": "Show files and folders",
+      "dropOrChooseFilesOrFolders": "Drop or <choose>choose</choose> <file>files</file> or <folder>folders</folder>",
+      "discardArchive": "Discard archive",
+      "discardArchiveDescription": "Archive has not been created.",
       "couldNotHandleDroppedFiles": "Could not handle dropped files",
-      "couldNotCreateStandaloneArchive": "Could not create standalone archive",
-      "couldNotRestoreStandaloneArchive": "Could not restore standalone archive",
-      "archiveRequiresNewerVersion": "Archive requires a newer version of Superbacked",
+      "replaceArchive": "Replace archive",
+      "replaceArchiveDescription": "{{name}} already exists in this folder.",
+      "replace": "Replace",
+      "couldNotCreateArchive": "Could not create archive",
+      "couldNotRestoreArchive": "Could not restore archive",
+      "restoringArchiveRequiresNewerVersion": "Restoring archive requires a newer version of Superbacked",
       "wrongPassphraseOrCorruptedArchive": "Wrong passphrase or corrupted archive",
       "wrongPassphraseYubiKeyOrCorruptedArchive": "Wrong passphrase, wrong YubiKey or slot or corrupted archive",
-      "standaloneArchiveCreated": "Standalone archive created",
-      "standaloneArchiveRestored": "Standalone archive restored"
+      "archiveFailedVerification": "Archive failed verification — delete restored files if applicable",
+      "archiveBoundToBlockOrBlockset": "Archive is bound to block or blockset",
+      "linkDoesNotPointToFileOrFolderInArchive": "Link {{path}} does not point directly to file or folder in archive",
+      "archiveCreated": "Archive created",
+      "archiveRestored": "Archive restored",
+      "createArchiveDescription": "Archives encrypt files and folders and are restored using passphrases and optional YubiKeys.",
+      "continue": "Continue"
     },
-    "navigationMenu": {
-      "menu": "Menu"
+    "menuEvents": {
+      "discard": "Discard"
     },
     "passphraseInputWithStrength": {
       "passphraseStrength": "Passphrase strength",
       "estimatedAttackTime": "Estimated attack time",
+      "generatePassphrase": "Generate passphrase",
       "entropy": "{{bits, number}} bits",
       "entropyEstimate": "~{{bits, number}} bits",
       "attackTimeScenarioMillion": "<bold>{{slow}}</bold> with a million-dollar attack budget",
@@ -183,20 +211,26 @@
       "unlockBlock": "Unlock block",
       "unlock": "Unlock"
     },
-    "restoreStandaloneArchiveModal": {
-      "restoreStandaloneArchive": "Restore standalone archive",
+    "qrCodeModal": {
+      "close": "<action>Close</action>"
+    },
+    "restoreArchiveModal": {
+      "restoreArchive": "Restore archive",
       "restore": "Restore",
       "yubiKeyProtected": "Protected with YubiKey"
     },
     "scanner": {
       "loading": "Loading",
-      "useCameraOrScreenRecording": "Use camera or screen recording",
+      "scanUsingCamera": "Scan using camera",
+      "scanUsingScreenRecording": "Scan using screen recording",
       "pleaseAllowCameraAccess": "Please allow camera access",
       "pleaseConnectCamera": "Please connect camera",
       "cameraDoesNotMeetMinimumRequirementOf720p": "This camera does not meet the minimum requirement of 720p",
       "pleaseAllowScreenRecording": "Please allow screen recording",
       "couldNotRunScanner": "Could not run scanner",
       "couldNotHandleFile": "Could not handle file",
+      "fileNotABlock": "File is not a block",
+      "dropOneFileAtATime": "Drop one file at a time",
       "device": "Device",
       "selectDevice": "Select device",
       "source": "Source",
@@ -218,27 +252,31 @@
       "found_one": "found",
       "found_other": "found"
     },
+    "startScreenButton": {
+      "startScreen": "Start screen"
+    },
     "weakPassphraseDisclaimerModal": {
       "weakPassphrase": "Weak passphrase",
-      "weakPassphraseWarning": "Weak passphrase is easier to brute-force — do not use this passphrase to protect high-stakes secret.",
+      "easyToBruteForceWarning": "Passphrase is easy to brute-force — do not use it to protect high-stakes secret.",
+      "easierToBruteForceWarning": "Passphrase is easier to brute-force — do not use it to protect high-stakes secret.",
       "useWeakPassphrase": "Use weak passphrase",
-      "edit": "Edit"
+      "change": "Change"
     }
   },
   "handlers": {
     "createStandaloneArchive": {
-      "chooseWhereToCreateStandaloneArchive_one": "Choose where to create standalone archive",
-      "chooseWhereToCreateStandaloneArchive_other": "Choose where to create standalone archives"
+      "chooseWhereToCreateStandaloneArchive_one": "Choose where to create archive",
+      "chooseWhereToCreateStandaloneArchive_other": "Choose where to create archives"
     },
     "restoreStandaloneArchive": {
-      "chooseWhereToRestoreStandaloneArchive": "Choose where to restore standalone archive"
+      "chooseWhereToRestoreStandaloneArchive": "Choose where to restore archive"
     },
     "createDetachedArchive": {
-      "chooseWhereToCreateDetachedArchive_one": "Choose where to create detached archive",
-      "chooseWhereToCreateDetachedArchive_other": "Choose where to create detached archives"
+      "chooseWhereToCreateDetachedArchive_one": "Choose where to create archive",
+      "chooseWhereToCreateDetachedArchive_other": "Choose where to create archives"
     },
     "restoreDetachedArchive": {
-      "chooseWhereToRestoreDetachedArchive": "Choose where to restore detached archive"
+      "chooseWhereToRestoreDetachedArchive": "Choose where to restore archive"
     },
     "save": {
       "chooseWhereToSaveBlock": "Choose where to save block",
@@ -248,12 +286,17 @@
   "common": {
     "back": "Back",
     "cancel": "Cancel",
+    "choose": "Choose",
+    "close": "Close",
     "copiedToClipboard_one": "Copied to clipboard, clearing in {{count}} second…",
     "copiedToClipboard_other": "Copied to clipboard, clearing in {{count}} seconds…",
     "copy": "Copy",
     "done": "Done",
     "next": "Next",
     "show": "Show",
+    "stop": "Stop",
+    "stopRestore": "Stop restore",
+    "stopRestoreDescription": "Archive has not been fully restored — files restored so far will not be deleted.",
     "passphrase": "Passphrase",
     "passphraseRequired": "Passphrase required",
     "passphraseTooWeak": "Passphrase too weak",
@@ -277,11 +320,15 @@
   "routes": {
     "create": {
       "secret": "Secret",
+      "secretNumbered": "Secret {{number}}",
       "typeSecret": "Type secret…",
+      "typeSecretOptional": "Type secret (optional)…",
       "secretRequired": "Secret required",
       "secretTooLong": "Secret too long",
-      "detachedArchive": "Detached archive",
-      "dragAndDropFileToProvisionDetachedArchive": "Drag and drop file to provision detached archive",
+      "blockProtectedArchive": "Block-protected archive",
+      "blocksetProtectedArchive": "Blockset-protected archive",
+      "dropOrChooseFileOrFolderToCreateAndBindArchiveToBlock": "Drop or <choose>choose</choose> <file>file</file> or <folder>folder</folder> to create and bind archive to block",
+      "dropOrChooseFileOrFolderToCreateAndBindArchiveToBlockset": "Drop or <choose>choose</choose> <file>file</file> or <folder>folder</folder> to create and bind archive to blockset",
       "passphraseUsed": "Passphrase used",
       "passphraseTooSimilar": "Passphrase too similar",
       "label": "Label (optional)",
@@ -290,6 +337,12 @@
       "backupType": "Backup type",
       "selectBackupType": "Select backup type…",
       "backupTypeRequired": "Backup type required",
+      "discardBackup": "Discard backup",
+      "discardBackupDescription": "Backup has not been created.",
+      "discardBlock": "Discard block",
+      "discardBlockDescription": "Block has not been printed or saved.",
+      "discardBlockset": "Discard blockset",
+      "discardBlocksetDescription": "Blockset has not been printed or saved.",
       "singleBlock": "Single block",
       "singleBlockDescription": "Block and passphrase required to restore secret",
       "2of3": "Blockset (2-of-3 threshold)",
@@ -300,20 +353,27 @@
       "4of7Description": "4 of 7 blocks of blockset and passphrase required to restore secret",
       "addSecret": "Add secret",
       "removeSecret": "Remove secret",
-      "secretActions": "Secret actions",
       "createBlock": "Create block",
-      "createBlockAndDetachedArchive_one": "Create block and detached archive",
-      "createBlockAndDetachedArchive_other": "Create block and detached archives",
+      "createBlockAndArchive_one": "Create block and archive",
+      "createBlockAndArchive_other": "Create block and archives",
       "createBlockset": "Create blockset",
-      "createBlocksetAndDetachedArchive_one": "Create blockset and detached archive",
-      "createBlocksetAndDetachedArchive_other": "Create blockset and detached archives",
-      "couldNotCreateDetachedArchive_one": "Could not create detached archive",
-      "couldNotCreateDetachedArchive_other": "Could not create detached archives",
+      "createBlocksetAndArchive_one": "Create blockset and archive",
+      "createBlocksetAndArchive_other": "Create blockset and archives",
+      "couldNotCreateArchive_one": "Could not create archive",
+      "couldNotCreateArchive_other": "Could not create archives",
       "couldNotCreateBlock": "Could not create block",
       "couldNotCreateBlockset": "Could not create blockset",
-      "detachedArchiveCreated_one": "Detached archive created",
-      "detachedArchiveCreated_other": "Detached archives created",
+      "archiveCreated_one": "Archive created",
+      "archiveCreated_other": "Archives created",
+      "createArchive": "Create archive",
+      "createArchiveBlockDescription": "Archives bound to blocks encrypt files and folders using master keys embedded in blocks and are restored using blocks, passphrases and optional YubiKeys.",
+      "createArchiveBlocksetDescription": "Archives bound to blocksets encrypt files and folders using master keys embedded in blocksets and are restored using a threshold of blocks and passphrases.",
+      "continue": "Continue",
+      "removeSecretDescription": "Secret, passphrase and files entered for this secret will be lost.",
+      "remove": "Remove",
       "print": "Print",
+      "printBlock": "Print block",
+      "printBlockset": "Print blockset",
       "pleaseConnectPrinter": "Please connect printer",
       "printerCommunicationFailed": "Could not communicate with printer (it may be waking from sleep), please try again",
       "printerDoesNotSupportPaperSize": "This printer does not support the selected paper size",
@@ -323,6 +383,8 @@
       "customScale": "Custom scale",
       "printingBlock": "Printing block",
       "printingBlockset": "Printing blockset",
+      "printingCalibrationBlock": "Printing calibration block",
+      "printingCancelled": "Printing cancelled",
       "paper": "Paper",
       "paperLetter": "Letter (8.5 × 11-inch)",
       "paperStatement": "Statement (5.5 × 8.5-inch)",
@@ -330,22 +392,20 @@
       "scale": "Scale",
       "determineScale": "Determine scale",
       "width": "Width",
-      "determineScalePrint": "Insert regular {{paper}} paper in {{printer}} and press Print.",
-      "determineScaleMeasure": "Measure width in millimeters between horizontal trim marks, enter it and press Done.",
+      "determineScalePrint": "Insert regular {{paper}} paper in {{printer}}, press Print and wait for calibration block to print.",
+      "determineScaleMeasure": "Measure distance marked on calibration block in millimeters, enter it and press Determine.",
+      "determine": "Determine",
       "save": "Save",
       "blockSaved": "Block saved",
       "blocksetSaved": "Blockset saved"
     },
     "duplicate": { "couldNotDuplicateBlock": "Could not duplicate block" },
-    "home": {
-      "createDescription": "Back up secret as block or blockset",
-      "restoreDescription": "Restore secret from block or blockset",
-      "duplicateDescription": "Copy block without decrypting secret",
-      "provisionYubiKeyDescription": "Program challenge-response secret to YubiKey",
-      "dragAndDropFileToCreateOrRestoreStandaloneArchive": "Drag and drop file to create or restore standalone archive"
-    },
     "provisionYubiKey": {
       "challengeResponseSecretInvalid": "Challenge-response secret must be 40 hexadecimal characters",
+      "generateSecret": "Generate secret",
+      "discardSecret": "Discard secret",
+      "discardSecretDescription": "Challenge-response secret has not been provisioned.",
+      "discardProvisionedSecretDescription": "Challenge-response secret has not been backed up to block or provisioned to another YubiKey.",
       "couldNotProvisionYubiKey": "Could not provision YubiKey",
       "enableOtpInterface": "Enable OTP interface",
       "enableOtpInterfaceDescription": "YubiKey detected but OTP interface is disabled — enabling it restarts YubiKey",
@@ -366,34 +426,49 @@
       "continue": "Continue"
     },
     "restore": {
+      "archiveFailedVerification": "Archive failed verification — delete restored files if applicable",
+      "archiveRestored": "Archive restored",
       "bip32RootFingerprint": "BIP32 root fingerprint",
       "bip39Mnemonic": "BIP39 mnemonic",
       "bip39Passphrase": "BIP39 passphrase",
-      "bip85Mnemonic": "BIP85 mnemonic",
-      "blockRequiresNewerVersion": "Block requires a newer version of Superbacked",
-      "couldNotRestoreDetachedArchive": "Could not restore detached archive",
+      "chooseAndRestoreArchive": "Choose and restore archive…",
+      "couldNotRestoreArchive": "Could not restore archive",
       "couldNotUnlockBlock": "Could not unlock block",
       "couldNotUnlockBlockYubiKey": "Could not unlock block — wrong passphrase, YubiKey or slot",
       "deriveBip85Mnemonic": "Derive BIP85 mnemonic",
-      "detachedArchiveRequiresNewerVersion": "Detached archive requires a newer version of Superbacked",
-      "detachedArchiveRestored": "Detached archive restored",
-      "dragAndDropArchiveToRestore": "Drag and drop {{filename}} to restore archive",
+      "deriveBip85MnemonicFrom": "Derive BIP85 mnemonic from {{mnemonic}}",
+      "dropOrChooseArchiveToRestore": "Drop or <file>choose</file> {{filename}} to restore archive",
+      "fileNotAnArchive": "File is not an archive",
+      "fileNotExpectedArchive": "File is not the expected archive",
       "index": "Index",
       "notProvisionedOnYubiKey": "Not provisioned on connected YubiKey",
       "provision": "Provision",
       "provisionedInSlot": "Provisioned in slot {{slot}}",
-      "restoringDetachedArchive": "Restoring detached archive",
-      "scanOrDragAndDropBlock": "Scan or drag and drop block",
-      "scanOrDragAndDropNextBlock": "Scan or drag and drop next block",
-      "scanOrDragAndDropBlockOrPressEscToCancel": "Scan or drag and drop block or press Esc to cancel",
-      "scanOrDragAndDropNextBlockOrPressEscToCancel": "Scan or drag and drop next block or press Esc to cancel",
+      "restoringArchive": "Restoring archive",
+      "restoringArchiveRequiresNewerVersion": "Restoring archive requires a newer version of Superbacked",
+      "restoringBlockRequiresNewerVersion": "Restoring block requires a newer version of Superbacked",
+      "scanDropOrChooseBlock": "Scan, drop or <file>choose</file> block",
+      "scanDropOrChooseNextBlock": "Scan, drop or <file>choose</file> next block",
+      "scanBlockOrStopCamera": "Scan block or <action>stop camera</action>",
+      "scanBlockOrStopScreenRecording": "Scan block or <action>stop screen recording</action>",
+      "scanNextBlockOrStopCamera": "Scan next block or <action>stop camera</action>",
+      "scanNextBlockOrStopScreenRecording": "Scan next block or <action>stop screen recording</action>",
+      "blockAlreadyScanned": "Block already scanned",
+      "scanNextBlock": "Scan next block",
       "showAsQrCode": "Show as QR code",
       "showSecret": "Show secret",
       "token": "Token",
-      "totp": "TOTP",
+      "totpUri": "TOTP URI",
       "verify": "Verify",
       "words": "Words",
       "yubikeyChallengeResponseSecret": "YubiKey challenge-response secret"
+    },
+    "startScreen": {
+      "createDescription": "Back up secret as block or blockset",
+      "restoreDescription": "Restore secret from block or blockset",
+      "duplicateDescription": "Copy block without decrypting secret",
+      "provisionYubiKeyDescription": "Program challenge-response secret to YubiKey",
+      "dropOrChooseFileOrFolderToCreateOrRestoreArchive": "Drop or <choose>choose</choose> <file>file</file> or <folder>folder</folder> to create or restore archive"
     }
   }
 }

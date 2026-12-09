@@ -17,7 +17,7 @@ Files that need no block belong in a [standalone archive](standalone-archive.md)
 ## Terminology
 
 - **Block custodian**: trusted party in a governance scheme who custodies one or more blocks.
-- **Detached archive**: encrypted tar archive containing files and/or folders, stored separately from a block or blockset while being cryptographically bound to its block.
+- **Detached archive**: encrypted tar archive containing files and/or folders, stored separately from a block or blockset while being cryptographically bound to the block content — named “archive” in the app, which labels it “Block-protected archive” or “Blockset-protected archive” and describes it as bound to a block or blockset where it must be told from a [standalone archive](standalone-archive.md).
 - **Master key**: random 256-bit key embedded in a block alongside a secret, used to derive the detached archive encryption key, HMAC key and filename.
 - **Secret**: text entered in the secret field (for example a master password, TOTP secret or BIP39 mnemonic) embedded in a block.
 
@@ -25,19 +25,44 @@ Block, blockset and threshold carry the same meaning as in the [block](block.md)
 
 ## Overview
 
-When you drag and drop files and/or folders to a block or blockset, the app provisions a detached archive by:
+When you drag and drop or choose files and/or folders for a block or blockset, the app binds a detached archive to it by:
 
 1. Generating a cryptographically secure 256-bit master key
 2. Embedding the master key alongside the secret in the block or blockset
 3. Deriving the detached archive encryption key, HMAC key and filename from the master key — only the filename reaches the renderer (to name the archive); the keys never leave the main process
 
-Then, when you create the block or blockset, the detached archive is created and saved using the `.superbacked` extension.
+Then, when you click “Create block and archive” or “Create blockset and archive”, the app creates the block or blockset.
 
-Finally, the block or blockset is created.
+Finally, the app creates the detached archive and saves it using the `.superbacked` extension. Detached archives are created all or nothing: when one cannot be created or creation is interrupted, the app deletes the ones it saved (see `createDetachedArchives` in [src/handlers/detachedArchive.ts](../../src/handlers/detachedArchive.ts)).
 
 ## Master key generation
 
 The master key is generated when files or folders are first added to a block or blockset (see `generateMasterKey` in [src/handlers/archive.ts](../../src/handlers/archive.ts)).
+
+### Block content
+
+The master key is embedded as block content — JSON binding the secret and the base64-encoded master key (see `encodeBlockContent` in [src/utilities/core/block.ts](../../src/utilities/core/block.ts)):
+
+```json
+{
+  "secret": "…",
+  "masterKey": "…"
+}
+```
+
+The master key is 32 bytes in canonical base64. Content of any other shape is the secret itself — a secret that happens to be JSON, even with fields of the same names, is never partly unwrapped.
+
+A secret left empty makes the block archive-only. The block content then declares it and carries a fixed text as its secret:
+
+```json
+{
+  "secret": "No secret — archive only",
+  "masterKey": "…",
+  "archiveOnly": true
+}
+```
+
+The app reads the declaration and offers the archive alone, with no secret to show or copy. Versions that predate the declaration ignore it and show the text as the secret — an empty secret would read to them as a block that failed to unlock. The declaration counts only alongside a master key and over that text or an empty secret, so it can never keep a secret from being shown — and the same text typed as a secret is a secret like any other.
 
 ### Security characteristics
 
@@ -58,6 +83,8 @@ The master key is expanded into a key chain — encryption key, HMAC key and fil
 
 Every derivation uses the 256-bit master key as input keying material with an empty salt. Distinct info strings make the outputs cryptographically independent — compromising one reveals nothing about the others.
 
+The filename — 32 lowercase hexadecimal characters — also distinguishes a detached archive from a [standalone archive](standalone-archive.md) before any key is tried (see `isDetachedArchiveFilename` in [src/shared/utilities/detachedArchiveFilename.ts](../../src/shared/utilities/detachedArchiveFilename.ts)). The start screen (when the file is dropped or chosen on its own) and `restore-archive` reject a file with such a filename and report that the archive is bound to a block or blockset. A standalone archive cannot be created with such a filename. A renamed detached archive is not recognized.
+
 ### Legacy scheme
 
 Archives created before version 2 derive a different chain from the same master key and restore through their own scheme — see the [legacy detached archive technical documentation](legacy/detached-archive.md). The legacy scheme is restoration-only, and the fallback is bounded in the consumer ([src/handlers/detachedArchive.ts](../../src/handlers/detachedArchive.ts)): restoration probes for the current scheme and falls back to the legacy scheme only when no probe matches, so neither scheme module references the other. The filename is the one property named by the block’s era rather than detected — the archive must be located on disk before restoration can probe it, and a legacy block always pairs with a legacy archive.
@@ -69,6 +96,7 @@ A portable tar archive of the files and folders is encrypted using AES-256-GCM a
 - **Authenticated encryption** — the GCM authentication tag detects tampering of the archive content, and the [HMAC](#message-authentication) binds the whole file to the block content
 - **Indistinguishability** — every byte of the file is ciphertext or random cryptographic metadata, indistinguishable from random data
 - **Portability** — the tar container omits system-specific metadata and preserves file names, sizes and permissions, so archives restore across platforms
+- **Self-containment** — a symbolic link is archived only when it points directly to a file or folder that is in the archive too. Files and folders holding any other link (one to an absolute path, one out of the archive, one to or through another link) are refused when they are dropped or chosen and again when the archive is created (see `findUnsupportedLink` in [src/utilities/core/archive.ts](../../src/utilities/core/archive.ts)). Archives created before this rule can hold such links, and fail to restore. A file archived under more than one name (a hard link) is stored once and restored under each of its names (see `createTarStream` in [src/utilities/core/archive.ts](../../src/utilities/core/archive.ts))
 
 ## Structure
 
@@ -126,29 +154,30 @@ Where `message` contains the JSON-encoded block content (the [legacy scheme](leg
 - **Key**: Separate 256-bit HMAC key derived from the master key
 - **Verification**: Constant-time comparison using `crypto.timingSafeEqual`
 
-Verification follows extraction: the GCM tag and the HMAC authenticate whole streams, so restoration streams decrypted content to disk and both verdicts land only after extraction. A tampered archive is always detected and reported, but its content has already been written — delete the output of a failed restore.
+Verification follows extraction: the GCM tag and the HMAC authenticate whole streams, so restoration streams decrypted content to disk and both verdicts land only after extraction. A tampered archive is always detected and reported, but its content has already been written — delete the output of a failed or interrupted restore.
 
 ## Creation workflow
 
 With the app in create mode:
 
 1. Select the backup type and optionally enter a label.
-2. Enter the block or blockset secret and passphrase.
-3. Drag and drop files and/or folders.
-4. Click “Create”.
-5. Choose where to save the detached archive.
-6. The app creates, encrypts and saves the detached archive with its HMAC using the `.superbacked` extension.
+2. Enter the block or blockset secret and passphrase — the secret can be left empty once files are added, which makes the block [archive-only](#block-content).
+3. Drag and drop or choose files and/or folders.
+4. Click “Continue”.
+5. Click “Create block and archive” or “Create blockset and archive”, then “Create” to confirm.
+6. Choose where to save the detached archive.
 7. The app creates the block or blockset.
-8. Print or save the block or blockset.
+8. The app creates, encrypts and saves the detached archive with its HMAC using the `.superbacked` extension.
+9. Print or save the block or blockset.
 
 ## Restoration workflow
 
 With the app in restore mode:
 
-1. Scan or drag and drop one or more blocks.
+1. Scan, drag and drop or choose one or more blocks.
 2. Enter the block or blockset passphrase.
 3. The app derives the archive filename from the embedded master key — through the block era’s chain, as the file must be located by name before it can be probed.
-4. Drag and drop the detached archive with the filename matching the derived filename.
+4. Drag and drop or choose the detached archive with the filename matching the derived filename — for an archive-only block, “Choose and restore archive…” does the same.
 5. Choose where to save the detached archive content.
 6. The app probes the archive — restoring through the current scheme on a match and falling back to the [legacy scheme](legacy/detached-archive.md) when no probe matches — then decrypts and saves the content.
-7. The app verifies the HMAC binding the detached archive to the block content and reports success only when it matches.
+7. The app verifies the HMAC binding the detached archive to the block content and reports success only when it matches — an archive that fails is reported as “Archive failed verification — delete restored files if applicable”.
