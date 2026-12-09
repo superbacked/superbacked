@@ -725,7 +725,19 @@ const App = () => {
             locales. Layered above every modal (see
             src/main/utilities/layers.ts) — settings fires a saved toast
             while open */}
-        <Notifications containerWidth={500} zIndex={layers.notifications} />
+        <Notifications
+          containerWidth={500}
+          // The container is as wide as its width allows whatever it
+          // holds, and a toast only as wide as its message — the rest
+          // of it, beside a toast, shows nothing and lets the pointer
+          // through to what is under it (the scanner’s badge and its
+          // links, at the bottom of the window)
+          styles={{
+            notification: { pointerEvents: "auto" },
+            root: { pointerEvents: "none" },
+          }}
+          zIndex={layers.notifications}
+        />
       </MantineProvider>
     </MantineEmotionProvider>
   )
