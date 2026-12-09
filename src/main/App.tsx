@@ -661,6 +661,15 @@ const App = () => {
             :is(button, a, [tabindex])[data-quiet-focus]:focus-visible {
               outline: none;
             }
+            /* A select shows its choice in a field that is read, not
+               typed in, and the browser selects the whole text of a
+               field the Tab key brings the focus to — which would show
+               the choice highlighted, like text about to be typed
+               over. The selection stays and shows nothing */
+            .mantine-Select-input[readonly]::selection {
+              background-color: transparent;
+              color: var(--mantine-color-text);
+            }
             /* The sign a notification gives when something else is said
                in its place: it comes in again, from where Mantine
                brings a notification in (out of sight past its own
