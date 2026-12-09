@@ -7,12 +7,17 @@ import ConfirmationModal from "@/src/main/components/ConfirmationModal"
 import Modal from "@/src/main/components/Modal"
 import { useUtilityModal } from "@/src/main/components/ModalLayers"
 import { layers } from "@/src/main/utilities/layers"
+import { takeNotificationSlot } from "@/src/main/utilities/notificationSlot"
 import { kdfProfileChangedEvent } from "@/src/main/utilities/useActiveKdfProfile"
 import {
   clipboardClearSecondsOptions,
   defaultClipboardClearSeconds,
   nearestClipboardClearSeconds,
 } from "@/src/shared/clipboardClearSeconds"
+
+// The slot of what the settings say of themselves — saved, reset — one
+// at a time (see src/main/utilities/notificationSlot.ts)
+const settingsNotificationSlot = "settings"
 
 const Settings: FunctionComponent = () => {
   const { t } = useTranslation()
@@ -36,12 +41,12 @@ const Settings: FunctionComponent = () => {
   const [disableBlockBranding, setDisableBlockBranding] = useState(
     () => window.api.invokeSync.getConfig("disableBlockBranding") === true
   )
-  // Fixed id so rapid toggles share one toast instead of stacking —
-  // Mantine ignores show while that id is visible, so the toast simply
-  // runs out its default auto-close
+  // One slot, so rapid toggles share one toast instead of stacking —
+  // each takes the place of the one before, a sign that this change
+  // was saved too (see src/main/utilities/notificationSlot.ts)
   const showSaved = () => {
     notifications.show({
-      id: "settingsSaved",
+      id: takeNotificationSlot(settingsNotificationSlot),
       message: t("components.settings.saved"),
     })
   }
@@ -71,8 +76,9 @@ const Settings: FunctionComponent = () => {
     setParanoid(false)
     window.dispatchEvent(new Event(kdfProfileChangedEvent))
     setShowResetConfirmation(false)
+    // In the slot of the saved toast, which no longer holds if showing
     notifications.show({
-      id: "settingsReset",
+      id: takeNotificationSlot(settingsNotificationSlot),
       message: t("components.settings.settingsReset"),
     })
   }
