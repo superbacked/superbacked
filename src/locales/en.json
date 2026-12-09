@@ -221,7 +221,8 @@
     },
     "scanner": {
       "loading": "Loading",
-      "useCameraOrScreenRecording": "Use camera or screen recording",
+      "scanUsingCamera": "Scan using camera",
+      "scanUsingScreenRecording": "Scan using screen recording",
       "pleaseAllowCameraAccess": "Please allow camera access",
       "pleaseConnectCamera": "Please connect camera",
       "cameraDoesNotMeetMinimumRequirementOf720p": "This camera does not meet the minimum requirement of 720p",

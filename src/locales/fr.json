@@ -221,7 +221,8 @@
     },
     "scanner": {
       "loading": "Chargement",
-      "useCameraOrScreenRecording": "Utiliser la caméra ou l’enregistrement de l’écran",
+      "scanUsingCamera": "Scanner avec la caméra",
+      "scanUsingScreenRecording": "Scanner avec l’enregistrement de l’écran",
       "pleaseAllowCameraAccess": "Veuillez autoriser l’accès à la caméra",
       "pleaseConnectCamera": "Veuillez connecter la caméra",
       "cameraDoesNotMeetMinimumRequirementOf720p": "La caméra ne répond pas à l’exigence minimale de 720p",

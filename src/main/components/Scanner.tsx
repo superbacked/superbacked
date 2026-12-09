@@ -965,7 +965,15 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
                   size="sm"
                   variant="default"
                 >
-                  {t("components.scanner.useCameraOrScreenRecording")}
+                  {/* Named for what it starts: a scan, as the host’s
+                      badge calls it, with what the scanner is set to
+                      scan with — a camera until a source is chosen —
+                      so that it says whether a camera turns on. What
+                      stops it is named the same way (see the host’s
+                      streaming badge) */}
+                  {source?.type === "source"
+                    ? t("components.scanner.scanUsingScreenRecording")
+                    : t("components.scanner.scanUsingCamera")}
                 </Button>
                 <ActionIcon
                   aria-label={t("components.scanner.sourceSettings")}
