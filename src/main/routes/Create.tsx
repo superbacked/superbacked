@@ -558,16 +558,18 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   // Focus follows what the view shows — as it opens, and as a step
   // changes, a secret is added, switched to or removed or a detached
   // archive is bound or emptied, each of which takes the control
-  // that had the focus away. It goes to the first required field still
-  // empty or to the marked button, else to the frame, when nothing is
-  // left to fill in (see src/main/utilities/focus.ts). One of these
-  // names where it goes, binding a detached archive. It is a side
-  // task to filling in a secret, so a field that had the caret when the
-  // files came in gets it back, as it was — the modal that confirms the
-  // archive returns it, and the view is told to leave it there. With no
-  // field to go back to (the hint’s link was tabbed to, and is gone
-  // with the hint), the focus goes to the archive’s name, which shows
-  // where the hint did
+  // that had the focus away. It goes to the marked button or to the
+  // first required field still empty, else to the primary button, when
+  // nothing is left to fill in — next on the setup step, which a
+  // YubiKey secret handed over fills in and which the secrets step
+  // returns to — else to the frame (see src/main/utilities/focus.ts).
+  // One of these names where it goes, binding a detached archive. It
+  // is a side task to filling in a secret, so a field that had the
+  // caret when the files came in gets it back, as it was — the modal
+  // that confirms the archive returns it, and the view is told to
+  // leave it there. With no field to go back to (the hint’s link was
+  // tabbed to, and is gone with the hint), the focus goes to the
+  // archive’s name, which shows where the hint did
   const archiveButtonRef = useRef<HTMLButtonElement>(null)
   const archiveFlowFieldRef = useRef<null | HTMLElement>(null)
   const archiveModalFocusReturn = useFocusReturnTarget()
@@ -1341,8 +1343,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       }
     }
     return (
-      // Focusable so the focus can be parked on it when the step is
-      // returned to (see src/main/utilities/focus.ts)
+      // Focusable so the focus can be parked on it, should neither a
+      // field nor the button take it (see src/main/utilities/focus.ts)
       <Frame ref={frameRef} tabIndex={-1}>
         <Select
           comboboxProps={{ keepMounted: false }}

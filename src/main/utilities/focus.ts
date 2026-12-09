@@ -25,11 +25,16 @@ import { useCovered } from "@/src/main/utilities/cover"
 //   whatever it holds
 // - else the first field that needs attention: enabled, required and
 //   empty
+// - else the primary button, when it can be used: nothing is left to
+//   fill in (a form that comes filled in, a step returned to), so what
+//   is next is to go on — and the button says so itself, as it is
+//   disabled while it cannot. Not from a control of the content that
+//   still has the focus, which keeps it
 // - else none: the focus is parked where it shows on no control, and
-//   Tab goes on to the first one. Parked, it goes on to what the second
-//   or third of these would have picked if that turns up later (a
-//   marked button that was disabled while what it acts on loaded), for
-//   as long as the user has not moved it
+//   Tab goes on to the first one. Parked, it goes on to what the
+//   second, third or fourth of these would have picked if that turns
+//   up later (a marked button that was disabled while what it acts on
+//   loaded), for as long as the user has not moved it
 //
 // Whether it shows follows how the app is being used. With the keyboard
 // the focused control is outlined, as ever. With the pointer a control
@@ -149,6 +154,13 @@ const focusables =
 // parks the focus on carries it too (for Mantine), and is not a control
 const marked = "[data-autofocus]:not([disabled]):not([data-focus-park])"
 
+// The primary button — the one set in the signature gradient, by the
+// attribute Mantine gives a button for its variant (the one its styles
+// are keyed on, see src/main/App.tsx). Found rather than marked, so a
+// view has nothing to do for its button to take the focus once there
+// is nothing left to fill in
+const primaryButton = 'button[data-variant="signatureGradient"]:not([disabled])'
+
 // Fields that have to be filled in. A select is one: it shows its
 // choice in an input, which carries the attribute
 const requiredFields =
@@ -197,6 +209,23 @@ const firstFieldToFill = (container: HTMLElement): null | HTMLElement => {
     }
   }
   return null
+}
+
+// What the content asks for with nothing left to fill in: its primary
+// button — unless a control of the content still has the focus, which
+// keeps it (a switcher being moved through with the arrow keys). Where
+// the focus is parked is not a control
+const primaryButtonToFocus = (container: HTMLElement): null | HTMLElement => {
+  const activeElement = document.activeElement
+  if (
+    activeElement instanceof HTMLElement &&
+    activeElement !== container &&
+    container.contains(activeElement) === true &&
+    activeElement.hasAttribute("data-focus-park") === false
+  ) {
+    return null
+  }
+  return firstShown(container, primaryButton)
 }
 
 // Focus a control the way the app is being used: it takes the focus
@@ -328,7 +357,10 @@ const watchPark = (container: HTMLElement, park: HTMLElement): void => {
       stopParkWatch()
       return
     }
-    const target = firstShown(container, marked) ?? firstFieldToFill(container)
+    const target =
+      firstShown(container, marked) ??
+      firstFieldToFill(container) ??
+      firstShown(container, primaryButton)
     if (target !== null) {
       stopParkWatch()
       focusControl(target)
@@ -346,11 +378,11 @@ const watchPark = (container: HTMLElement, park: HTMLElement): void => {
 
 /**
  * Focus what a container’s content asks for: its marked control, else
- * its first required field still empty, else nothing — the focus is
- * then parked. A field it picks shows its focus the way the app is
- * being used, unless asked for with its outline: for content the user
- * is sent back to (a form whose attempt failed), where the field is
- * the one to correct
+ * its first required field still empty, else its primary button, else
+ * nothing — the focus is then parked. A field it picks shows its focus
+ * the way the app is being used, unless asked for with its outline:
+ * for content the user is sent back to (a form whose attempt failed),
+ * where the field is the one to correct
  * @param container element holding the controls
  * @param options `outlined` to show a field’s outline whatever is in use (optional)
  */
@@ -361,7 +393,10 @@ export const focusContent = (
   if (container === null) {
     return
   }
-  const target = firstShown(container, marked) ?? firstFieldToFill(container)
+  const target =
+    firstShown(container, marked) ??
+    firstFieldToFill(container) ??
+    primaryButtonToFocus(container)
   if (target === null) {
     const park = parkFocus(container)
     if (park !== null) {
