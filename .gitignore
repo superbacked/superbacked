@@ -3,6 +3,7 @@
 *.code-workspace
 dist/
 node_modules/
+release-changelog.md
 release-checklist.md
 review-instructions.md
 superbacked-os/.borgignore
