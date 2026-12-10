@@ -207,11 +207,13 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
             </Fragment>
           ) : null}
           <Group justify="flex-end">
+            {/* Set like the second button of every modal: the default
+                variant beside the one that stands out */}
             {props.secondaryAction !== undefined ? (
               <Button
                 disabled={props.isUnlocking}
                 onClick={handleSecondaryAction}
-                variant="signatureTextGradient"
+                variant="default"
               >
                 {props.secondaryAction.label}
               </Button>
