@@ -532,11 +532,15 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               if (entryIndex === index) {
                 continue
               }
+              // Too similar when fewer than half the characters of the
+              // longer passphrase would have to change — measured
+              // against the longer one so the answer is the same
+              // whichever of the two is being checked
               if (entry.passphrase === value) {
                 return t("routes.create.passphraseUsed")
               } else if (
                 leven(entry.passphrase, value) <
-                entry.passphrase.length / 2
+                Math.max(entry.passphrase.length, value.length) / 2
               ) {
                 return t("routes.create.passphraseTooSimilar")
               }
