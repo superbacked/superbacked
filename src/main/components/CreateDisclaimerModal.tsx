@@ -11,7 +11,16 @@ interface CreateDisclaimerModalProps {
   archiveOnly?: boolean
   backupType: "singleBlock" | "2of3" | "3of5" | "4of7"
   detachedArchiveCount?: number
+  // A blockset whose first secret takes no passphrase — the requirement
+  // reads without one, and names the concealed secrets, which take
+  // theirs (see deriveBlocksetWithNoPassphraseKey in
+  // src/utilities/core/block.ts)
+  noPassphrase?: boolean
   secretCount?: number
+  // Number of blocks of a blockset, which its sentences name
+  shares?: number
+  // Number of blocks that restore a blockset, which its sentences name
+  threshold?: number
   // 1-based positions of YubiKey-protected secrets, in creation order
   yubikeyProtectedPositions?: number[]
   opened: boolean
@@ -28,12 +37,61 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
   const detachedArchiveCount = props.detachedArchiveCount ?? 0
   const yubikeyProtectedPositions = props.yubikeyProtectedPositions ?? []
   const yubikeyProtectedCount = yubikeyProtectedPositions.length
+  // One set of sentences for every blockset type — they take its
+  // threshold and number of blocks
+  const container =
+    props.backupType === "singleBlock" ? "singleBlock" : "blockset"
 
   let descriptionKey: TranslationKey
   // Drives plural selection — the secret count everywhere, except the
   // mixed-protection sentences whose plural noun is the protected secrets
   let descriptionCount = secretCount
-  if (props.archiveOnly === true) {
+  // 1-based positions of the secrets a sentence singles out — those
+  // protected by YubiKey, or the concealed secrets of a blockset with
+  // no passphrase, which take theirs where the first secret takes none
+  let positions = yubikeyProtectedPositions
+  if (
+    props.backupType !== "singleBlock" &&
+    props.noPassphrase === true &&
+    secretCount === 1
+  ) {
+    // One secret, so at most one archive — the secret, the secret and
+    // its archive, or the archive alone
+    if (props.archiveOnly === true) {
+      descriptionKey =
+        "components.createDisclaimerModal.noPassphraseArchiveOnlyDescription"
+    } else if (detachedArchiveCount === 0) {
+      descriptionKey =
+        "components.createDisclaimerModal.noPassphraseDescription"
+    } else {
+      descriptionKey =
+        "components.createDisclaimerModal.noPassphraseWithArchiveDescription"
+    }
+  } else if (
+    props.backupType !== "singleBlock" &&
+    props.noPassphrase === true
+  ) {
+    // Concealed secrets — every secret after the first — take
+    // passphrases, named by position so that what the blocks alone
+    // restore is not overstated. They are what the sentences count
+    descriptionCount = secretCount - 1
+    positions = Array.from({ length: secretCount - 1 }, (_, index) => {
+      return index + 2
+    })
+    if (props.archiveOnly === true) {
+      descriptionKey =
+        "components.createDisclaimerModal.noPassphraseArchiveOnlyWithConcealedSecretsDescription"
+    } else if (detachedArchiveCount === 0) {
+      descriptionKey =
+        "components.createDisclaimerModal.noPassphraseWithConcealedSecretsDescription"
+    } else if (detachedArchiveCount === 1) {
+      descriptionKey =
+        "components.createDisclaimerModal.noPassphraseWithOneArchiveAndConcealedSecretsDescription"
+    } else {
+      descriptionKey =
+        "components.createDisclaimerModal.noPassphraseWithMultipleArchivesAndConcealedSecretsDescription"
+    }
+  } else if (props.archiveOnly === true) {
     // Every secret has an archive and nothing else, so archives are
     // what the sentences count — the same three cases as below
     descriptionCount = detachedArchiveCount
@@ -52,7 +110,7 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
       descriptionKey =
         "components.createDisclaimerModal.singleBlockArchiveOnlyWithSomeYubiKeyDescription"
     } else {
-      descriptionKey = `components.createDisclaimerModal.${props.backupType}ArchiveOnlyDescription`
+      descriptionKey = `components.createDisclaimerModal.${container}ArchiveOnlyDescription`
     }
   } else if (
     props.backupType === "singleBlock" &&
@@ -87,11 +145,11 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
         "components.createDisclaimerModal.singleBlockWithMultipleArchivesAndSomeYubiKeyDescription"
     }
   } else if (detachedArchiveCount === 0) {
-    descriptionKey = `components.createDisclaimerModal.${props.backupType}Description`
+    descriptionKey = `components.createDisclaimerModal.${container}Description`
   } else if (detachedArchiveCount === 1) {
-    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithOneArchiveDescription`
+    descriptionKey = `components.createDisclaimerModal.${container}WithOneArchiveDescription`
   } else {
-    descriptionKey = `components.createDisclaimerModal.${props.backupType}WithMultipleArchivesDescription`
+    descriptionKey = `components.createDisclaimerModal.${container}WithMultipleArchivesDescription`
   }
 
   // Asked like every question before an action (see
@@ -105,7 +163,9 @@ const CreateDisclaimerModal: FunctionComponent<CreateDisclaimerModalProps> = (
         count: descriptionCount,
         positions: new Intl.ListFormat(i18n.language, {
           type: "conjunction",
-        }).format(yubikeyProtectedPositions.map(String)),
+        }).format(positions.map(String)),
+        shares: props.shares,
+        threshold: props.threshold,
         totalCount: secretCount,
       })}
       layer="decision"

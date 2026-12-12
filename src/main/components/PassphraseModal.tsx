@@ -143,6 +143,16 @@ const PassphraseModal: FunctionComponent<PassphraseModalProps> = (props) => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i18n.language])
+  // The form is emptied whenever the modal closes, whatever closed it —
+  // the host closes it once the passphrase unlocked what it was asked
+  // for — so a passphrase is never shown again when the modal opens for
+  // something else
+  useEffect(() => {
+    if (props.opened === false) {
+      form.reset()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.opened])
   return (
     // While it works the modal stays, like the one that creates an
     // archive (see src/main/components/CreateArchiveModal.tsx) — closing

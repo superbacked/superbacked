@@ -53,7 +53,7 @@ Budgets are standing capital, not cumulative spend: at any moment the attacker f
 
 New passphrases must score a strength of at least **50**, priced at the [KDF profile](../../src/shared/kdfProfiles.ts) the passphrase will stretch under — the threshold holds the attack time constant across profiles, not the entropy, so Paranoid mode admits proportionally weaker passphrases as a deliberate, user-owned trade. The gate applies wherever a **new** passphrase is accepted:
 
-- Block and blockset creation (app)
+- Block and blockset creation (app) — a [blockset with no passphrase](blockset.md#blocksets-with-no-passphrase) has none to gate for its first secret
 - Standalone archive creation (app modal and `create-archive`)
 - Master passphrase of `derive-password` and `derive-bitcoin-wallet`
 

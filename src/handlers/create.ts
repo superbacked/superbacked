@@ -16,7 +16,10 @@ import {
   encryptBlock,
   qrCodeEcc,
 } from "@/src/utilities/core/block"
-import { encryptBlockset } from "@/src/utilities/core/blockset"
+import {
+  encryptBlockset,
+  encryptBlocksetWithNoPassphrase,
+} from "@/src/utilities/core/blockset"
 import { LegacyPayload } from "@/src/utilities/core/legacy/block"
 import { hash, shortHash } from "@/src/utilities/crypto/primitives"
 import { refineYubiKeyError } from "@/src/utilities/yubikey/management"
@@ -279,6 +282,44 @@ export default async function create(
       error: error instanceof Error ? error.message : "Could not create block",
       success: false,
       yubikeyErrorCode: error instanceof YubiKeyError ? error.code : undefined,
+    }
+  }
+}
+
+// Create a blockset with no passphrase — a first secret that takes
+// none, and the concealed secrets, which take theirs and stretch under
+// the profile Paranoid mode sets (see encryptBlocksetWithNoPassphrase in
+// src/utilities/core/blockset.ts)
+export const createBlocksetWithNoPassphrase = async (
+  message: string,
+  concealedSecrets: Secret[],
+  label: string | undefined,
+  paranoid: boolean,
+  numberOfShares: number,
+  threshold: number
+): Promise<Result> => {
+  try {
+    const payloads = await encryptBlocksetWithNoPassphrase(
+      message,
+      concealedSecrets,
+      numberOfShares,
+      threshold,
+      paranoid === true ? paranoidKdfProfile : standardKdfProfile,
+      label
+    )
+    const qrs = []
+    for (const payload of payloads) {
+      qrs.push(await compute(payload, label))
+    }
+    return {
+      qrs: qrs,
+      success: true,
+    }
+  } catch (error) {
+    return {
+      error:
+        error instanceof Error ? error.message : "Could not create blockset",
+      success: false,
     }
   }
 }

@@ -1,6 +1,6 @@
 import { Button, Group, Space, Text } from "@mantine/core"
 import { FunctionComponent } from "react"
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 
 import Modal from "@/src/main/components/Modal"
 import { FocusReturnTarget } from "@/src/main/utilities/focus"
@@ -48,12 +48,20 @@ const WeakPassphraseDisclaimerModal: FunctionComponent<
       size="sm"
       title={t("components.weakPassphraseDisclaimerModal.weakPassphrase")}
     >
+      {/* What not to do with it stands out in bold, in the color of the
+          text around it — like the warning about a blockset with no
+          passphrase (see src/main/routes/Create.tsx) */}
       <Text size="sm">
-        {t(
-          props.easyToBruteForce === true
-            ? "components.weakPassphraseDisclaimerModal.easyToBruteForceWarning"
-            : "components.weakPassphraseDisclaimerModal.easierToBruteForceWarning"
-        )}
+        <Trans
+          components={{
+            bold: <Text fw="bold" inherit span />,
+          }}
+          i18nKey={
+            props.easyToBruteForce === true
+              ? "components.weakPassphraseDisclaimerModal.easyToBruteForceWarning"
+              : "components.weakPassphraseDisclaimerModal.easierToBruteForceWarning"
+          }
+        />
       </Text>
       <Space h="xl" />
       <Group justify="flex-end">

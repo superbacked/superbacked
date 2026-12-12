@@ -8,7 +8,10 @@ import {
 import chooseDirectory from "@/src/handlers/chooseDirectory"
 import { chooseBlockFile, chooseFiles } from "@/src/handlers/chooseFiles"
 import create, {
+  LegacyPayload,
+  Payload,
   Secret,
+  createBlocksetWithNoPassphrase,
   renderCalibrationPdf,
   renderCarrierPdf,
 } from "@/src/handlers/create"
@@ -33,7 +36,12 @@ import {
   getSupportedPaperSizes,
   print,
 } from "@/src/handlers/print"
-import restore, { restoreReset } from "@/src/handlers/restore"
+import {
+  resetRestoreSession,
+  restoreBlock,
+  restoreBlocksetBlockWithNoPassphrase,
+  unlockBlock,
+} from "@/src/handlers/restore"
 import save from "@/src/handlers/save"
 import scheduleClipboardClear from "@/src/handlers/scheduleClipboardClear"
 import {
@@ -134,7 +142,6 @@ const asyncHandlers = {
   print,
   cancelPrintJobs,
   save,
-  restoreReset,
   chooseDirectory,
   chooseFiles,
   chooseBlockFile,
@@ -181,12 +188,39 @@ const asyncHandlers = {
           threshold
         )
       : create(secrets, label, getConfig("kdfProfile") === "paranoid", false),
-  restore: (
+  createBlocksetWithNoPassphrase: (
+    message: string,
+    concealedSecrets: Secret[],
+    label: string | undefined,
+    numberOfShares: number,
+    threshold: number
+  ) =>
+    createBlocksetWithNoPassphrase(
+      message,
+      concealedSecrets,
+      label,
+      getConfig("kdfProfile") === "paranoid",
+      numberOfShares,
+      threshold
+    ),
+  // The session each call belongs to is the sender window’s — never
+  // one the renderer names
+  restoreBlock: (payload: Payload | LegacyPayload) =>
+    restoreBlock(payload, getConfig("kdfProfile") === "paranoid"),
+  unlockBlock: (
+    payload: Payload | LegacyPayload,
     passphrase: string,
-    payload: Parameters<typeof restore>[1],
     slot?: Slot
   ) =>
-    restore(passphrase, payload, getConfig("kdfProfile") === "paranoid", slot),
+    unlockBlock(
+      payload,
+      passphrase,
+      getConfig("kdfProfile") === "paranoid",
+      slot
+    ),
+  restoreBlocksetBlockWithNoPassphrase: (payload: Payload | LegacyPayload) =>
+    restoreBlocksetBlockWithNoPassphrase(payload),
+  resetRestoreSession: () => resetRestoreSession(),
   createStandaloneArchive: (
     filePaths: string[],
     archivePath: string,

@@ -4,7 +4,7 @@ The golden assets the test suite restores on every run — real artifacts create
 
 ## Inputs
 
-- [secrets](secrets) — the two block secrets; every single block and blockset carries both, each under its own passphrase (the YubiKey, pre-subkey and detached archive pair blocks carry the first secret only)
+- [secrets](secrets) — the two block secrets; every single block and blockset carries both, each under its own passphrase (the YubiKey, pre-subkey and detached archive pair blocks carry the first secret only and the first secret of the blockset with no passphrase takes none)
 - [passphrases](passphrases) and [legacy/passphrases](legacy/passphrases) — one file per secret (`1.txt`, `2.txt`); the archives and the detached archive pair blocks share the first passphrase
 - [yubikey-challenge-response-secret.txt](yubikey-challenge-response-secret.txt) — the published reference challenge-response secret (hex) the YubiKey variants are provisioned with
 - [bitcoin.pdf](bitcoin.pdf) and [secrets](secrets) — the content encrypted into every standalone and detached archive
@@ -17,6 +17,7 @@ Block JPGs keep their app-assigned filenames (short hash). The YubiKey variants 
 - [blocks/single-block/standard/yubikey](blocks/single-block/standard/yubikey)
 - [blocks/single-block/paranoid](blocks/single-block/paranoid)
 - [blocks/blockset/standard](blocks/blockset/standard) — all three members of a 2-of-3 blockset
+- [blocks/blockset/no-passphrase](blocks/blockset/no-passphrase) — all three members of a 2-of-3 blockset created with “No passphrase” turned on: the first secret takes no passphrase and the second, a concealed secret, takes the second passphrase
 - [blocks/detached-archive](blocks/detached-archive) — a block created with files attached (`bitcoin.pdf` and `secrets`), kept together with its paired `.superbacked` archive (app-assigned filename)
 - [legacy/blocks/single-block](legacy/blocks/single-block) — both secrets
 - [legacy/blocks/single-block/pre-subkey](legacy/blocks/single-block/pre-subkey) — one secret, created with v1.5.1 or earlier (before HKDF subkeys)

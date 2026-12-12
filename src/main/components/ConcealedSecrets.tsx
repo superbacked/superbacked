@@ -28,7 +28,7 @@ const ConcealedSecrets: FunctionComponent = () => {
   const toggle = useCallback(() => {
     if (enabled === false) {
       setShowEnableDisclaimer(true)
-    } else if (getConcealedSecretsGuard()?.wouldLose === true) {
+    } else if (getConcealedSecretsGuard()?.wouldLoseConcealedSecrets === true) {
       setShowDisableDisclaimer(true)
     } else {
       // Concealed secrets that hold nothing are removed all the same,

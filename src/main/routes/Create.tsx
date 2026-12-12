@@ -29,7 +29,7 @@ import {
   useRef,
   useState,
 } from "react"
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router"
 
 import { Qr, Result, Secret } from "@/src/handlers/create"
@@ -185,6 +185,10 @@ type BackupType =
 
 type ValidBackupType = Exclude<BackupType, null>
 
+const isBlocksetBackupType = (backupType: BackupType): boolean => {
+  return blocksetBackupTypes.some((type) => type.value === backupType)
+}
+
 type SecretFormValues = {
   secret: string
   passphrase: string
@@ -330,6 +334,12 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   const concealedSecretsEnabled = useConcealedSecretsEnabled()
   const [showRemoveSecretDisclaimer, setShowRemoveSecretDisclaimer] =
     useState(false)
+  const [showNoPassphraseDisclaimer, setShowNoPassphraseDisclaimer] =
+    useState(false)
+  // Confirmed, the focus goes to the switch — a passphrase field that
+  // had the caret is disabled by then, and would lose it
+  const noPassphraseSwitchRef = useRef<HTMLInputElement>(null)
+  const noPassphraseFocusReturn = useFocusReturnTarget()
   // Files dropped on a secret that has no detached archive yet, held
   // until the disclaimer is answered — the disclaimer shows while files
   // are held
@@ -406,6 +416,12 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     secrets: SecretFormValues[]
     backupType: BackupType
     label: string
+    // A blockset whose first secret takes no passphrase — the threshold
+    // is that secret’s only protection, while concealed secrets keep
+    // their passphrases (see deriveBlocksetWithNoPassphraseKey in
+    // src/utilities/core/block.ts). Never on for a single block: it is
+    // turned off as one is chosen (see goToSecrets below)
+    noPassphrase: boolean
   }
   const getBlockUsage = useCallback(
     (backupType: BackupType, secretsData: SecretsState): BlockUsage => {
@@ -414,7 +430,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           (secretState) =>
             secretState.detachedArchive?.blockContent ?? secretState.secret
         ),
-        blocksetBackupTypes.some((type) => type.value === backupType)
+        isBlocksetBackupType(backupType)
       )
     },
     []
@@ -482,6 +498,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     ],
     backupType: handoff === null ? null : "singleBlock",
     label: handoff?.label ?? "",
+    noPassphrase: false,
   }))
   const form = useForm<FormValues>({
     initialValues: formInitialValues,
@@ -518,6 +535,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         },
         passphrase: (value, values, path) => {
           const index = Number(path.split(".")[1])
+          // The first secret of a blockset with no passphrase takes none
+          if (index === 0 && values.noPassphrase === true) {
+            return null
+          }
           const result = zxcvbn(value, activeKdfProfile)
           if (value === "") {
             return t("common.passphraseRequired")
@@ -669,6 +690,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       secrets: [initialSecretEntry()],
       backupType: null,
       label: "",
+      noPassphrase: false,
     })
     form.reset()
     setSecrets([{ secret: "", detachedArchive: null }])
@@ -745,6 +767,28 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     }),
     removeConcealedSecrets
   )
+  // Turning the switch on asks first, every time. Turning it off asks
+  // nothing: the passphrase field is there to fill in again
+  const handleNoPassphraseChange = useCallback(
+    (checked: boolean) => {
+      if (checked === false) {
+        form.setFieldValue("noPassphrase", false)
+        return
+      }
+      setShowNoPassphraseDisclaimer(true)
+    },
+    [form]
+  )
+  // Confirmed — the first secret’s passphrase is cleared, with its weak
+  // passphrase allowance and its error
+  const handleNoPassphraseConfirm = useCallback(() => {
+    noPassphraseFocusReturn.set(noPassphraseSwitchRef)
+    setShowNoPassphraseDisclaimer(false)
+    form.setFieldValue("noPassphrase", true)
+    form.setFieldValue("secrets.0.passphrase", "")
+    form.setFieldValue("secrets.0.weakPassphraseAllowedFor", null)
+    form.clearFieldError("secrets.0.passphrase")
+  }, [form, noPassphraseFocusReturn])
   const handleYubikeyChange = useCallback(
     (checked: boolean) => {
       form.setFieldValue(`secrets.${secretIndex}.yubikey`, checked)
@@ -921,7 +965,22 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         }
         // Create blocks
         let result: Result
-        if (isBlockset === true) {
+        const [firstSecret, ...concealedSecrets] = secretsList
+        // The type is checked here too, as a single block is never
+        // created with no passphrase
+        if (
+          isBlockset === true &&
+          form.values.noPassphrase === true &&
+          firstSecret !== undefined
+        ) {
+          result = await window.api.invoke.createBlocksetWithNoPassphrase(
+            firstSecret.message,
+            concealedSecrets,
+            label,
+            number,
+            threshold
+          )
+        } else if (isBlockset === true) {
           result = await window.api.invoke.create(
             secretsList,
             label,
@@ -1345,6 +1404,10 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         return
       }
       if (form.validateField("label").hasError === false) {
+        // A single block always takes a passphrase
+        if (isBlocksetBackupType(form.values.backupType) === false) {
+          form.setFieldValue("noPassphrase", false)
+        }
         setStep("secrets")
       } else {
         // The caret goes to the field at fault
@@ -1409,7 +1472,12 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     const blockUsage = getBlockUsage(form.values.backupType, secrets)
     const currentSecret = secrets[secretIndex]
     const currentEntry = form.values.secrets[secretIndex]
-    const isBlockset = blocksetBackupTypes.some(
+    const isBlockset = isBlocksetBackupType(form.values.backupType)
+    const noPassphrase = form.values.noPassphrase
+    // The switch is the first secret’s — concealed secrets keep their
+    // passphrases
+    const secretTakesNoPassphrase = noPassphrase === true && secretIndex === 0
+    const blocksetBackupType = blocksetBackupTypes.find(
       (type) => type.value === form.values.backupType
     )
     const stepFields = (
@@ -1532,8 +1600,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           </Text>
         )}
         <Space h="lg" />
+        {/* Kept in place and disabled for the first secret of a
+            blockset with no passphrase — hiding it would move the form
+            as the switch under it is turned */}
         <PassphraseInputWithStrength
-          disabled={isCreating}
+          disabled={isCreating === true || secretTakesNoPassphrase === true}
           generatePassphrase={async () => {
             const passphrase = await window.api.invoke.generatePassphrase()
             form.setFieldValue(`secrets.${secretIndex}.passphrase`, passphrase)
@@ -1552,7 +1623,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           onWeakPassphraseReset={handleWeakPassphraseReset}
           placeholder={t("common.typePassphrase")}
           ref={passphraseInputRef}
-          required
+          required={secretTakesNoPassphrase === false}
           weakPassphraseAllowedFor={
             currentEntry?.weakPassphraseAllowedFor ?? null
           }
@@ -1560,6 +1631,43 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             withFocus: false,
           })}
         />
+        {/* For blocksets, where the YubiKey switch is for single blocks.
+            Under a concealed secret it holds its place unseen, so the
+            form keeps its height from one secret to the next */}
+        {isBlockset === true ? (
+          <Fragment>
+            <Space h="md" />
+            <Switch
+              checked={noPassphrase}
+              disabled={isCreating}
+              // Named as its disclaimer is, and as the prompt that
+              // restores such a blockset is (see
+              // src/main/components/NoPassphraseModal.tsx)
+              label={t("routes.create.noPassphrase")}
+              onChange={(event) => {
+                handleNoPassphraseChange(event.currentTarget.checked)
+              }}
+              ref={noPassphraseSwitchRef}
+              style={{ visibility: secretIndex === 0 ? "visible" : "hidden" }}
+              // The disabled state swaps the track color through the
+              // property the on/off transition animates — snapped, like
+              // every other form element (see
+              // src/main/components/YubiKeyProtection.tsx)
+              styles={{
+                track: isCreating === true ? { transition: "none" } : {},
+              }}
+              withThumbIndicator={false}
+              // Inside the form, so taking the focus from a weak
+              // passphrase would open its disclaimer over a passphrase
+              // about to be given up — the switch shows its own warning
+              wrapperProps={{
+                onMouseDown: (event) => {
+                  event.preventDefault()
+                },
+              }}
+            />
+          </Fragment>
+        ) : null}
         {/* Hidden for blocksets (YubiKey protection is supported for single
             blocks only) and for a YubiKey secret (its backup must not depend
             on the YubiKey it provisions — see the entry flag) */}
@@ -1903,6 +2011,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           }
           backupType={backupType}
           detachedArchiveCount={detachedArchiveCount}
+          noPassphrase={noPassphrase}
           onClose={() => setShowDisclaimer(false)}
           onConfirm={() => {
             setShowDisclaimer(false)
@@ -1919,6 +2028,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               )
             }).length
           }
+          shares={blocksetBackupType?.shares}
+          threshold={blocksetBackupType?.threshold}
           yubikeyProtectedPositions={
             isBlockset
               ? []
@@ -1990,6 +2101,35 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           }}
           opened={showRemoveSecretDisclaimer}
           title={t("routes.create.removeSecret")}
+        />
+        {/* What a secret without a passphrase gives up. Worded like the
+            weak passphrase disclaimer (see
+            src/main/components/WeakPassphraseDisclaimerModal.tsx) —
+            “Cancel”, which keeps the passphrase, is the highlighted
+            button */}
+        <ConfirmationModal
+          callToAction="cancel"
+          confirmLabel={t("routes.create.useNoPassphrase")}
+          // One sentence set like the weak passphrase disclaimer’s:
+          // what is given up, then what not to do with it, in bold
+          description={
+            <Trans
+              components={{
+                bold: <Text fw="bold" inherit span />,
+              }}
+              i18nKey="routes.create.noPassphraseWarning"
+              values={{
+                shares: blocksetBackupType?.shares,
+                threshold: blocksetBackupType?.threshold,
+              }}
+            />
+          }
+          layer="decision"
+          onCancel={() => setShowNoPassphraseDisclaimer(false)}
+          onConfirm={handleNoPassphraseConfirm}
+          opened={showNoPassphraseDisclaimer}
+          returnFocusTo={noPassphraseFocusReturn}
+          title={t("routes.create.noPassphrase")}
         />
         <WeakPassphraseDisclaimerModal
           easyToBruteForce={weakPassphraseEasyToBruteForce}

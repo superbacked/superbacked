@@ -28,10 +28,12 @@ import { useNavigate } from "react-router"
 
 import { LegacyPayload, Payload } from "@/src/handlers/create"
 import { DetachedArchive } from "@/src/handlers/detachedArchive"
+import { RestoreResult } from "@/src/handlers/restore"
 import ActionBadge, {
   floatingActionBadgeClearance,
 } from "@/src/main/components/ActionBadge"
 import ChooseHint from "@/src/main/components/ChooseHint"
+import ConfirmationModal from "@/src/main/components/ConfirmationModal"
 import Dropzone from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import EscapeHint from "@/src/main/components/EscapeHint"
@@ -42,6 +44,7 @@ import {
   useMenuTrigger,
 } from "@/src/main/components/MenuEvents"
 import Modal from "@/src/main/components/Modal"
+import NoPassphraseModal from "@/src/main/components/NoPassphraseModal"
 import PassphraseModal from "@/src/main/components/PassphraseModal"
 import QrCodeModal from "@/src/main/components/QrCodeModal"
 import Scanner, {
@@ -1141,10 +1144,33 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         ),
     })
   }
-  const passphraseRef = useRef<string>("")
-  // Slot for YubiKey-protected blocks — persists alongside the passphrase
-  // so scanning further blocks reuses it without re-prompting
-  const yubikeySlotRef = useRef<Slot | undefined>(undefined)
+  // The main process holds the blockset restore in progress and answers
+  // each call about a block with one outcome, which says what to show
+  // or ask next (see the outcomes in src/handlers/restore.ts). The view
+  // makes one call at a time. While a block is being tried, the drop
+  // target is off and another block is ignored. While a passphrase is
+  // being tried, its prompt stays open, and no block comes while a
+  // modal shows
+  const restoringBlockRef = useRef(false)
+  const [isRestoringBlock, setIsRestoringBlock] = useState(false)
+  const [showNotPartOfBlocksetModal, setShowNotPartOfBlocksetModal] =
+    useState(false)
+  const [showNoPassphraseModal, setShowNoPassphraseModal] = useState(false)
+  // Whether the passphrase prompt was reached from the “No passphrase”
+  // modal, for the block last scanned — it then offers to unlock
+  // without a passphrase. Cleared when another block comes, so the
+  // button stays while the prompt fades
+  const [
+    passphraseModalFromNoPassphraseModal,
+    setPassphraseModalFromNoPassphraseModal,
+  ] = useState(false)
+  // Why a block could not be unlocked when no passphrase is at fault —
+  // shown in a modal of its own, as the passphrase prompt has nothing
+  // to ask
+  const [blockError, setBlockError] = useState<null | ErrorState<
+    | "routes.restore.couldNotUnlockBlock"
+    | "routes.restore.restoringBlockRequiresNewerVersion"
+  >>(null)
   const codeRef = useRef<string>(null)
   const scannedCodesRef = useRef<Set<string>>(new Set())
   const [showPassphraseModal, setShowPassphraseModal] = useState(false)
@@ -1201,6 +1227,15 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     "common.stopRestoreDescription",
     "common.stop"
   )
+  // Leaving the view stops a blockset restore in progress, whose blocks
+  // would have to be scanned again — never at once with the archive
+  // above, which is restored once the blockset is
+  useLeavePrompt(
+    showScanNextBlockBadge === true && secret === null,
+    "common.stopRestore",
+    "routes.restore.stopBlocksetRestoreDescription",
+    "common.stop"
+  )
   // Why the archive was not restored — a file refused and a restoration
   // that failed alike, said in a modal as everything that follows a
   // file being dropped or chosen is: it shows wherever the view is
@@ -1214,60 +1249,22 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   >>(null)
   useEffect(() => {
     return () => {
-      window.api.invoke.restoreReset()
+      void window.api.invoke.resetRestoreSession()
     }
   }, [])
-  const compute = async () => {
-    const code = codeRef.current
-    if (code === null || code === "") {
+  // Show what a call about a block returned — the block’s code, and
+  // what the user entered for it, if anything, which tells where an
+  // error shows
+  const handleResult = (
+    result: RestoreResult,
+    code: string,
+    entered: null | "passphrase" | "passphraseAndYubiKey"
+  ) => {
+    // The view was left while the call ran
+    if (leftRef.current === true) {
       return
     }
-    const payload = parsePayload(code)
-    if (payload === null) {
-      return
-    }
-    if (props.exportMode === true && props.handlePayload !== undefined) {
-      scannerRef.current?.stop()
-      await props.handlePayload(payload)
-      return
-    }
-    const result = await window.api.invoke.restore(
-      passphraseRef.current,
-      payload,
-      yubikeySlotRef.current
-    )
-    setIsUnlocking(false)
-    if (result.success === false) {
-      if (result.yubikeyErrorCode !== undefined) {
-        scannerRef.current?.stop()
-        setShowScanNextBlockBadge(false)
-        setPassphraseError(yubikeyErrorMessage(result.yubikeyErrorCode))
-        setShowPassphraseModal(true)
-      } else if (
-        /shares did not combine to a valid secret/i.test(result.error) === true
-      ) {
-        showNextBlockNotification()
-        scannerRef.current?.clear()
-        if (scannerRef.current?.isUsingCamera() === true) {
-          scannerRef.current?.start()
-        }
-        scannedCodesRef.current.add(code)
-        setShowScanNextBlockBadge(true)
-        setShowPassphraseModal(false)
-        setPassphraseError(null)
-      } else {
-        scannerRef.current?.stop()
-        setShowScanNextBlockBadge(false)
-        setPassphraseError(
-          result.unsupportedVersion === true
-            ? "routes.restore.restoringBlockRequiresNewerVersion"
-            : yubikeySlotRef.current === undefined
-              ? "routes.restore.couldNotUnlockBlock"
-              : "routes.restore.couldNotUnlockBlockYubiKey"
-        )
-        setShowPassphraseModal(true)
-      }
-    } else if (result.success === true) {
+    if (result.outcome === "secret") {
       hideNotificationSlot(blockNotificationSlot)
 
       scannerRef.current?.stop()
@@ -1279,6 +1276,130 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       if (result.detachedArchive !== undefined) {
         setDetachedArchive(result.detachedArchive)
       }
+      return
+    }
+    if (result.outcome === "nextBlockRequired") {
+      showNextBlockNotification()
+      scannerRef.current?.clear()
+      if (scannerRef.current?.isUsingCamera() === true) {
+        scannerRef.current?.start()
+      }
+      scannedCodesRef.current.add(code)
+      setShowScanNextBlockBadge(true)
+      setShowPassphraseModal(false)
+      setPassphraseError(null)
+      return
+    }
+    // Every other outcome shows a modal — the camera stops
+    scannerRef.current?.stop()
+    if (result.outcome === "passphraseRequired") {
+      setPassphraseError(null)
+      setShowPassphraseModal(true)
+    } else if (result.outcome === "noPassphraseConfirmationRequired") {
+      setShowPassphraseModal(false)
+      setShowNoPassphraseModal(true)
+    } else if (result.outcome === "notPartOfBlockset") {
+      setShowNotPartOfBlocksetModal(true)
+    } else if (entered === null) {
+      // The user entered no passphrase, so the error shows in a modal
+      // of its own, not in the passphrase prompt
+      setShowPassphraseModal(false)
+      setBlockError({
+        message:
+          result.unsupportedVersion === true
+            ? "routes.restore.restoringBlockRequiresNewerVersion"
+            : "routes.restore.couldNotUnlockBlock",
+      })
+    } else if (result.yubikeyErrorCode !== undefined) {
+      setPassphraseError(yubikeyErrorMessage(result.yubikeyErrorCode))
+      setShowPassphraseModal(true)
+    } else {
+      setPassphraseError(
+        result.unsupportedVersion === true
+          ? "routes.restore.restoringBlockRequiresNewerVersion"
+          : entered === "passphrase"
+            ? "routes.restore.couldNotUnlockBlock"
+            : "routes.restore.couldNotUnlockBlockYubiKey"
+      )
+      setShowPassphraseModal(true)
+    }
+  }
+  // The block last scanned, dropped or chosen, with its code — every
+  // call names the block it is about
+  const readBlock = (): null | {
+    code: string
+    payload: Payload | LegacyPayload
+  } => {
+    const code = codeRef.current
+    if (code === null || code === "") {
+      return null
+    }
+    const payload = parsePayload(code)
+    if (payload === null) {
+      return null
+    }
+    return { code: code, payload: payload }
+  }
+  // Restore the block that was scanned, dropped or chosen. The main
+  // process says what the block needs, or restores it when it is part
+  // of the blockset restore in progress
+  const restoreBlock = async () => {
+    const block = readBlock()
+    if (block === null) {
+      return
+    }
+    if (props.exportMode === true && props.handlePayload !== undefined) {
+      scannerRef.current?.stop()
+      await props.handlePayload(block.payload)
+      return
+    }
+    restoringBlockRef.current = true
+    setIsRestoringBlock(true)
+    try {
+      handleResult(
+        await window.api.invoke.restoreBlock(block.payload),
+        block.code,
+        null
+      )
+    } finally {
+      restoringBlockRef.current = false
+      setIsRestoringBlock(false)
+    }
+  }
+  // Restore the block of a blockset with no passphrase, once the user
+  // has been told that the blockset was created with none
+  const restoreBlocksetBlockWithNoPassphrase = async () => {
+    const block = readBlock()
+    if (block === null) {
+      return
+    }
+    handleResult(
+      await window.api.invoke.restoreBlocksetBlockWithNoPassphrase(
+        block.payload
+      ),
+      block.code,
+      null
+    )
+  }
+  // Stop the blockset restore in progress — its blocks can be scanned
+  // again. The main process handles calls in the order they are sent,
+  // so a call made after this one finds the new session
+  const stopBlocksetRestore = () => {
+    void window.api.invoke.resetRestoreSession()
+    scannedCodesRef.current.clear()
+    hideNotificationSlot(blockNotificationSlot)
+    setShowScanNextBlockBadge(false)
+  }
+  // Scan on after a prompt about a block was closed or cancelled. The
+  // blockset restore in progress, if any, stays as it is: its next
+  // block is asked for again
+  const resumeScanning = () => {
+    scannerRef.current?.clear()
+    if (scannerRef.current?.isUsingCamera() === true) {
+      scannerRef.current?.start()
+    }
+    if (showScanNextBlockBadge === true) {
+      showNextBlockNotification()
     }
   }
   // Unlocked is a secret in hand, whatever it holds — an empty one is
@@ -1589,8 +1710,14 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               ? scanHint("routes.restore.scanDropOrChooseNextBlock")
               : scanHint("routes.restore.scanDropOrChooseBlock")
           }
-          dropzone={true}
+          dropzone={isRestoringBlock === false}
           handleCode={(code) => {
+            // One block at a time — a block chosen while another is
+            // being tried is ignored
+            if (restoringBlockRef.current === true) {
+              scannerRef.current?.clear()
+              return true
+            }
             // A code that is not a block is passed over before
             // anything is asked — a passphrase could unlock nothing.
             // The scanner lets go of the image it took of it, and a
@@ -1615,22 +1742,19 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             // Said of the block before, or asked before this one came
             hideNotificationSlot(blockNotificationSlot)
             codeRef.current = code
+            // Another block — its passphrase prompt offers to unlock
+            // without a passphrase only once it is reached from the
+            // “No passphrase” modal (see the prompt below)
+            setPassphraseModalFromNoPassphraseModal(false)
             scannerRef.current?.beep()
-            // The camera is stopped for what asks something of the
-            // user, the passphrase, and only paused for what takes a
-            // moment on its own, a block being unlocked with the
-            // passphrase already given — it stays open, and scans on
-            // the moment the block is unlocked, where one stopped would
-            // take its time to open again between the blocks of a
-            // blockset
-            if (props.exportMode === true || passphraseRef.current !== "") {
-              scannerRef.current?.pause()
-              setPassphraseError(null)
-              void compute()
-            } else {
-              scannerRef.current?.stop()
-              setShowPassphraseModal(true)
-            }
+            // The camera is paused while the block is tried — it stays
+            // open, so it resumes at once when the next block of a
+            // blockset is required, while a camera that was stopped
+            // takes time to open again. It is stopped for every
+            // outcome that shows a modal (see handleResult above)
+            scannerRef.current?.pause()
+            setPassphraseError(null)
+            void restoreBlock()
             return true
           }}
           ref={scannerRef}
@@ -1643,12 +1767,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
           error={passphraseError}
           isUnlocking={isUnlocking}
           onClose={() => {
-            passphraseRef.current = ""
-            yubikeySlotRef.current = undefined
-            scannerRef.current?.clear()
-            if (scannerRef.current?.isUsingCamera() === true) {
-              scannerRef.current?.start()
-            }
+            resumeScanning()
             setShowPassphraseModal(false)
             setPassphraseError(null)
           }}
@@ -1656,23 +1775,104 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
             setPassphraseError(null)
           }}
           onSubmit={async (passphrase, options) => {
-            passphraseRef.current = passphrase
-            yubikeySlotRef.current =
+            const block = readBlock()
+            if (block === null) {
+              return
+            }
+            const slot =
               options.yubikey === true ? toSlot(options.slot) : undefined
             setPassphraseError(null)
             setIsUnlocking(true)
             // Whatever way the attempt ends — the modal cannot be
             // closed while it says it is unlocking
             try {
-              await compute()
+              handleResult(
+                await window.api.invoke.unlockBlock(
+                  block.payload,
+                  passphrase,
+                  slot
+                ),
+                block.code,
+                slot === undefined ? "passphrase" : "passphraseAndYubiKey"
+              )
             } finally {
               setIsUnlocking(false)
             }
           }}
           opened={showPassphraseModal}
+          // Does what “Continue” does in the “No passphrase” modal the
+          // prompt was reached from — the block unlocks without a
+          // passphrase
+          secondaryAction={
+            passphraseModalFromNoPassphraseModal === true
+              ? {
+                  label: t("routes.restore.unlockWithoutPassphrase"),
+                  onClick: () => {
+                    setPassphraseError(null)
+                    setShowPassphraseModal(false)
+                    void restoreBlocksetBlockWithNoPassphrase()
+                  },
+                }
+              : undefined
+          }
           submitLabel={t("components.passphraseModal.unlock")}
           title={t("components.passphraseModal.unlockBlock")}
           yubiKeyLabel={t("common.protectedWithYubiKey")}
+        />
+        {/* Shown for a block that is not part of the blockset being
+            restored. “Cancel” is the highlighted button, as it is the
+            right choice for a block scanned or dropped by mistake: the
+            main process changed nothing, so the blockset restore stays
+            as it is and its next block is asked for again. “Unlock”
+            stops the blockset restore, then restores the block as one
+            scanned with no blockset restore in progress */}
+        <ConfirmationModal
+          callToAction="cancel"
+          confirmLabel={t("components.passphraseModal.unlock")}
+          description={t("routes.restore.blockNotPartOfBlockset")}
+          layer="decision"
+          onCancel={() => {
+            setShowNotPartOfBlocksetModal(false)
+            resumeScanning()
+          }}
+          onConfirm={() => {
+            setShowNotPartOfBlocksetModal(false)
+            stopBlocksetRestore()
+            void restoreBlock()
+          }}
+          opened={showNotPartOfBlocksetModal}
+          title={t("components.passphraseModal.unlockBlock")}
+        />
+        {/* Shown for the first block of a blockset with no passphrase.
+            “Continue” restores the block. “Enter passphrase” opens the
+            passphrase prompt, which is how a concealed secret is
+            reached — only the passphrase entered is then tried, on
+            this block and the next ones. Cancelling scans on, as
+            closing the passphrase prompt does */}
+        <NoPassphraseModal
+          onCancel={() => {
+            resumeScanning()
+            setShowNoPassphraseModal(false)
+          }}
+          onContinue={() => {
+            setShowNoPassphraseModal(false)
+            void restoreBlocksetBlockWithNoPassphrase()
+          }}
+          onEnterPassphrase={() => {
+            setShowNoPassphraseModal(false)
+            setPassphraseError(null)
+            setPassphraseModalFromNoPassphraseModal(true)
+            setShowPassphraseModal(true)
+          }}
+          opened={showNoPassphraseModal}
+        />
+        {/* Closed, the view scans on, as after the passphrase prompt */}
+        <ErrorModal
+          error={blockError}
+          onClose={() => {
+            resumeScanning()
+            setBlockError(null)
+          }}
         />
       </Container>
     )

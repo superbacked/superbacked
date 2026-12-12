@@ -58,6 +58,7 @@ const api: Api = {
     computeBip85Mnemonic: invoke("computeBip85Mnemonic"),
     scheduleClipboardClear: invoke("scheduleClipboardClear"),
     create: invoke("create"),
+    createBlocksetWithNoPassphrase: invoke("createBlocksetWithNoPassphrase"),
     renderCarrierPdf: invoke("renderCarrierPdf"),
     renderCalibrationPdf: invoke("renderCalibrationPdf"),
     duplicate: invoke("duplicate"),
@@ -68,8 +69,12 @@ const api: Api = {
     print: invoke("print"),
     cancelPrintJobs: invoke("cancelPrintJobs"),
     save: invoke("save"),
-    restore: invoke("restore"),
-    restoreReset: invoke("restoreReset"),
+    restoreBlock: invoke("restoreBlock"),
+    unlockBlock: invoke("unlockBlock"),
+    restoreBlocksetBlockWithNoPassphrase: invoke(
+      "restoreBlocksetBlockWithNoPassphrase"
+    ),
+    resetRestoreSession: invoke("resetRestoreSession"),
     chooseDirectory: invoke("chooseDirectory"),
     chooseFiles: invoke("chooseFiles"),
     chooseBlockFile: invoke("chooseBlockFile"),

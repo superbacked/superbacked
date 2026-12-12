@@ -10,21 +10,32 @@ import {
   computeBlockKdfKey,
   decodeBlockContent,
   decodeBlockMessage,
+  decryptBlock,
+  decryptBlocksetBlockWithNoPassphrase,
   deriveBlockKey,
   deriveBlocksetKey,
+  deriveBlocksetWithNoPassphraseKey,
   encodeBlockContent,
   encodeBlockMessage,
+  encryptBlocksetBlockWithNoPassphrase,
   getBlockUsage,
   passphraseKeyInfo,
   qrCodeEcc,
   schemeVersion,
 } from "@/src/utilities/core/block"
-import { getDataLength } from "@/src/utilities/crypto/fixedSizeEncryption"
+import {
+  encrypt,
+  getDataLength,
+} from "@/src/utilities/crypto/fixedSizeEncryption"
 import {
   computeChallenge,
   computeResponseBoundKey,
 } from "@/src/utilities/crypto/passphraseKey"
-import { schemeHeaderLength } from "@/src/utilities/crypto/schemeHeader"
+import {
+  UnsupportedVersionError,
+  encodeSchemeHeader,
+  schemeHeaderLength,
+} from "@/src/utilities/crypto/schemeHeader"
 
 // Overhead a blockset adds to each message — the per-share overhead added
 // by secret-share-split plus the blockset scheme version byte (see
@@ -65,6 +76,88 @@ suite("block", () => {
   test("derives distinct block and blockset keys", () => {
     const key = Buffer.alloc(32, 1)
     assert.notDeepStrictEqual(deriveBlockKey(key), deriveBlocksetKey(key))
+  })
+
+  test("derives blockset with no passphrase key", () => {
+    // Derived from the block salt alone — a reference vector like the
+    // two above, computed the same way
+    assert.strictEqual(
+      deriveBlocksetWithNoPassphraseKey(Buffer.alloc(16, 2)).toString("hex"),
+      "f8dca4fc388d531b889b60005e9472a9ff59766bf89b958369e1a210e0faadcb"
+    )
+    // Never the key of a passphrase-protected share, should a stretched
+    // key and a salt ever hold the same bytes
+    const key = Buffer.alloc(32, 1)
+    assert.notDeepStrictEqual(
+      deriveBlocksetWithNoPassphraseKey(key),
+      deriveBlocksetKey(key)
+    )
+    assert.notDeepStrictEqual(
+      deriveBlocksetWithNoPassphraseKey(key),
+      deriveBlockKey(key)
+    )
+  })
+
+  test("seals a share with no passphrase beside concealed shares, each decrypted its own way", async () => {
+    // Blockset shares are binary messages
+    const share = Buffer.from([2, 0, 1, 2, 255, 254, 253])
+    const concealedShare = Buffer.from([2, 9, 8, 7, 0, 1, 2])
+    const payload = await encryptBlocksetBlockWithNoPassphrase(
+      share,
+      [{ message: concealedShare, passphrase: "lip gift name net sixth" }],
+      legacyKdfProfile,
+      "label"
+    )
+    const salt = Buffer.from(payload.salt, "base64")
+    const data = Buffer.from(payload.data, "base64")
+    assert.strictEqual(data.length, blockSize)
+    assert.strictEqual(payload.metadata.label, "label")
+    // Without a passphrase, the first secret’s share
+    assert.deepStrictEqual(
+      decryptBlocksetBlockWithNoPassphrase(salt, data),
+      share
+    )
+    // With its passphrase, the concealed secret’s share — a share like
+    // any blockset’s, under the blockset domain key
+    assert.deepStrictEqual(
+      await decryptBlock("lip gift name net sixth", salt, data, [
+        legacyKdfProfile,
+      ]),
+      { message: concealedShare, share: true }
+    )
+    // A passphrase never tries the key derived from the salt — a wrong
+    // one fails as a wrong passphrase
+    await assert.rejects(
+      decryptBlock("passphrase", salt, data, [legacyKdfProfile]),
+      { message: "Secret not found" }
+    )
+    // Bound to the block’s own salt — under another, the block is one
+    // that needs a passphrase
+    assert.strictEqual(
+      decryptBlocksetBlockWithNoPassphrase(Buffer.alloc(16, 2), data),
+      null
+    )
+  })
+
+  test("fails to decrypt shares of blocksets with no passphrase from a newer version", () => {
+    // The key authenticated, so an unknown version must report as such —
+    // never as a block that needs a passphrase
+    const salt = Buffer.alloc(16, 2)
+    const data = encrypt(
+      [
+        {
+          key: deriveBlocksetWithNoPassphraseKey(salt),
+          message: Buffer.concat([
+            encodeSchemeHeader(schemeVersion + 1),
+            Buffer.from([2, 0, 1]),
+          ]),
+        },
+      ],
+      blockSize
+    )
+    assert.throws(() => {
+      decryptBlocksetBlockWithNoPassphrase(salt, data)
+    }, UnsupportedVersionError)
   })
 
   // Reference vectors freeze both key derivation function key paths — the

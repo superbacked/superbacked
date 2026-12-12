@@ -14,7 +14,7 @@ Four terms ladder everything in this corpus — each level a facet of the one be
 Features are built on shared schemes, each specified once and consumed by address:
 
 - The [passphrase key](passphrase-key.md) scheme turns a memorized passphrase — optionally [YubiKey-protected](passphrase-key.md#yubikey-challenge-response) — into the encryption key of a [block](block.md) or [standalone archive](standalone-archive.md).
-- [Fixed-size encryption](fixed-size-encryption.md) encrypts secrets using passphrase keys into fixed-size blocks whose every byte is indistinguishable from random data — the layer blocks are built on, and through them [blocksets](blockset.md).
+- [Fixed-size encryption](fixed-size-encryption.md) encrypts secrets using passphrase keys into fixed-size blocks whose every byte is indistinguishable from random data — the layer blocks are built on, and through them [blocksets](blockset.md). A [blockset with no passphrase](blockset.md#blocksets-with-no-passphrase) is the one exception to passphrase keys: its first secret is encrypted using a key derived from the block salt.
 - [Detached archives](detached-archive.md) ride on blocks: a random master key embedded in a block expands into their keys, so no passphrase-derived key of their own exists.
 - The [derived key](derived-key.md) scheme derives keys statelessly from a label, a master passphrase and a YubiKey — the layer [derived passwords](derived-password.md) and [derived Bitcoin wallets](derived-bitcoin-wallet.md) are built on.
 

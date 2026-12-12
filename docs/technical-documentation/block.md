@@ -31,7 +31,7 @@ When you create a block, the app:
 3. Serializes the fixed-size encryption output as a JSON payload.
 4. Encodes the payload as a QR code and renders the block — a 4×6-inch card carrying the QR code alongside a label and a short hash, and Superbacked branding (the “Important document, do not discard” notice, superbacked.com/recover and the logo) unless the “Disable Superbacked branding on blocks” setting is enabled — printed or saved as a JPG or PDF file.
 
-To determine the scale a printer needs, the app prints a calibration block: one block shipped with the app ([src/handlers/calibrationBlock.json](../../src/handlers/calibrationBlock.json)), of the same fixed size as any other and sealed under a key drawn at random and kept nowhere, so it holds nothing to restore and no passphrase opens it (see `renderCalibrationPdf` in [src/handlers/create.ts](../../src/handlers/create.ts)). It is drawn like any block, labeled “Calibration block”, with “Sample” across its QR code (which no longer scans) and the two trim marks to measure between pointed out.
+To determine the scale a printer needs, the app prints a calibration block: one block shipped with the app ([src/handlers/calibrationBlock.json](../../src/handlers/calibrationBlock.json)), of the same fixed size as any other and sealed under a key drawn at random and kept nowhere, so it holds nothing to restore and no passphrase unlocks it (see `renderCalibrationPdf` in [src/handlers/create.ts](../../src/handlers/create.ts)). It is drawn like any block, labeled “Calibration block”, with “Sample” across its QR code (which no longer scans) and the two trim marks to measure between pointed out.
 
 ## Encryption
 
@@ -82,7 +82,7 @@ Superbacked hashes the payload using SHA-256 for integrity and identification; t
 
 ### Version declaration
 
-Every version 2 secret carries an 8-byte [scheme header](../../src/utilities/crypto/schemeHeader.ts) at the start of its message. A readable header would prove a secret exists, so the header is encrypted alongside the secret, preserving plausible deniability. When decrypting a block:
+Every version 2 secret carries an 8-byte [scheme header](../../src/utilities/crypto/schemeHeader.ts) at the start of its message. A readable header would prove a secret exists, so the header is encrypted alongside the secret, preserving plausible deniability. When decrypting a block using a passphrase:
 
 1. **Each enabled [KDF profile](../../src/shared/kdfProfiles.ts) is trialed.** A key is derived from the passphrase at that profile and decryption is attempted.
 2. **The authentication tag is the probe.** A tag authenticates only under the right key, so a successful decryption proves the passphrase and names the profile in one step.
@@ -107,4 +107,4 @@ With the app in restore mode:
 1. Scan, drag and drop or choose a block.
 2. Enter a passphrase — enabling “Protected with YubiKey” for [YubiKey-protected](#yubikey-second-factor) secrets.
 3. Click “Unlock”.
-4. The app decrypts the secret and asks whether to copy or show it. If a block belongs to a blockset, the app asks the user to scan the next block — see the [blockset technical documentation](blockset.md).
+4. The app decrypts the secret and asks whether to copy or show it. If a block belongs to a blockset, the app asks the user to scan the next block — see the [blockset technical documentation](blockset.md), which also covers [blocksets with no passphrase](blockset.md#blocksets-with-no-passphrase).

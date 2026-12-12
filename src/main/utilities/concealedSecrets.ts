@@ -43,7 +43,7 @@ export type ConcealedSecretsGuard = {
   // way for them
   remove: () => void
   // Whether turning the feature off would lose concealed secrets
-  wouldLose: boolean
+  wouldLoseConcealedSecrets: boolean
 }
 
 let guard: null | ConcealedSecretsGuard = null
@@ -55,13 +55,13 @@ export const getConcealedSecretsGuard = () => {
 // Called by the create route — withdrawn when it unmounts, so turning
 // the feature off elsewhere has nothing to ask about
 export const useConcealedSecretsGuard = (
-  wouldLose: boolean,
+  wouldLoseConcealedSecrets: boolean,
   remove: () => void
 ) => {
   useEffect(() => {
     const current: ConcealedSecretsGuard = {
       remove: remove,
-      wouldLose: wouldLose,
+      wouldLoseConcealedSecrets: wouldLoseConcealedSecrets,
     }
     guard = current
     return () => {
@@ -69,5 +69,5 @@ export const useConcealedSecretsGuard = (
         guard = null
       }
     }
-  }, [remove, wouldLose])
+  }, [remove, wouldLoseConcealedSecrets])
 }

@@ -161,7 +161,7 @@ Verification follows extraction: the GCM tag and the HMAC authenticate whole str
 With the app in create mode:
 
 1. Select the backup type and optionally enter a label.
-2. Enter the block or blockset secret and passphrase — the secret can be left empty once files are added, which makes the block [archive-only](#block-content).
+2. Enter the block or blockset secret and passphrase — the secret can be left empty once files are added, which makes the block [archive-only](#block-content). The first secret of a [blockset with no passphrase](blockset.md#blocksets-with-no-passphrase) takes none.
 3. Drag and drop or choose files and/or folders.
 4. Click “Continue”.
 5. Click “Create block and archive” or “Create blockset and archive”, then “Create” to confirm.
@@ -175,7 +175,7 @@ With the app in create mode:
 With the app in restore mode:
 
 1. Scan, drag and drop or choose one or more blocks.
-2. Enter the block or blockset passphrase.
+2. Enter the block or blockset passphrase — the first secret of a [blockset with no passphrase](blockset.md#blocksets-with-no-passphrase) asks for none.
 3. The app derives the archive filename from the embedded master key — through the block era’s chain, as the file must be located by name before it can be probed.
 4. Drag and drop or choose the detached archive with the filename matching the derived filename — for an archive-only block, “Choose and restore archive…” does the same.
 5. Choose where to save the detached archive content.
