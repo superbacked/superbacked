@@ -5,6 +5,7 @@ dist/
 node_modules/
 release-changelog.md
 release-checklist.md
+review-findings-*.md
 review-instructions.md
 superbacked-os/.borgignore
 superbacked-os/*.img
