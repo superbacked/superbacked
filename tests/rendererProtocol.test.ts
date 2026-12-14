@@ -3,7 +3,9 @@ import { suite, test } from "node:test"
 import { join } from "path"
 
 import {
+  buildConnectionAllowlist,
   buildContentSecurityPolicy,
+  connectionAllowlist,
   contentSecurityPolicy,
   isRendererUrl,
   rendererOrigin,
@@ -65,6 +67,30 @@ suite("resolveRendererFile", () => {
       `${rendererOrigin}/main_window/index.js`
     )
     assert.strictEqual(script?.headers["Content-Security-Policy"], undefined)
+  })
+
+  test("serves the connection allowlist on every response", () => {
+    // A page and a worker each hold a policy of their own, so a script
+    // served without it would run as a worker with none
+    for (const pathname of [
+      "main_window/index.html",
+      "main_window/index.js",
+      "25cfce784f9260537c7c.mjs",
+    ]) {
+      const file = resolveRendererFile(
+        rendererPath,
+        `${rendererOrigin}/${pathname}`
+      )
+      assert.strictEqual(
+        file?.headers["Connection-Allowlist"],
+        connectionAllowlist
+      )
+    }
+    assert.strictEqual(connectionAllowlist, "(response-origin)")
+    assert.strictEqual(
+      buildConnectionAllowlist(["ws://localhost:3000/*"]),
+      '(response-origin "ws://localhost:3000/*")'
+    )
   })
 
   test("keeps dot segments inside the bundle", () => {
