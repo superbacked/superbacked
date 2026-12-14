@@ -61,7 +61,12 @@
     },
     "clipboardQrCode": {
       "clipboardEmpty": "Le presse-papiers est vide",
-      "clipboardTooLong": "Le presse-papiers est trop long pour être affiché en code QR"
+      "clipboardTooLong": "Le presse-papiers est trop long pour être affiché en code QR",
+      "clipboardUnreadable": "Le presse-papiers ne peut pas être lu — wl-clipboard n’est pas installé"
+    },
+    "copyWithoutClearingClipboard": {
+      "copyWithoutClearing": "Copier sans effacement",
+      "copyWithoutClearingDescription": "Le presse-papiers ne peut pas être effacé sur ce système, car wl-clipboard n’est pas installé — le texte copié restera dans le presse-papiers jusqu’à son remplacement."
     },
     "settings": {
       "settings": "Réglages",
@@ -327,7 +332,9 @@
     "close": "Fermer",
     "copiedToClipboard_one": "Copié dans le presse-papiers, effacement dans {{count}} seconde…",
     "copiedToClipboard_other": "Copié dans le presse-papiers, effacement dans {{count}} secondes…",
+    "copiedToClipboardNotCleared": "Copié dans le presse-papiers",
     "copy": "Copier",
+    "couldNotCopyToClipboard": "Impossible de copier dans le presse-papiers",
     "done": "Terminer",
     "next": "Suivant",
     "show": "Afficher",

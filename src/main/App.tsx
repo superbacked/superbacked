@@ -21,6 +21,7 @@ import { setLocale } from "@/src/i18n"
 import About from "@/src/main/components/About"
 import ClipboardQrCode from "@/src/main/components/ClipboardQrCode"
 import ConcealedSecrets from "@/src/main/components/ConcealedSecrets"
+import CopyWithoutClearingClipboard from "@/src/main/components/CopyWithoutClearingClipboard"
 import Disclaimer from "@/src/main/components/Disclaimer"
 import MenuEvents, {
   MenuEventsContextConsumer,
@@ -770,8 +771,9 @@ const App = () => {
                       </Views>
                       <About />
                       <ClipboardQrCode />
-                      <Settings />
                       <ConcealedSecrets />
+                      <CopyWithoutClearingClipboard />
+                      <Settings />
                     </Fragment>
                   )
                 }}

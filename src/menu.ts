@@ -323,7 +323,8 @@ export const setMenu = () => {
         // to a phone or off a computer that is offline. The clipboard is
         // read here, as the item is chosen, and handed to the window:
         // a window that could ask for the clipboard could read it at
-        // any time. One that cannot be read shows as an empty one
+        // any time. One that cannot be read is said to be so, and is
+        // not taken for an empty one
         {
           label: t("menu.view.showClipboardAsQrCode"),
           enabled: ready,
@@ -332,13 +333,16 @@ export const setMenu = () => {
             if (focusedWindow === null) {
               return
             }
-            let text = ""
+            let text: null | string = null
             try {
               text = await readText()
             } catch {
-              // Nothing to show
+              // Unreadable — wl-clipboard missing on Wayland
             }
-            sendEvent(focusedWindow, "menuShowClipboardAsQrCode", text)
+            // The window may have closed while the clipboard was read
+            if (focusedWindow.isDestroyed() === false) {
+              sendEvent(focusedWindow, "menuShowClipboardAsQrCode", text)
+            }
           },
         },
         {

@@ -61,7 +61,12 @@
     },
     "clipboardQrCode": {
       "clipboardEmpty": "Clipboard is empty",
-      "clipboardTooLong": "Clipboard is too long to show as QR code"
+      "clipboardTooLong": "Clipboard is too long to show as QR code",
+      "clipboardUnreadable": "Clipboard cannot be read — wl-clipboard is not installed"
+    },
+    "copyWithoutClearingClipboard": {
+      "copyWithoutClearing": "Copy without clearing",
+      "copyWithoutClearingDescription": "Clipboard cannot be cleared on this system as wl-clipboard is not installed — copied text will stay on clipboard until replaced."
     },
     "settings": {
       "settings": "Settings",
@@ -327,7 +332,9 @@
     "close": "Close",
     "copiedToClipboard_one": "Copied to clipboard, clearing in {{count}} second…",
     "copiedToClipboard_other": "Copied to clipboard, clearing in {{count}} seconds…",
+    "copiedToClipboardNotCleared": "Copied to clipboard",
     "copy": "Copy",
+    "couldNotCopyToClipboard": "Could not copy to clipboard",
     "done": "Done",
     "next": "Next",
     "show": "Show",

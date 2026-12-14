@@ -31,8 +31,9 @@ const fitsQrCode = (text: string): boolean => {
 // so on the layer of the settings (see src/main/utilities/layers.ts).
 //
 // A clipboard with nothing to show is said to be so in a notification,
-// and no modal opens: one that is empty (or holds something that is not
-// text), and one that is too long for a QR code. The text is held while
+// and no modal opens: one that cannot be read (Wayland without
+// wl-clipboard), one that is empty (or holds something that is not
+// text) and one that is too long for a QR code. The text is held while
 // the modal shows and no longer
 const ClipboardQrCode: FunctionComponent = () => {
   const { t } = useTranslation()
@@ -41,6 +42,12 @@ const ClipboardQrCode: FunctionComponent = () => {
   useEffect(() => {
     const removeListener = window.api.events.menuShowClipboardAsQrCode(
       (clipboardText) => {
+        if (clipboardText === null) {
+          showInNotificationSlot(clipboardNotificationSlot, {
+            message: t("components.clipboardQrCode.clipboardUnreadable"),
+          })
+          return
+        }
         if (clipboardText === "") {
           showInNotificationSlot(clipboardNotificationSlot, {
             message: t("components.clipboardQrCode.clipboardEmpty"),

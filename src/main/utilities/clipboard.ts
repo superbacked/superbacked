@@ -3,6 +3,50 @@ import { t } from "i18next"
 import { showInNotificationSlot } from "@/src/main/utilities/notificationSlot"
 import { defaultClipboardClearSeconds } from "@/src/shared/clipboardClearSeconds"
 
+// The question asked before text is copied where the clipboard cannot
+// be cleared (see copySecretText below), answered by the modal mounted
+// for the whole window (see
+// src/main/components/CopyWithoutClearingClipboard.tsx). One is pending
+// at a time: asked again while one waits, the one waiting is answered
+// no
+let answerPendingConfirmation: null | ((confirmed: boolean) => void) = null
+const confirmationListeners = new Set<() => void>()
+
+const setPendingConfirmation = (
+  answer: null | ((confirmed: boolean) => void)
+) => {
+  answerPendingConfirmation = answer
+  for (const listener of confirmationListeners) {
+    listener()
+  }
+}
+
+export const subscribeToCopyConfirmation = (
+  listener: () => void
+): (() => void) => {
+  confirmationListeners.add(listener)
+  return () => {
+    confirmationListeners.delete(listener)
+  }
+}
+
+export const isCopyConfirmationPending = (): boolean => {
+  return answerPendingConfirmation !== null
+}
+
+export const answerCopyConfirmation = (confirmed: boolean) => {
+  const answer = answerPendingConfirmation
+  setPendingConfirmation(null)
+  answer?.(confirmed)
+}
+
+const confirmCopyWithoutClearing = async (): Promise<boolean> => {
+  answerCopyConfirmation(false)
+  return new Promise((resolve) => {
+    setPendingConfirmation(resolve)
+  })
+}
+
 // Copy a secret and schedule its deferred clearing — the write stays in
 // the renderer (navigator.clipboard needs only a focused window, no
 // helper process), while the conditional clear runs in the main process
@@ -15,19 +59,41 @@ import { defaultClipboardClearSeconds } from "@/src/shared/clipboardClearSeconds
 // write itself fail. The toast announces the wipe up front — same
 // wording as the command-line interface’s clear flow — so the clipboard
 // never clears by surprise.
-export const copySecretText = async (text: string): Promise<void> => {
-  await window.api.invoke.scheduleClipboardClear(text)
-  await navigator.clipboard.writeText(text)
-  const seconds =
-    window.api.invokeSync.getConfig("clipboardClearSeconds") ??
-    defaultClipboardClearSeconds
-  // Copied again while the toast shows, it is said again in its place
-  // — with a sign that the copy was taken, and its time anew, as the
-  // clearing was scheduled anew (see
-  // src/main/utilities/notificationSlot.ts)
-  showInNotificationSlot("copy", {
-    message: t("common.copiedToClipboard", { count: seconds }),
-  })
+//
+// Where the clipboard cannot be cleared at all (Wayland without
+// wl-clipboard), the text would stay on it for good: that is asked
+// about first, every time, so the toast that follows has no clearing
+// to announce. A copy that fails is said to have failed, as text taken
+// for copied is pasted from a clipboard that holds something else.
+//
+// Returns whether the text was copied
+export const copySecretText = async (text: string): Promise<boolean> => {
+  try {
+    const clearing = await window.api.invoke.scheduleClipboardClear(text)
+    if (clearing === false && (await confirmCopyWithoutClearing()) === false) {
+      return false
+    }
+    await navigator.clipboard.writeText(text)
+    const seconds =
+      window.api.invokeSync.getConfig("clipboardClearSeconds") ??
+      defaultClipboardClearSeconds
+    // Copied again while the toast shows, it is said again in its place
+    // — with a sign that the copy was taken, and its time anew, as the
+    // clearing was scheduled anew (see
+    // src/main/utilities/notificationSlot.ts)
+    showInNotificationSlot("copy", {
+      message:
+        clearing === true
+          ? t("common.copiedToClipboard", { count: seconds })
+          : t("common.copiedToClipboardNotCleared"),
+    })
+    return true
+  } catch {
+    showInNotificationSlot("copy", {
+      message: t("common.couldNotCopyToClipboard"),
+    })
+    return false
+  }
 }
 
 // A field text is typed in, whose selection is a part of what it holds
@@ -85,28 +151,40 @@ const handleCopyOrCut = (event: ClipboardEvent) => {
   if (text === null || text === "") {
     return
   }
-  if (event.type === "cut") {
-    // Only what can be changed is cut — elsewhere a cut does nothing,
-    // and must not turn into a copy
-    const activeElement = document.activeElement
-    if (
-      isTextField(activeElement) === false ||
-      activeElement.readOnly === true ||
-      activeElement.disabled === true
-    ) {
+  if (event.type === "copy") {
+    event.preventDefault()
+    void copySecretText(text)
+    return
+  }
+  // Only what can be changed is cut — elsewhere a cut does nothing, and
+  // must not turn into a copy
+  const field = document.activeElement
+  if (
+    isTextField(field) === false ||
+    field.readOnly === true ||
+    field.disabled === true
+  ) {
+    return
+  }
+  event.preventDefault()
+  const { selectionEnd, selectionStart } = field
+  void (async () => {
+    // What is cut is removed once it is copied and no sooner: a copy
+    // that failed, or was not gone through with, would otherwise leave
+    // the text nowhere
+    if ((await copySecretText(text)) === false || field.isConnected === false) {
       return
     }
-    event.preventDefault()
-    // Removed as the browser would have removed it: through the
-    // field’s own editing, so the field says it changed and the
-    // removal can be undone (see insertAtCursor in
-    // src/main/utilities/selection.ts)
+    // Removed as the browser would have removed it: through the field’s
+    // own editing, so the field says it changed and the removal can be
+    // undone (see insertAtCursor in src/main/utilities/selection.ts).
+    // The selection is put back first, as the question asked before a
+    // copy takes the focus from the field
+    field.focus()
+    field.setSelectionRange(selectionStart, selectionEnd)
     // eslint-disable-next-line @typescript-eslint/no-deprecated
     document.execCommand("delete")
-  } else {
-    event.preventDefault()
-  }
-  void copySecretText(text)
+  })()
 }
 
 /**

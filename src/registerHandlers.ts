@@ -111,8 +111,9 @@ export interface IpcEvents {
   menuToggleConcealedSecrets: EventListener<() => void>
   // The text the clipboard holds as the menu item is chosen, read by
   // the main process and pushed with the event — the window has no way
-  // of its own to read the clipboard
-  menuShowClipboardAsQrCode: EventListener<(text: string) => void>
+  // of its own to read the clipboard. `null` when the clipboard could
+  // not be read
+  menuShowClipboardAsQrCode: EventListener<(text: null | string) => void>
   windowEnteredFullScreen: EventListener<() => void>
   windowLeftFullScreen: EventListener<() => void>
   windowFocusChange: EventListener<(focused: boolean) => void>

@@ -99,6 +99,28 @@ export const readText = async (): Promise<string> => {
 }
 
 /**
+ * Check whether the clipboard can be read and cleared — it cannot on
+ * Wayland without wl-clipboard, which neither an AppImage nor an
+ * offline install of the deb brings (see `recommends` in
+ * builder.config.ts). Asked every time, as the answer changes once the
+ * package is installed
+ * @returns `false` when the tools reading and clearing need are missing
+ */
+export const canClearText = async (): Promise<boolean> => {
+  if (usesWayland() === false) {
+    return true
+  }
+  try {
+    await spawn("wl-paste", ["--version"])
+    return true
+  } catch (error) {
+    // Missing is the one answer that means it cannot — a tool that is
+    // there and fails is not this question’s to settle
+    return (error as NodeJS.ErrnoException).code !== "ENOENT"
+  }
+}
+
+/**
  * Clear clipboard
  */
 export const clearText = async (): Promise<void> => {
