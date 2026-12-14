@@ -2664,9 +2664,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 }}
                 onChange={setScale}
                 onKeyDown={(event) => {
-                  // Not a key still held from determining the scale,
-                  // which puts the focus here — that would print
-                  if (event.key === "Enter" && event.repeat === false) {
+                  if (event.key === "Enter") {
                     event.preventDefault()
                     printBlocks()
                   }

@@ -39,6 +39,7 @@ import Restore from "@/src/main/routes/Restore"
 import StartScreen from "@/src/main/routes/StartScreen"
 import VerifyBlockIntegrity from "@/src/main/routes/VerifyBlockIntegrity"
 import { watchCopies } from "@/src/main/utilities/clipboard"
+import { watchHeldEnter } from "@/src/main/utilities/heldEnter"
 import { layers } from "@/src/main/utilities/layers"
 import {
   notificationAutoCloseMs,
@@ -76,6 +77,11 @@ const App = () => {
   // src/main/utilities/clipboard.ts)
   useEffect(() => {
     return watchCopies()
+  }, [])
+  // Enter acts once per press anywhere in the window (see
+  // src/main/utilities/heldEnter.ts)
+  useEffect(() => {
+    return watchHeldEnter()
   }, [])
   return (
     <MantineEmotionProvider cache={emotionCache}>
