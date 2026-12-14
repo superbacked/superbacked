@@ -1190,8 +1190,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   // src/handlers/print.ts) — a page the printer already holds still
   // prints. The token keeps whether the blocks were kept before the
   // run, which a cancelled one gives back, and whether every block is
-  // with the printer: leaving the view then lets the print finish, as
-  // the blocks are kept by it
+  // with the printer: leaving the view then lets the print finish
   const printRunRef = useRef<null | { blocksKept: boolean; queued: boolean }>(
     null
   )
@@ -1300,13 +1299,15 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             return
           }
         }
-        // Every block is with the printer — what it makes of them is
-        // out of the app’s sight
+        // Every block is with the printer, which is not yet every block
+        // printed: a printer that is asleep, offline or out of paper
+        // takes the jobs all the same. The blocks count as kept once
+        // its queue has emptied, so leaving before then still asks
         run.queued = true
-        setBlocksKept(true)
         if ((await waitForPrinter(printerName, cancelled)) === false) {
           return
         }
+        setBlocksKept(true)
         printRunRef.current = null
         hideNotificationSlot(printingNotificationSlot)
         setIsPrinting(false)
