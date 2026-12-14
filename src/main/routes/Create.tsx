@@ -429,9 +429,11 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     selectedPrinter ??
     ""
   const [isPrinting, setIsPrinting] = useState(false)
-  // What goes wrong printing is said in a modal — the preview has no
-  // form to say it in
+  // What goes wrong printing or saving is said in a modal — the preview
+  // has no form to say it in
   const [error, setError] = useState<null | ErrorState<
+    | "routes.create.couldNotSaveBlock"
+    | "routes.create.couldNotSaveBlockset"
     | "routes.create.couldNotSaveHash"
     | "routes.create.pleaseConnectPrinter"
     | "routes.create.printerCommunicationFailed"
@@ -2345,6 +2347,13 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                       void window.api.invoke.openPath(directoryPath)
                     },
                     slot: savedNotificationSlot,
+                  })
+                } else if (result.canceled !== true) {
+                  setError({
+                    message:
+                      qrs.length > 1
+                        ? "routes.create.couldNotSaveBlockset"
+                        : "routes.create.couldNotSaveBlock",
                   })
                 }
               }}

@@ -445,6 +445,8 @@
       "save": "Save",
       "blockSaved": "Block saved",
       "blocksetSaved": "Blockset saved",
+      "couldNotSaveBlock": "Could not save block",
+      "couldNotSaveBlockset": "Could not save blockset",
       "showHash_one": "Show hash",
       "showHash_other": "Show hashes",
       "showHashDescription_one": "Hash stored separately from block verifies that block has not been tampered with — for high-stakes secrets, sign saved file using PGP.",

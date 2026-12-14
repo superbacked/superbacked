@@ -445,6 +445,8 @@
       "save": "Enregistrer",
       "blockSaved": "Bloc enregistré",
       "blocksetSaved": "Ensemble de blocs enregistré",
+      "couldNotSaveBlock": "Impossible d’enregistrer le bloc",
+      "couldNotSaveBlockset": "Impossible d’enregistrer l’ensemble de blocs",
       "showHash_one": "Afficher le hachage",
       "showHash_other": "Afficher les hachages",
       "showHashDescription_one": "Le hachage conservé séparément du bloc vérifie que le bloc n’a pas été altéré — pour les secrets à enjeux élevés, signez le fichier enregistré avec PGP.",

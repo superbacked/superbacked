@@ -8,16 +8,26 @@ import { Qr } from "@/src/handlers/create"
 
 export type Format = "jpg" | "pdf"
 
+// Save blocks as files. A save that was cancelled is told from one that
+// failed, which the view says (as src/handlers/saveBlockHashes.ts
+// does). Files written before a failure are left where they are
 export default async (
   qrs: Qr[],
   formats: Format[]
-): Promise<{ success: boolean; directoryPath?: string }> => {
-  const message =
-    qrs.length > 1
-      ? t("handlers.save.chooseWhereToSaveBlockset")
-      : t("handlers.save.chooseWhereToSaveBlock")
-  const saveDialogReturnValue = await chooseDirectory(message)
-  if (saveDialogReturnValue.canceled !== true) {
+): Promise<{
+  success: boolean
+  canceled?: boolean
+  directoryPath?: string
+}> => {
+  try {
+    const message =
+      qrs.length > 1
+        ? t("handlers.save.chooseWhereToSaveBlockset")
+        : t("handlers.save.chooseWhereToSaveBlock")
+    const saveDialogReturnValue = await chooseDirectory(message)
+    if (saveDialogReturnValue.canceled === true) {
+      return { success: false, canceled: true }
+    }
     const selectedPath = saveDialogReturnValue.filePath
     for (const qr of qrs) {
       if (formats.includes("jpg")) {
@@ -30,6 +40,7 @@ export default async (
       }
     }
     return { success: true, directoryPath: selectedPath }
+  } catch {
+    return { success: false }
   }
-  return { success: false }
 }
