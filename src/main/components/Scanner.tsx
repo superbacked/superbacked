@@ -11,7 +11,6 @@ import {
   Text,
 } from "@mantine/core"
 import { IconDeviceDesktop, IconSettings, IconVideo } from "@tabler/icons-react"
-import decodeQR from "qr/decode.js"
 import {
   Fragment,
   ReactNode,
@@ -30,8 +29,9 @@ import Dropzone from "@/src/main/components/Dropzone"
 import ErrorModal, { ErrorState } from "@/src/main/components/ErrorModal"
 import { framePadding } from "@/src/main/components/Frame"
 import Loading from "@/src/main/components/Loading"
-import confirmationSound from "@/src/main/confirmation.wav"
+import { playConfirmationSound } from "@/src/main/utilities/confirmationSound"
 import { useDebounce } from "@/src/main/utilities/debounce"
+import { decodeQrCode } from "@/src/main/utilities/decodeQrCode"
 import { useEscape } from "@/src/main/utilities/escape"
 import { fileToImageData } from "@/src/main/utilities/fileToImageData"
 import {
@@ -39,12 +39,6 @@ import {
   useFocusReturnTarget,
 } from "@/src/main/utilities/focus"
 import { showRefusalNotification } from "@/src/main/utilities/refusalNotification"
-
-const audio = new Audio(confirmationSound)
-
-const play = async () => {
-  await audio.play()
-}
 
 const maxFrameRate = 24
 const minVideoWidth = 1280
@@ -360,20 +354,8 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
         computingRef.current = false
         return
       }
-      let code: null | string = null
-      if (typeof BarcodeDetector !== "undefined") {
-        // Use BarcodeDetector when available (currently macOS-only, see https://developer.mozilla.org/en-US/docs/Web/API/BarcodeDetector)
-        const barcodeDetector = new BarcodeDetector({ formats: ["qr_code"] })
-        const detectedBarcodes = await barcodeDetector.detect(imageData)
-        code = detectedBarcodes[0]?.rawValue ?? null
-      } else {
-        // Use qr as fallback (see https://github.com/paulmillr/qr)
-        try {
-          code = decodeQR(imageData)
-        } catch {
-          // QR code not found, continue scanning
-        }
-      }
+      // No QR code found: a camera goes on scanning
+      const code = await decodeQrCode(imageData)
       if (isUsingDropzone === false) {
         // A code still in sight is not handed over again (see
         // lastSeenRef) — a file dropped or chosen is, every time
@@ -408,7 +390,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
           showRefusalNotification("components.scanner.fileNotABlock")
         }
         if (autoBeep === true) {
-          void play()
+          void playConfirmationSound()
         }
         if (autoStop === true) {
           stop()
@@ -667,7 +649,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
   }
 
   const beep = useCallback(() => {
-    void play()
+    void playConfirmationSound()
   }, [])
 
   const clear = useCallback(() => {
@@ -922,6 +904,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
           // Not while a scan is under way — the camera has the scanner
           // then, and the hint shown offers to stop it only
           active={dropzone === true && isStreaming === false}
+          filesOnly
           maxFiles={1}
           maxSize={1 * 1024 ** 2} // 1 MB
           // Everything dropped, with what the limits above turned away

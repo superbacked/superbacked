@@ -51,6 +51,12 @@ export const routes: Route[] = [
   },
 ]
 
+// The view that shows the hash of blocks and verifies them against
+// saved hashes (see src/main/routes/VerifyBlockIntegrity.tsx). Not a
+// route of the list above: the File menu alone leads to it, in a
+// section of its own, and the start screen has no card for it
+export const verifyBlockIntegrityPath = "/verify-block-integrity"
+
 // Whether the route at this index opens a new group — where the File
 // menu draws its separator
 export const startsGroup = (index: number) => {

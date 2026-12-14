@@ -12,6 +12,7 @@
       "restore": "Restaurer",
       "duplicate": "Dupliquer",
       "provisionYubiKey": "Provisionner une YubiKey",
+      "verifyBlockIntegrity": "Vérifier l’intégrité du bloc",
       "newWindow": "Nouvelle fenêtre",
       "closeWindow": "Fermer la fenêtre"
     },
@@ -51,6 +52,11 @@
       "version": "Version",
       "copyright": "Copyright",
       "allRightsReserved": "Tous droits réservés"
+    },
+    "blockFileDropzone": {
+      "dropOneFileAtATime": "Déposez un fichier à la fois",
+      "dropOrChooseAnotherBlock": "Déposer ou <file>choisir</file> un autre bloc",
+      "fileNotABlock": "Le fichier n’est pas un bloc"
     },
     "settings": {
       "settings": "Réglages",
@@ -130,6 +136,9 @@
       "noPassphraseWithMultipleArchivesAndConcealedSecretsDescription_other": "{{threshold}} des {{shares}} blocs de l’ensemble de blocs sont requis pour restaurer les secrets et les archives — la restauration des secrets {{positions}} nécessite également des phrases de passe",
       "noPassphraseArchiveOnlyWithConcealedSecretsDescription_one": "{{threshold}} des {{shares}} blocs de l’ensemble de blocs sont requis pour restaurer les archives — la restauration de l’archive {{positions}} nécessite également une phrase de passe",
       "noPassphraseArchiveOnlyWithConcealedSecretsDescription_other": "{{threshold}} des {{shares}} blocs de l’ensemble de blocs sont requis pour restaurer les archives — la restauration des archives {{positions}} nécessite également des phrases de passe"
+    },
+    "dropzone": {
+      "dropFileNotFolder": "Déposez un fichier, pas un dossier"
     },
     "disclaimer": {
       "superbackedOsRecommendation": "Pour les secrets à enjeux élevés, utiliser <anchor><bold>Superbacked OS</bold></anchor> — un système d’exploitation durci qui fonctionne hors ligne et ne persiste rien sur le disque.",
@@ -256,6 +265,24 @@
     "startScreenButton": {
       "startScreen": "Écran de démarrage"
     },
+    "verifyIntegrity": {
+      "hashesRequired": "Les hachages sont requis",
+      "hashesInvalid": "Les hachages sont invalides",
+      "fileNotHashFile": "Le fichier n’est pas un fichier de hachages",
+      "dropOneFileAtATime": "Déposez un fichier à la fois",
+      "dropOrChooseHashFileToVerifyIntegrity": "Déposer ou <file>choisir</file> le fichier de hachages pour vérifier l’intégrité",
+      "verifyIntegrityDescription": "Tapez, scannez, déposez ou choisissez les hachages enregistrés à la création des blocs pour vérifier que les blocs n’ont pas été altérés.",
+      "typeHashes": "Taper les hachages (séparés par des virgules)…",
+      "scanQrCode": "Scanner le code QR",
+      "blockNotVerified_one": "Le bloc {{shortHashes}} n’est pas vérifié — son hachage n’a pas été fourni ou le bloc a été altéré.",
+      "blockNotVerified_other": "Les blocs {{shortHashes}} ne sont pas vérifiés — leurs hachages n’ont pas été fournis ou les blocs ont été altérés.",
+      "blockMatchesHash_one": "Le bloc correspond au hachage fourni",
+      "blockMatchesHash_other": "Les blocs correspondent aux hachages fournis",
+      "verified": "Vérifié",
+      "notVerified": "Non vérifié",
+      "scanAnotherBlock": "Scanner un autre bloc",
+      "blockAlreadyScanned": "Bloc déjà scanné"
+    },
     "weakPassphraseDisclaimerModal": {
       "weakPassphrase": "Phrase de passe faible",
       "easyToBruteForceWarning": "Cette phrase de passe est très vulnérable aux attaques par force brute — <bold>ne l’utilisez pas pour protéger un secret à enjeux élevés.</bold>",
@@ -282,6 +309,10 @@
     "save": {
       "chooseWhereToSaveBlock": "Choisir où enregistrer le bloc",
       "chooseWhereToSaveBlockset": "Choisir où enregistrer l’ensemble de blocs"
+    },
+    "saveBlockHashes": {
+      "chooseWhereToSaveHash_one": "Choisir où enregistrer le hachage",
+      "chooseWhereToSaveHash_other": "Choisir où enregistrer les hachages"
     }
   },
   "common": {
@@ -401,7 +432,22 @@
       "determine": "Déterminer",
       "save": "Enregistrer",
       "blockSaved": "Bloc enregistré",
-      "blocksetSaved": "Ensemble de blocs enregistré"
+      "blocksetSaved": "Ensemble de blocs enregistré",
+      "showHash_one": "Afficher le hachage",
+      "showHash_other": "Afficher les hachages",
+      "showHashDescription_one": "Le hachage conservé séparément du bloc vérifie que le bloc n’a pas été altéré — pour les secrets à enjeux élevés, signez le fichier enregistré avec PGP.",
+      "showHashDescription_other": "Les hachages conservés séparément des blocs vérifient que les blocs n’ont pas été altérés — pour les secrets à enjeux élevés, signez le fichier enregistré avec PGP.",
+      "hashLabels": {
+        "attorney": "Avocat",
+        "heirs": "Héritiers",
+        "notary": "Notaire",
+        "safeDepositBox": "Coffret de sûreté",
+        "vault": "Coffre-fort"
+      },
+      "hashSaved_one": "Hachage enregistré",
+      "hashSaved_other": "Hachages enregistrés",
+      "couldNotSaveHash_one": "Impossible d’enregistrer le hachage",
+      "couldNotSaveHash_other": "Impossible d’enregistrer les hachages"
     },
     "duplicate": {
       "couldNotDuplicateBlock": "Impossible de dupliquer le bloc"
@@ -455,6 +501,7 @@
       "restoringBlockRequiresNewerVersion": "La restauration du bloc nécessite une version plus récente de Superbacked",
       "scanDropOrChooseBlock": "Scanner, déposer ou <file>choisir</file> le bloc",
       "scanDropOrChooseNextBlock": "Scanner, déposer ou <file>choisir</file> le bloc suivant",
+      "scanDropOrChooseAnotherBlockOrGoBack": "Scanner, déposer ou <file>choisir</file> un autre bloc ou <back>revenir</back>",
       "scanBlockOrStopCamera": "Scanner le bloc ou <action>arrêter la caméra</action>",
       "scanBlockOrStopScreenRecording": "Scanner le bloc ou <action>arrêter l’enregistrement de l’écran</action>",
       "scanNextBlockOrStopCamera": "Scanner le bloc suivant ou <action>arrêter la caméra</action>",
@@ -469,6 +516,7 @@
       "totpUri": "URI TOTP",
       "unlockWithoutPassphrase": "Sans phrase de passe",
       "verify": "Vérifier",
+      "verifyIntegrity": "Vérifier l’intégrité",
       "words": "Mots",
       "yubikeyChallengeResponseSecret": "Secret défi-réponse YubiKey"
     },

@@ -12,7 +12,12 @@ import { t } from "i18next"
 // Commented out with the language menu below — see src/shared/i18n.ts.
 // import { locales, resources } from "@/src/shared/i18n"
 // import { getLocale, setLocale } from "@/src/locale"
-import { Route, routes, startsGroup } from "@/src/shared/routes"
+import {
+  Route,
+  routes,
+  startsGroup,
+  verifyBlockIntegrityPath,
+} from "@/src/shared/routes"
 import { getSenderWebContents } from "@/src/utilities/ipc/handleContext"
 import { sendEvent } from "@/src/utilities/ipc/sendEvent"
 
@@ -163,6 +168,22 @@ export const setMenu = () => {
           items.push(routeItem(route))
           return items
         }),
+        { type: "separator" },
+        {
+          label: t("menu.file.verifyBlockIntegrity"),
+          accelerator: runningMacOS ? "Shift+Command+V" : "Shift+Ctrl+V",
+          enabled: ready,
+          async click() {
+            const focusedWindow = getFocusedWindow()
+            if (focusedWindow !== null) {
+              sendEvent(
+                focusedWindow,
+                "menuTriggeredRoute",
+                verifyBlockIntegrityPath
+              )
+            }
+          },
+        },
         { type: "separator" },
         {
           label: `${t("menu.file.newWindow")}`,

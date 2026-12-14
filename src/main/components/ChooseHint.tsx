@@ -8,13 +8,19 @@ interface ChooseHintProps {
   // and `<folder>` for one of each, and `<choose>` for both at once —
   // the hints are few, so they are named here
   i18nKey:
+    | "components.blockFileDropzone.dropOrChooseAnotherBlock"
     | "components.fileManager.dropOrChooseFilesOrFolders"
+    | "components.verifyIntegrity.dropOrChooseHashFileToVerifyIntegrity"
     | "routes.create.dropOrChooseFileOrFolderToCreateAndBindArchiveToBlock"
     | "routes.create.dropOrChooseFileOrFolderToCreateAndBindArchiveToBlockset"
     | "routes.restore.dropOrChooseArchiveToRestore"
     | "routes.restore.scanDropOrChooseBlock"
     | "routes.restore.scanDropOrChooseNextBlock"
+    | "routes.restore.scanDropOrChooseAnotherBlockOrGoBack"
     | "routes.startScreen.dropOrChooseFileOrFolderToCreateOrRestoreArchive"
+  // Leaves for the view that led here, where the hint offers to — its
+  // `<back>` tag marks the word for it
+  onBack?: () => void
   // Opens a dialog that takes files and folders alike — given by hints
   // that take both, and used where the system has such a dialog
   onChooseAny?: () => void
@@ -57,6 +63,12 @@ const ChooseHint: FunctionComponent<ChooseHintProps> = (props) => {
   return (
     <Trans
       components={{
+        back:
+          props.onBack === undefined ? (
+            <ChooseWord />
+          ) : (
+            <ChooseLink onChoose={props.onBack} />
+          ),
         choose:
           together === true ? (
             <ChooseLink onChoose={props.onChooseAny} />

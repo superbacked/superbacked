@@ -69,6 +69,8 @@ const api: Api = {
     print: invoke("print"),
     cancelPrintJobs: invoke("cancelPrintJobs"),
     save: invoke("save"),
+    computeBlockHashes: invoke("computeBlockHashes"),
+    saveBlockHashes: invoke("saveBlockHashes"),
     restoreBlock: invoke("restoreBlock"),
     unlockBlock: invoke("unlockBlock"),
     restoreBlocksetBlockWithNoPassphrase: invoke(

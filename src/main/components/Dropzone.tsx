@@ -3,7 +3,7 @@ import {
   DropzoneFullScreenProps as MantineDropzoneFullScreenProps,
   FileWithPath as MantineFileWithPath,
 } from "@mantine/dropzone"
-import { FunctionComponent } from "react"
+import { FunctionComponent, useRef } from "react"
 
 import { isModalOpened, useModalOpened } from "@/src/main/components/Modal"
 import {
@@ -11,7 +11,10 @@ import {
   useCovered,
   useLaunchTermsAccepted,
 } from "@/src/main/utilities/cover"
-import { hideRefusalNotification } from "@/src/main/utilities/refusalNotification"
+import {
+  hideRefusalNotification,
+  showRefusalNotification,
+} from "@/src/main/utilities/refusalNotification"
 
 export type FileWithPath = MantineFileWithPath
 
@@ -22,10 +25,22 @@ export type DropzoneProps = Omit<
   MantineDropzoneFullScreenProps,
   "getFilesFromEvent" | "onDrop" | "onReject" | "styles" | "zIndex"
 > & {
+  // Takes files and no folder: a folder dropped on its own is turned
+  // away here and said to be one, before the host looks into it — it
+  // would find no file in it to read, and say of a folder that it is
+  // not the file it takes
+  filesOnly?: boolean
   onDrop?: MantineDropzoneFullScreenProps["onDrop"]
 }
 
-export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
+export const Dropzone: FunctionComponent<DropzoneProps> = (allProps) => {
+  const { filesOnly, ...props } = allProps
+  // Whether what was just dropped is one folder, on a drop target that
+  // takes files only — read from the drop itself, which is where a
+  // folder can be told from a file, and acted on once the drop is
+  // handed over. Several things dropped together are left to the host,
+  // which says how many it takes
+  const folderRefusedRef = useRef(false)
   // Nothing is dropped before the launch terms are accepted — what a
   // drop opens would open behind them (see src/main/utilities/cover.ts)
   const launchTermsAccepted = useLaunchTermsAccepted()
@@ -55,13 +70,27 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
       active={
         props.active !== false && modalOpened === false && covered === false
       }
-      getFilesFromEvent={async (event) =>
-        "dataTransfer" in event && event.dataTransfer !== null
-          ? Array.from(event.dataTransfer.files)
-          : []
-      }
+      // What a drop holds is read as it lands and before anything is
+      // awaited: its items are gone once the event is over
+      getFilesFromEvent={async (event) => {
+        if ("dataTransfer" in event === false || event.dataTransfer === null) {
+          return []
+        }
+        if (event.type === "drop") {
+          const items = Array.from(event.dataTransfer.items)
+          folderRefusedRef.current =
+            filesOnly === true &&
+            items.length === 1 &&
+            items[0]?.webkitGetAsEntry()?.isDirectory === true
+        }
+        return Array.from(event.dataTransfer.files)
+      }}
       onDrop={(files) => {
-        if (isDropAllowed() === true && props.onDrop !== undefined) {
+        if (
+          isDropAllowed() === true &&
+          folderRefusedRef.current === false &&
+          props.onDrop !== undefined
+        ) {
           props.onDrop(files)
         }
       }}
@@ -79,6 +108,10 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (props) => {
           // so afterwards (see
           // src/main/utilities/refusalNotification.ts)
           hideRefusalNotification()
+          if (folderRefusedRef.current === true) {
+            showRefusalNotification("components.dropzone.dropFileNotFolder")
+            return
+          }
           if (props.onDropAny !== undefined) {
             props.onDropAny(files, fileRejections)
           }

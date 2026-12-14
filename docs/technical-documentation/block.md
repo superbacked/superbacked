@@ -80,6 +80,20 @@ return {
 
 Superbacked hashes the payload using SHA-256 for integrity and identification; the first eight characters (a **short hash**) are included on the block so you can identify and match blocks at a glance. The hash is not a confidentiality mechanism — a block’s security rests entirely on its encrypted payload.
 
+### Integrity
+
+A block carries nothing that tells whether it is the one its owner created. The hash does, when it is kept apart from the block: it covers the whole payload, so replacing a block or altering any part of it — a secret, the padding, the label — gives another hash.
+
+- **The hash is the SHA-256 of the text the QR code holds**, as 64 hexadecimal characters (see `computeBlockHashes` in [src/handlers/blockHashes.ts](../../src/handlers/blockHashes.ts)). It takes no passphrase, so whoever keeps a block can verify it without being able to unlock it
+- **The short hash is for telling blocks apart, not for integrity**: at 32 bits, a block can be crafted to match one. It is also printed on the block, which whoever replaces a block prints anew
+- **Creation shows the hashes**: once blocks are created, “Show hashes…” lets their hashes be copied, saved as a file or shown as a QR code. The file and the QR code hold the same JSON: the label of the blocks and a `hashes` list with one entry per block, its hash and an optional label that reveals who custodies the block or where it is located (see `encodeBlockHashes` in [src/shared/blockHashes.ts](../../src/shared/blockHashes.ts))
+- **Verification compares them**: saved hashes are dropped or chosen as a file, scanned as a QR code or typed, then each block given is said to be verified or not (see `verifyBlockHashes` in [src/shared/blockHashes.ts](../../src/shared/blockHashes.ts)). Hashes are compared whole. Labels are shown and not compared
+- **A result says what the comparison proves and no more**: a block that is verified has a saved hash, so it is the block that hash was saved for. A block that is not verified has none, and why is not known: its hash was not among those given — too few, the wrong ones, one mistyped — or the block was replaced or altered. Nothing is inferred to tell these apart, so a block that is not verified is never called anything milder. Saved hashes with no block are not shown, as they say nothing of the blocks given: a threshold of blocks restores a blockset
+- **Any block can be hashed**: File → “Verify block integrity” shows the hash of each block that is scanned, dropped or chosen, with no passphrase and nothing restored (see [src/main/routes/VerifyBlockIntegrity.tsx](../../src/main/routes/VerifyBlockIntegrity.tsx)) — for blocks created before hashes were saved, for hashes that were lost and for telling which block is at fault when a restoration does not complete
+- **Blocks are verified before or after they are restored**: from there, “Verify integrity” verifies the blocks scanned against saved hashes — what a custodian, an attorney or a notary can do alone. Once a secret is restored, “Verify integrity” verifies the blocks it was restored from
+
+Verification detects and does not prevent: a secret whose blocks were replaced is still not restored from them. It is worth what the saved hashes are worth, so they are kept where whoever could replace a block cannot reach them — in a will or with a notary. The saved file can also be signed using PGP, which lets whoever holds its owner’s public key tell that the hashes are the owner’s. The app neither signs nor verifies signatures, and it reads the file as saved: a detached signature leaves the file as it is, while a clear-signed file is no longer one the app takes. A block that matches is the one that was created, and nothing is said of blocks that were not given. So a secret is verified by verifying the blocks it was restored from, before it is relied on.
+
 ### Version declaration
 
 Every version 2 secret carries an 8-byte [scheme header](../../src/utilities/crypto/schemeHeader.ts) at the start of its message. A readable header would prove a secret exists, so the header is encrypted alongside the secret, preserving plausible deniability. When decrypting a block using a passphrase:
@@ -99,6 +113,7 @@ With the app in create mode:
 3. Optionally, enable concealed secrets under View → “Enable concealed secrets” and add them using the “Add secret” button — each with its own passphrase — up to three secrets in all, block capacity permitting.
 4. Click “Create block”, then “Create” to confirm.
 5. The app encrypts the secret(s) and asks the user to print the block or save it as a JPG or PDF file.
+6. Optionally, click “Show hash…”, enter a label for the hash, then click “Save…” or “Show as QR code” to keep the hash apart from the block (see [Integrity](#integrity)).
 
 ## Restoration workflow
 
@@ -108,3 +123,4 @@ With the app in restore mode:
 2. Enter a passphrase — enabling “Protected with YubiKey” for [YubiKey-protected](#yubikey-second-factor) secrets.
 3. Click “Unlock”.
 4. The app decrypts the secret and asks whether to copy or show it. If a block belongs to a blockset, the app asks the user to scan the next block — see the [blockset technical documentation](blockset.md), which also covers [blocksets with no passphrase](blockset.md#blocksets-with-no-passphrase).
+5. Optionally, click “Verify integrity” and drop, choose, scan or type the hash saved when the block was created (see [Integrity](#integrity)).

@@ -12,6 +12,7 @@
       "restore": "Restore",
       "duplicate": "Duplicate",
       "provisionYubiKey": "Provision YubiKey",
+      "verifyBlockIntegrity": "Verify block integrity",
       "newWindow": "New window",
       "closeWindow": "Close window"
     },
@@ -51,6 +52,11 @@
       "version": "Version",
       "copyright": "Copyright",
       "allRightsReserved": "All rights reserved"
+    },
+    "blockFileDropzone": {
+      "dropOneFileAtATime": "Drop one file at a time",
+      "dropOrChooseAnotherBlock": "Drop or <file>choose</file> another block",
+      "fileNotABlock": "File is not a block"
     },
     "settings": {
       "settings": "Settings",
@@ -130,6 +136,9 @@
       "noPassphraseWithMultipleArchivesAndConcealedSecretsDescription_other": "{{threshold}} of {{shares}} blocks of blockset required to restore secrets and archives — restoring secrets {{positions}} also requires passphrases",
       "noPassphraseArchiveOnlyWithConcealedSecretsDescription_one": "{{threshold}} of {{shares}} blocks of blockset required to restore archives — restoring archive {{positions}} also requires passphrase",
       "noPassphraseArchiveOnlyWithConcealedSecretsDescription_other": "{{threshold}} of {{shares}} blocks of blockset required to restore archives — restoring archives {{positions}} also requires passphrases"
+    },
+    "dropzone": {
+      "dropFileNotFolder": "Drop file, not folder"
     },
     "disclaimer": {
       "superbackedOsRecommendation": "For high-stakes secrets, use <anchor><bold>Superbacked OS</bold></anchor> — a hardened operating system that runs offline and persists nothing to disk.",
@@ -256,6 +265,24 @@
     "startScreenButton": {
       "startScreen": "Start screen"
     },
+    "verifyIntegrity": {
+      "hashesRequired": "Hashes required",
+      "hashesInvalid": "Hashes invalid",
+      "fileNotHashFile": "File is not a hash file",
+      "dropOneFileAtATime": "Drop one file at a time",
+      "dropOrChooseHashFileToVerifyIntegrity": "Drop or <file>choose</file> hash file to verify integrity",
+      "verifyIntegrityDescription": "Type, scan, drop or choose hashes saved when blocks were created to verify that blocks have not been tampered with.",
+      "typeHashes": "Type hashes (comma-separated)…",
+      "scanQrCode": "Scan QR code",
+      "blockNotVerified_one": "Block {{shortHashes}} is not verified — its hash was not provided or block has been tampered with.",
+      "blockNotVerified_other": "Blocks {{shortHashes}} are not verified — their hashes were not provided or blocks have been tampered with.",
+      "blockMatchesHash_one": "Block matches provided hash",
+      "blockMatchesHash_other": "Blocks match provided hashes",
+      "verified": "Verified",
+      "notVerified": "Not verified",
+      "scanAnotherBlock": "Scan another block",
+      "blockAlreadyScanned": "Block already scanned"
+    },
     "weakPassphraseDisclaimerModal": {
       "weakPassphrase": "Weak passphrase",
       "easyToBruteForceWarning": "Passphrase is easy to brute-force — <bold>do not use it to protect high-stakes secret.</bold>",
@@ -282,6 +309,10 @@
     "save": {
       "chooseWhereToSaveBlock": "Choose where to save block",
       "chooseWhereToSaveBlockset": "Choose where to save blockset"
+    },
+    "saveBlockHashes": {
+      "chooseWhereToSaveHash_one": "Choose where to save hash",
+      "chooseWhereToSaveHash_other": "Choose where to save hashes"
     }
   },
   "common": {
@@ -401,7 +432,22 @@
       "determine": "Determine",
       "save": "Save",
       "blockSaved": "Block saved",
-      "blocksetSaved": "Blockset saved"
+      "blocksetSaved": "Blockset saved",
+      "showHash_one": "Show hash",
+      "showHash_other": "Show hashes",
+      "showHashDescription_one": "Hash stored separately from block verifies that block has not been tampered with — for high-stakes secrets, sign saved file using PGP.",
+      "showHashDescription_other": "Hashes stored separately from blocks verify that blocks have not been tampered with — for high-stakes secrets, sign saved file using PGP.",
+      "hashLabels": {
+        "attorney": "Attorney",
+        "heirs": "Heirs",
+        "notary": "Notary",
+        "safeDepositBox": "Safe deposit box",
+        "vault": "Vault"
+      },
+      "hashSaved_one": "Hash saved",
+      "hashSaved_other": "Hashes saved",
+      "couldNotSaveHash_one": "Could not save hash",
+      "couldNotSaveHash_other": "Could not save hashes"
     },
     "duplicate": { "couldNotDuplicateBlock": "Could not duplicate block" },
     "provisionYubiKey": {
@@ -453,6 +499,7 @@
       "restoringBlockRequiresNewerVersion": "Restoring block requires a newer version of Superbacked",
       "scanDropOrChooseBlock": "Scan, drop or <file>choose</file> block",
       "scanDropOrChooseNextBlock": "Scan, drop or <file>choose</file> next block",
+      "scanDropOrChooseAnotherBlockOrGoBack": "Scan, drop or <file>choose</file> another block or <back>go back</back>",
       "scanBlockOrStopCamera": "Scan block or <action>stop camera</action>",
       "scanBlockOrStopScreenRecording": "Scan block or <action>stop screen recording</action>",
       "scanNextBlockOrStopCamera": "Scan next block or <action>stop camera</action>",
@@ -467,6 +514,7 @@
       "totpUri": "TOTP URI",
       "unlockWithoutPassphrase": "Unlock without passphrase",
       "verify": "Verify",
+      "verifyIntegrity": "Verify integrity",
       "words": "Words",
       "yubikeyChallengeResponseSecret": "YubiKey challenge-response secret"
     },

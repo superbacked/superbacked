@@ -51,6 +51,7 @@ import Scanner, {
   ScannerRef,
   ScannerSourceType,
 } from "@/src/main/components/Scanner"
+import VerifyIntegrity from "@/src/main/components/VerifyIntegrity"
 import { copySecretText } from "@/src/main/utilities/clipboard"
 import {
   FocusReturnTarget,
@@ -1032,15 +1033,19 @@ const AppletModal: FunctionComponent<AppletModalProps> = (props) => {
   )
 }
 
+// What a view that only needs a block does with it — the payload, and
+// the text the block’s QR code holds, which is what a block is hashed
+// from (see src/main/routes/VerifyBlockIntegrity.tsx)
 export type HandlePayload = (
-  payload: Payload | LegacyPayload
+  payload: Payload | LegacyPayload,
+  code: string
 ) => Promise<boolean>
 
 // What a scanned code holds, when it is a block — any QR code can be
 // scanned or dropped, and only a block is worth a passphrase. Legacy
 // payloads carry iv and headers as well; salt and data are what every
 // payload shares
-const parsePayload = (code: string): null | Payload | LegacyPayload => {
+export const parsePayload = (code: string): null | Payload | LegacyPayload => {
   try {
     const payload: unknown = JSON.parse(code)
     if (
@@ -1064,6 +1069,8 @@ const parsePayload = (code: string): null | Payload | LegacyPayload => {
 interface RestoreProps {
   exportMode?: boolean
   handlePayload?: HandlePayload
+  // Leaves the scanner for the view that led to it (see scanHint below)
+  onBack?: () => void
 }
 
 const Restore: FunctionComponent<RestoreProps> = (props) => {
@@ -1078,6 +1085,9 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   // dropped (see src/main/components/ChooseHint.tsx). Shown while the
   // scanner is idle only: a scan under way takes neither a drop nor a
   // chosen file, so its hints are plain text
+  // A view that scans a block after others, and can do without it,
+  // gives a way back to them: the hint then asks for another block and
+  // offers to go back, as the scanner has no button of its own
   const scanHint = (
     key:
       | "routes.restore.scanDropOrChooseBlock"
@@ -1085,7 +1095,12 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   ) => {
     return (
       <ChooseHint
-        i18nKey={key}
+        i18nKey={
+          props.onBack !== undefined
+            ? "routes.restore.scanDropOrChooseAnotherBlockOrGoBack"
+            : key
+        }
+        onBack={props.onBack}
         onChooseFile={() => {
           void scannerRef.current?.chooseFile()
         }}
@@ -1185,6 +1200,13 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   // in place of showing or copying a secret (see archiveOnlySecret in
   // src/utilities/core/block.ts)
   const [archiveOnly, setArchiveOnly] = useState(false)
+  // The codes of the blocks the secret was restored from, and their
+  // hashes once the user asks to verify integrity — a step that takes
+  // the place of the result until it is left (see
+  // src/main/components/VerifyIntegrity.tsx)
+  const [restoredBlockCodes, setRestoredBlockCodes] = useState<string[]>([])
+  const [restoredBlockHashes, setRestoredBlockHashes] = useState<string[]>([])
+  const [verifyingIntegrity, setVerifyingIntegrity] = useState(false)
   const [showSecret, setShowSecret] = useState(false)
   // Focus follows what the view shows: the scanner’s start button takes
   // it as the view opens, the result takes it from the scanner it
@@ -1192,7 +1214,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   // time the control that had the focus is gone (see
   // src/main/utilities/focus.ts)
   const viewRef = useFocusOnShow<HTMLDivElement>(
-    `${secret !== null}:${showSecret}`
+    `${secret !== null}:${showSecret}:${verifyingIntegrity}`
   )
   // Closing only flips showAppletModal — the applet survives so content
   // stays stable while the modal fades out
@@ -1268,6 +1290,9 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
       hideNotificationSlot(blockNotificationSlot)
 
       scannerRef.current?.stop()
+      // The blocks collected for a blockset, then the one that restored
+      // the secret
+      setRestoredBlockCodes([...scannedCodesRef.current, code])
       scannedCodesRef.current.clear()
 
       setSecret(result.message)
@@ -1350,7 +1375,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     }
     if (props.exportMode === true && props.handlePayload !== undefined) {
       scannerRef.current?.stop()
-      await props.handlePayload(block.payload)
+      await props.handlePayload(block.payload, block.code)
       return
     }
     restoringBlockRef.current = true
@@ -1480,6 +1505,38 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         await restoreArchive(file.name, file.absolutePath)
       }
     }
+    // Verifying integrity is offered whatever the view shows of the
+    // secret — the hashes are computed when asked for
+    const verifyIntegrityButton = (
+      <Button
+        onClick={async () => {
+          setRestoredBlockHashes(
+            await window.api.invoke.computeBlockHashes(restoredBlockCodes)
+          )
+          setVerifyingIntegrity(true)
+        }}
+        variant="default"
+      >
+        {t("routes.restore.verifyIntegrity")}
+      </Button>
+    )
+    // In place of the result, whose drop target takes an archive — the
+    // step has its own, for saved hashes
+    if (verifyingIntegrity === true) {
+      return (
+        <VerifyIntegrity
+          blockHashes={restoredBlockHashes}
+          onBack={() => {
+            setVerifyingIntegrity(false)
+          }}
+          // Done with verifying, not with the secret — back to the
+          // result
+          onDone={() => {
+            setVerifyingIntegrity(false)
+          }}
+        />
+      )
+    }
     // What restores the archive, there for as long as the block is
     // open — whether its secret is shown or not: the drop target and
     // its hint, and what a restoration shows as it runs and when it
@@ -1489,6 +1546,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         {detachedArchive === null ? null : (
           <Fragment>
             <Dropzone
+              filesOnly
               // None is taken while an archive is being restored, when
               // a second restoration would stop the first — the cover
               // shown meanwhile turns every drop away (see
@@ -1618,6 +1676,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
               >
                 {t("common.copy")}
               </Button>
+              {verifyIntegrityButton}
               <Button
                 onClick={() => {
                   trigger(startScreenPath)
@@ -1657,6 +1716,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
                 >
                   {t("routes.restore.chooseAndRestoreArchive")}
                 </Button>
+                {verifyIntegrityButton}
                 <Button
                   onClick={() => {
                     trigger(startScreenPath)
@@ -1685,6 +1745,7 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
                 >
                   {t("routes.restore.showSecret")}
                 </Button>
+                {verifyIntegrityButton}
                 <Button
                   onClick={() => {
                     trigger(startScreenPath)

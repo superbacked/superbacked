@@ -363,6 +363,7 @@ const watchPark = (container: HTMLElement, park: HTMLElement): void => {
       firstShown(container, primaryButton)
     if (target !== null) {
       stopParkWatch()
+      placeCaretAtEnd(target)
       focusControl(target)
     }
   })
@@ -408,6 +409,10 @@ export const focusContent = (
   if (options?.outlined === true) {
     focusFieldToCorrect(target)
   } else {
+    // A field that holds something — one returned to with what was
+    // typed in it — takes the caret after it, like every field the app
+    // sends the user to (see placeCaretAtEnd)
+    placeCaretAtEnd(target)
     focusControl(target)
   }
 }

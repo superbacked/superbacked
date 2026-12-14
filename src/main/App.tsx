@@ -1,6 +1,7 @@
 import { Global, css } from "@emotion/react"
 import {
   ActionIcon,
+  Autocomplete,
   Button,
   Input,
   MantineProvider,
@@ -34,12 +35,14 @@ import Duplicate from "@/src/main/routes/Duplicate"
 import ProvisionYubiKey from "@/src/main/routes/ProvisionYubiKey"
 import Restore from "@/src/main/routes/Restore"
 import StartScreen from "@/src/main/routes/StartScreen"
+import VerifyBlockIntegrity from "@/src/main/routes/VerifyBlockIntegrity"
 import { layers } from "@/src/main/utilities/layers"
 import {
   notificationAutoCloseMs,
   notificationHeight,
 } from "@/src/main/utilities/notificationSlot"
 import { startScreenPath } from "@/src/main/utilities/routes"
+import { verifyBlockIntegrityPath } from "@/src/shared/routes"
 
 import "@fontsource/roboto-mono/latin-400.css"
 import "@fontsource/roboto-mono/latin-700.css"
@@ -150,6 +153,34 @@ const App = () => {
             ],
           },
           components: {
+            // A text field that suggests — sized like every input and
+            // with the options of a select (see Select below), so it
+            // sits among its siblings as one of them. Its dropdown is a
+            // popover and takes the popover’s surface (see Popover
+            // below)
+            Autocomplete: Autocomplete.extend({
+              vars: (_theme, props) => {
+                const size = props.size ?? "sm"
+                return {
+                  wrapper: {
+                    "--input-height": getSize(size, "sb-input-height"),
+                    "--input-padding-y": getSize(size, "sb-input-padding-y"),
+                    "--input-padding": getSize(size, "sb-input-padding-y"),
+                    "--input-line-height": "var(--mantine-line-height)",
+                  },
+                }
+              },
+              styles: {
+                option: {
+                  color: "var(--mantine-color-text)",
+                  borderRadius: "var(--mantine-radius-sm)",
+                  "&[data-combobox-selected]": {
+                    backgroundImage: "var(--sb-gradient)",
+                    color: "var(--mantine-color-dark-9)",
+                  },
+                },
+              },
+            }),
             Combobox: {
               styles: {
                 dropdown: {
@@ -717,6 +748,10 @@ const App = () => {
                           <Route
                             element={<Duplicate key={context.key} />}
                             path="/duplicate"
+                          />
+                          <Route
+                            element={<VerifyBlockIntegrity key={context.key} />}
+                            path={verifyBlockIntegrityPath}
                           />
                           <Route
                             element={<ProvisionYubiKey key={context.key} />}

@@ -1,5 +1,6 @@
 import styled from "@emotion/styled"
 import {
+  Autocomplete,
   Box,
   Button,
   CloseButton,
@@ -18,7 +19,7 @@ import {
 } from "@mantine/core"
 import { useForm } from "@mantine/form"
 import { useDisclosure } from "@mantine/hooks"
-import { IconPrinter } from "@tabler/icons-react"
+import { IconPrinter, IconQrcode } from "@tabler/icons-react"
 import leven from "leven"
 import {
   Fragment,
@@ -33,6 +34,7 @@ import { Trans, useTranslation } from "react-i18next"
 import { useLocation, useNavigate } from "react-router"
 
 import { Qr, Result, Secret } from "@/src/handlers/create"
+import BlockHashText from "@/src/main/components/BlockHashText"
 import ChooseHint from "@/src/main/components/ChooseHint"
 import ConfirmationModal from "@/src/main/components/ConfirmationModal"
 import CreateDisclaimerModal from "@/src/main/components/CreateDisclaimerModal"
@@ -52,12 +54,14 @@ import Modal from "@/src/main/components/Modal"
 import PassphraseInputWithStrength, {
   PassphraseInputWithStrengthRef,
 } from "@/src/main/components/PassphraseInputWithStrength"
+import QrCodeModal from "@/src/main/components/QrCodeModal"
 import Scanner, { ScannerRef } from "@/src/main/components/Scanner"
 import SecretTextareaWithUsage from "@/src/main/components/SecretTextareaWithUsage"
 import WeakPassphraseDisclaimerModal from "@/src/main/components/WeakPassphraseDisclaimerModal"
 import YubiKeyProtection from "@/src/main/components/YubiKeyProtection"
 import YubiKeyTouchModal from "@/src/main/components/YubiKeyTouchModal"
 import { YubiKeySecretHandoff } from "@/src/main/routes/ProvisionYubiKey"
+import { copySecretText } from "@/src/main/utilities/clipboard"
 import {
   useConcealedSecretsEnabled,
   useConcealedSecretsGuard,
@@ -87,6 +91,7 @@ import { useActiveKdfProfile } from "@/src/main/utilities/useActiveKdfProfile"
 import { useDefaultYubiKeySlot } from "@/src/main/utilities/useDefaultYubiKeySlot"
 import { useYubiKeyTouchAwaited } from "@/src/main/utilities/useYubiKeyTouchAwaited"
 import { useTrapFocusOnceWindowFocused } from "@/src/main/utilities/windowFocus"
+import { BlockHash, encodeBlockHashes } from "@/src/shared/blockHashes"
 import { PaperSize, PrintSetting } from "@/src/shared/types/print"
 import {
   YubiKeyErrorMessage,
@@ -126,6 +131,30 @@ const printingNotificationSlot = "printing"
 // The slot of the notification that says a block or a blockset was
 // saved, said again in its place when saved again
 const savedNotificationSlot = "blockSaved"
+
+// The label the hashes of blocks are saved and shown with — the label
+// of the blocks, `null` when they have none
+const getBlockHashesLabel = (qrs: Qr[]): null | string => {
+  const label = qrs[0]?.label
+  return label === undefined || label === "" ? null : label
+}
+
+// The hashes of blocks as they are saved and shown, each with the label
+// given to it — who custodies its block or where it is located, `null`
+// when none is given, one of spaces alone included. Labels are held by
+// hash
+const getBlockHashes = (
+  qrs: Qr[],
+  hashLabels: Record<string, string>
+): BlockHash[] => {
+  return qrs.map((qr) => {
+    const label = (hashLabels[qr.hash] ?? "").trim()
+    return {
+      hash: qr.hash,
+      label: label === "" ? null : label,
+    }
+  })
+}
 
 // Show the notification of a print: it stays for as long as the print
 // runs and offers to cancel it. The one of a print just cancelled may
@@ -325,6 +354,19 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   const [secretIndex, setSecretIndex] = useState(0)
   const [selection, setSelection] = useState<null | SelectionWithElement>(null)
   const [showScanner, setShowScanner] = useState(false)
+  // Whether the view of the blocks gives way to the one their hashes
+  // are saved or shown as a QR code from
+  const [showingHashes, setShowingHashes] = useState(false)
+  const showHashesButtonRef = useRef<HTMLButtonElement>(null)
+  // What the QR code of the hashes view holds: the hash of one block,
+  // or the hashes of all with their labels. Closing only flips
+  // showHashesQrCodeModal — the text survives so the QR code stays
+  // while the modal fades out
+  const [hashesQrCode, setHashesQrCode] = useState("")
+  const [showHashesQrCodeModal, setShowHashesQrCodeModal] = useState(false)
+  // The label given to each hash before hashes leave the app, by hash —
+  // optional, and held to the length of a block’s label
+  const [hashLabels, setHashLabels] = useState<Record<string, string>>({})
   const [showDisclaimer, setShowDisclaimer] = useState(false)
   // Concealed secrets are a feature turned on from the View menu, for
   // the session and from any view (see
@@ -390,6 +432,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   // What goes wrong printing is said in a modal — the preview has no
   // form to say it in
   const [error, setError] = useState<null | ErrorState<
+    | "routes.create.couldNotSaveHash"
     | "routes.create.pleaseConnectPrinter"
     | "routes.create.printerCommunicationFailed"
     | "routes.create.printerDoesNotSupportPaperSize"
@@ -604,7 +647,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
   const archiveModalFocusReturn = useFocusReturnTarget()
   const viewFocusReturn = useFocusReturnTarget()
   const frameRef = useFocusOnShow<HTMLDivElement>(
-    `${step}:${secretIndex}:${form.values.secrets.length}:${hasDetachedArchive(
+    `${step}:${showingHashes}:${secretIndex}:${form.values.secrets.length}:${hasDetachedArchive(
       secrets[secretIndex]
     )}`,
     true,
@@ -1054,6 +1097,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         }
         resetForm()
         setQrs(result.qrs)
+        setShowingHashes(false)
         setBlocksKept(false)
         setIsCreating(false)
         setStep("preview")
@@ -2153,6 +2197,22 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         void handlePrint(selectedPrinter, paperSize)
       }
     }
+    // Labels suggested for a hash — who may custody a block or where
+    // it may be located — in the alphabetical order of the app’s
+    // language. Suggestions only: any label can be typed
+    const hashLabelSuggestions = [
+      t("routes.create.hashLabels.attorney"),
+      t("routes.create.hashLabels.heirs"),
+      t("routes.create.hashLabels.notary"),
+      t("routes.create.hashLabels.safeDepositBox"),
+      t("routes.create.hashLabels.vault"),
+    ].sort((first, second) => first.localeCompare(second, i18n.language))
+    const blockHashes = getBlockHashes(qrs, hashLabels)
+    const blockHashesLabel = getBlockHashesLabel(qrs)
+    // Hashes leave the app once every label given fits, like a block’s
+    const hashLabelsValid = blockHashes.every((blockHash) => {
+      return (blockHash.label ?? "").length <= maxLabelLength
+    })
     const applyMeasuredWidth = () => {
       if (typeof measuredWidth !== "number" || measuredWidth <= 0) {
         return
@@ -2222,95 +2282,272 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         </BlockContainer>
       )
     }
+    const blocksView = (
+      <Frame ref={frameRef}>
+        <Blocks>
+          {blocks}
+          <Space h="lg" />
+          <Button.Group sx={{ display: "inline-block" }}>
+            <Button
+              data-autofocus
+              disabled={isPrinting}
+              loading={isPrinting}
+              onClick={async () => {
+                const printers = await window.api.invoke.getPrinters()
+                if (printers.length === 0) {
+                  setError({
+                    message: "routes.create.pleaseConnectPrinter",
+                  })
+                  return
+                }
+                setPrinterData(
+                  printers.map((printer) => ({
+                    label: printer.displayName,
+                    value: printer.name,
+                  }))
+                )
+                // Prefer the last selected printer (if still available),
+                // otherwise fall back to the system default.
+                const savedPrinter = window.api.invokeSync.getConfig("printer")
+                const target =
+                  printers.find((printer) => printer.name === savedPrinter)
+                    ?.name ??
+                  (await window.api.invoke.getDefaultPrinter())?.name ??
+                  null
+                if (target !== null && target !== "") {
+                  void selectPrinter(target)
+                } else {
+                  setSelectedPrinter(null)
+                  setSupportedPaperSizes([])
+                  setPaperSize(null)
+                }
+                setShowPrintModal(true)
+              }}
+              ref={printButtonRef}
+              variant="default"
+            >
+              {t("routes.create.print")}…
+            </Button>
+            <Button
+              onClick={async () => {
+                const result = await window.api.invoke.save(qrs, ["jpg", "pdf"])
+                const directoryPath = result.directoryPath
+                if (result.success === true && directoryPath !== undefined) {
+                  setBlocksKept(true)
+                  showNotificationWithButton({
+                    message:
+                      qrs.length > 1
+                        ? t("routes.create.blocksetSaved")
+                        : t("routes.create.blockSaved"),
+                    buttonLabel: t("common.show"),
+                    buttonOnClick: () => {
+                      void window.api.invoke.openPath(directoryPath)
+                    },
+                    slot: savedNotificationSlot,
+                  })
+                }
+              }}
+              variant="default"
+            >
+              {t("routes.create.save")}…
+            </Button>
+            <Button
+              onClick={() => {
+                setShowingHashes(true)
+              }}
+              ref={showHashesButtonRef}
+              variant="default"
+            >
+              {t("routes.create.showHash", { count: qrs.length })}…
+            </Button>
+            {/* Done means finished with the flow — the start screen, as
+                in every other flow (another backup is one card away
+                there). Through the trigger, so blocks neither printed
+                nor saved are asked about first */}
+            <Button
+              onClick={() => {
+                trigger(startScreenPath)
+              }}
+              variant="default"
+            >
+              {t("common.done")}
+            </Button>
+          </Button.Group>
+        </Blocks>
+      </Frame>
+    )
+    // The hashes of the blocks, to keep apart from them — what
+    // restoring compares the blocks with to verify that none was
+    // replaced or altered (see src/main/components/VerifyIntegrity.tsx).
+    // Saved as a file or shown as a QR code, which carries them off a
+    // computer that is offline. A view of its own in place of the
+    // blocks, which stays through each action, as hashes may be kept in
+    // more than one way — back is what returns to the blocks, so it
+    // sits apart from the group
+    const hashesView = (
+      <Frame ref={frameRef} tabIndex={-1}>
+        <Text size="sm">
+          {t("routes.create.showHashDescription", { count: qrs.length })}
+        </Text>
+        {/* A label too long is said as it is typed, and nothing is
+            saved or shown until it fits */}
+        {qrs.map((qr, index) => {
+          const hashLabel = hashLabels[qr.hash] ?? ""
+          return (
+            <Fragment key={qr.hash}>
+              <Space h={index === 0 ? "xl" : "xs"} />
+              {/* One line per block, so seven fit the window: the short
+                  hash printed on the block, which stands for its hash
+                  and leaves the width to the label, then what copies
+                  the hash and what shows it as a QR code */}
+              <Group align="flex-start" gap="xs" wrap="nowrap">
+                <Text
+                  ff="monospace"
+                  lh="30px"
+                  size="xs"
+                  style={{ whiteSpace: "nowrap" }}
+                >
+                  <BlockHashText hash={qr.hash} short />
+                </Text>
+                {/* A text field that suggests: what is typed is the
+                    label, whether or not it is among the suggestions.
+                    They show as the field is clicked or typed in, not
+                    as it takes the focus — the first field takes it as
+                    the view shows, and tabbing through seven would
+                    open a dropdown over the next each time */}
+                <Autocomplete
+                  aria-label={`${qr.shortHash} ${t("routes.create.label")}`}
+                  comboboxProps={{ keepMounted: false }}
+                  data={hashLabelSuggestions}
+                  data-autofocus={index === 0 ? true : undefined}
+                  error={
+                    hashLabel.length > maxLabelLength
+                      ? t("routes.create.labelTooLong")
+                      : null
+                  }
+                  onChange={(value) => {
+                    setHashLabels({
+                      ...hashLabels,
+                      [qr.hash]: value,
+                    })
+                  }}
+                  openOnFocus={false}
+                  placeholder={t("routes.create.typeLabel")}
+                  size="xs"
+                  style={{ flex: 1, minWidth: 0 }}
+                  value={hashLabel}
+                />
+                <Button.Group>
+                  <Button
+                    onClick={async () => {
+                      await copySecretText(qr.hash)
+                    }}
+                    size="xs"
+                    variant="default"
+                  >
+                    {t("common.copy")}
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setHashesQrCode(qr.hash)
+                      setShowHashesQrCodeModal(true)
+                    }}
+                    rightSection={<IconQrcode size={14} />}
+                    size="xs"
+                    variant="default"
+                  >
+                    {t("routes.restore.showAsQrCode")}
+                  </Button>
+                </Button.Group>
+              </Group>
+            </Fragment>
+          )
+        })}
+        <Space h="xl" />
+        <Group gap="xs" justify="center">
+          <Button
+            onClick={() => {
+              // Back to the button that led here
+              viewFocusReturn.set(showHashesButtonRef)
+              setShowingHashes(false)
+            }}
+            size="sm"
+            variant="default"
+          >
+            {t("common.back")}
+          </Button>
+          <Button.Group>
+            <Button
+              disabled={hashLabelsValid === false}
+              onClick={async () => {
+                const result = await window.api.invoke.saveBlockHashes(
+                  blockHashes,
+                  blockHashesLabel
+                )
+                const directoryPath = result.directoryPath
+                if (result.success === true && directoryPath !== undefined) {
+                  showNotificationWithButton({
+                    message: t("routes.create.hashSaved", {
+                      count: qrs.length,
+                    }),
+                    buttonLabel: t("common.show"),
+                    buttonOnClick: () => {
+                      void window.api.invoke.openPath(directoryPath)
+                    },
+                    slot: savedNotificationSlot,
+                  })
+                } else if (result.canceled !== true) {
+                  setError({
+                    count: qrs.length,
+                    message: "routes.create.couldNotSaveHash",
+                  })
+                }
+              }}
+              size="sm"
+              variant="default"
+            >
+              {t("routes.create.save")}…
+            </Button>
+            <Button
+              disabled={hashLabelsValid === false}
+              onClick={() => {
+                setHashesQrCode(
+                  encodeBlockHashes(blockHashes, blockHashesLabel)
+                )
+                setShowHashesQrCodeModal(true)
+              }}
+              rightSection={<IconQrcode size={14} />}
+              size="sm"
+              variant="default"
+            >
+              {t("routes.restore.showAsQrCode")}
+            </Button>
+            {/* Finished with the flow, as from the blocks — through the
+                trigger, so blocks neither printed nor saved are asked
+                about first */}
+            <Button
+              onClick={() => {
+                trigger(startScreenPath)
+              }}
+              size="sm"
+              variant="default"
+            >
+              {t("common.done")}
+            </Button>
+          </Button.Group>
+        </Group>
+      </Frame>
+    )
     return (
       <Fragment>
-        <Frame ref={frameRef}>
-          <Blocks>
-            {blocks}
-            <Space h="lg" />
-            <Button.Group sx={{ display: "inline-block" }}>
-              <Button
-                data-autofocus
-                disabled={isPrinting}
-                loading={isPrinting}
-                onClick={async () => {
-                  const printers = await window.api.invoke.getPrinters()
-                  if (printers.length === 0) {
-                    setError({
-                      message: "routes.create.pleaseConnectPrinter",
-                    })
-                    return
-                  }
-                  setPrinterData(
-                    printers.map((printer) => ({
-                      label: printer.displayName,
-                      value: printer.name,
-                    }))
-                  )
-                  // Prefer the last selected printer (if still available),
-                  // otherwise fall back to the system default.
-                  const savedPrinter =
-                    window.api.invokeSync.getConfig("printer")
-                  const target =
-                    printers.find((printer) => printer.name === savedPrinter)
-                      ?.name ??
-                    (await window.api.invoke.getDefaultPrinter())?.name ??
-                    null
-                  if (target !== null && target !== "") {
-                    void selectPrinter(target)
-                  } else {
-                    setSelectedPrinter(null)
-                    setSupportedPaperSizes([])
-                    setPaperSize(null)
-                  }
-                  setShowPrintModal(true)
-                }}
-                ref={printButtonRef}
-                variant="default"
-              >
-                {t("routes.create.print")}…
-              </Button>
-              <Button
-                onClick={async () => {
-                  const result = await window.api.invoke.save(qrs, [
-                    "jpg",
-                    "pdf",
-                  ])
-                  const directoryPath = result.directoryPath
-                  if (result.success === true && directoryPath !== undefined) {
-                    setBlocksKept(true)
-                    showNotificationWithButton({
-                      message:
-                        qrs.length > 1
-                          ? t("routes.create.blocksetSaved")
-                          : t("routes.create.blockSaved"),
-                      buttonLabel: t("common.show"),
-                      buttonOnClick: () => {
-                        void window.api.invoke.openPath(directoryPath)
-                      },
-                      slot: savedNotificationSlot,
-                    })
-                  }
-                }}
-                variant="default"
-              >
-                {t("routes.create.save")}…
-              </Button>
-              {/* Done means finished with the flow — the start screen, as
-                  in every other flow (another backup is one card away
-                  there). Through the trigger, so blocks neither printed
-                  nor saved are asked about first */}
-              <Button
-                onClick={() => {
-                  trigger(startScreenPath)
-                }}
-                variant="default"
-              >
-                {t("common.done")}
-              </Button>
-            </Button.Group>
-          </Blocks>
-        </Frame>
+        {showingHashes === true ? hashesView : blocksView}
+        <QrCodeModal
+          onClose={() => {
+            setShowHashesQrCodeModal(false)
+          }}
+          opened={showHashesQrCodeModal}
+          value={hashesQrCode}
+        />
         <Modal
           centered
           layer="task"

@@ -67,14 +67,31 @@ Every block of a blockset carries the same encrypted secret beside its share, an
 
 ### Tampering
 
-Superbacked does not detect tampering. A block carries nothing that tells whether it is one its owner created, and the comparison above tells an honest mix-up, not a forgery. What someone who can replace or alter blocks can achieve is a risk to weigh, not one the app handles:
+A block carries nothing that tells whether it is one its owner created, and the comparison above tells an honest mix-up, not a forgery. Superbacked detects tampering only against the hashes of the blocks, saved when the blockset was created and kept apart from it (see [Integrity](block.md#integrity) in the block technical documentation). Without them, this is what someone who can replace or alter blocks can achieve:
 
 - **A substitute secret**: two or more blocks replaced by blocks of a blockset of the attacker’s making restore that blockset’s secret when they are scanned first, whatever the threshold of the blockset they replace — the forged blockset’s threshold is its maker’s to choose, and the blocks left alone are never asked for. A custodian cannot tell the substitute from the secret, and the app does not say how many blocks a secret was restored from. This takes access to two blocks and no passphrase, whether or not the blockset they replace takes one: the forged blocks can be those of a [blockset with no passphrase](#blocksets-with-no-passphrase), as the first block scanned is tried without a passphrase before one is asked for. The one sign is that the app says “Blockset was created without passphrase — blocks alone restore secret.” where a passphrase was expected
 - **A dispute over which block is genuine**: a single replaced block does not combine with the others, and which block is asked about depends on the order they are scanned in. Scanned after genuine blocks, it is the one that is not part of the blockset. Scanned first, the genuine ones are. Neither the app nor the custodians can tell which block was replaced
 - **A restoration that never completes**: a block crafted to carry the encrypted secret of a blockset beside a share of its maker’s own passes the comparison, then never combines, as sss authenticates the secret it rebuilds. The app keeps asking for the next block and does not say which block is at fault. The forged share stays collected, so the way out is to stop restoring the blockset and scan its blocks again without the suspect one. Forging one takes the encrypted secret: any block of a blockset with no passphrase, or a block and its passphrase otherwise
 - **A misleading prompt**: fixed-size encryption does not authenticate a block as a whole (see the [fixed-size encryption technical documentation](fixed-size-encryption.md#known-limitations)), so an entry sealed without a passphrase can be written into the padding of a block without knowing its passphrase. Restoration then says that the blockset was created without passphrase in place of asking for one, and the genuine secret is reached through “Enter passphrase”
 
-Two things hold whatever is done to the blocks. Restoration never combines fewer than two blocks (see [Threshold recovery](#threshold-recovery)). And a secret is never altered or disclosed by tampering: it is restored whole from a threshold of its own blocks or not at all, as sss authenticates it. Tampering can deny a secret or put another in its place — detecting either takes a reference kept apart from the blocks, which the app does not provide.
+Two things hold whatever is done to the blocks. Restoration never combines fewer than two blocks (see [Threshold recovery](#threshold-recovery)). And a secret is never altered or disclosed by tampering: it is restored whole from a threshold of its own blocks or not at all, as sss authenticates it. Tampering can deny a secret or put another in its place — detecting either takes a reference kept apart from the blocks.
+
+The saved hashes are that reference. Each block has a hash of its own, which covers the whole block, so every case above shows as a block that does not match:
+
+- **Before blocks are restored**, File → “Verify block integrity” compares blocks with the saved hashes with no passphrase, so whoever keeps a block can verify it alone
+- **After a secret is restored**, “Verify integrity” compares the blocks it was restored from with the saved hashes and names the ones that are not verified — a substitute secret is restored from blocks that are not among them
+- **When a restoration does not complete**, File → “Verify block integrity” gives the hash of each block in turn and tells the replaced or forged block from the genuine ones
+
+One saved hash is enough to verify a secret, on one condition: the block it matches is among the blocks the secret was restored from. A block combines only with blocks of its own blockset, as their encrypted secrets are compared and sss authenticates the secret it rebuilds, so a secret restored from a block that matches is that blockset’s secret. A block verified apart from the restoration proves nothing of a secret restored from other blocks, as a substitute secret takes none of the genuine ones.
+
+Whoever holds one hash — an attorney or a notary, with the hash of one block in a will — has two ways to use it:
+
+- **After the secret is restored**, “Verify integrity” takes that one hash: the block it matches is verified and the others are not, as no hash was given for them — the app cannot tell that from a block that was altered, and says so. The verified block being among the blocks the secret was restored from is what makes the secret that blockset’s, whatever is said of the others
+- **Before**, File → “Verify block integrity” verifies the block alone. It is then scanned first when the blockset is restored. A block that does not belong with it is said not to be part of the blockset, and the answer to give is “Cancel”: “Unlock” stops restoring the blockset and leaves the verified block out, so what is restored next is no longer bound to it
+
+Saving the hash of every block lets every block used be verified, whatever the threshold.
+
+Verification is the user’s to do: a secret is to be verified, from the blocks it was restored from, before it is relied on.
 
 ### Version declaration
 
@@ -146,6 +163,7 @@ With the app in create mode:
 3. Optionally, enable concealed secrets under View → “Enable concealed secrets” and add them using the “Add secret” button — each with its own passphrase — up to three secrets in all, block capacity permitting.
 4. Click “Create blockset”, then “Create” to confirm.
 5. The app creates the shares, assembles one block per share and asks the user to print each block or save it as a JPG or PDF file.
+6. Optionally, click “Show hashes…”, enter a label for each hash, then click “Save…” or “Show as QR code” to keep the hashes apart from the blocks (see [Integrity](block.md#integrity) in the block technical documentation).
 
 ## Restoration workflow
 
@@ -155,3 +173,4 @@ With the app in restore mode:
 2. Enter a passphrase and click “Unlock” — when the app says “Blockset was created without passphrase — blocks alone restore secret.” (see [Blocksets with no passphrase](#blocksets-with-no-passphrase)), click “Continue” to restore the first secret or “Enter passphrase” to restore a concealed secret.
 3. Scan, drag and drop or choose the next block each time the app prompts for one — when the app says “Block is not part of blockset — unlocking it stops restoring blockset.”, click “Cancel” to keep restoring the blockset or “Unlock” to stop and restore that block (see [Blocks of other blocksets](#blocks-of-other-blocksets)).
 4. The app reconstructs the secret once the threshold is met and asks whether to copy or show it.
+5. Optionally, click “Verify integrity” and drop, choose, scan or type the hashes saved when the blockset was created (see [Tampering](#tampering)).

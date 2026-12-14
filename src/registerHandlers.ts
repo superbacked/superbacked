@@ -5,6 +5,7 @@ import {
   findUnsupportedLink,
   generateMasterKey,
 } from "@/src/handlers/archive"
+import { computeBlockHashes } from "@/src/handlers/blockHashes"
 import chooseDirectory from "@/src/handlers/chooseDirectory"
 import { chooseBlockFile, chooseFiles } from "@/src/handlers/chooseFiles"
 import create, {
@@ -43,6 +44,7 @@ import {
   unlockBlock,
 } from "@/src/handlers/restore"
 import save from "@/src/handlers/save"
+import saveBlockHashes from "@/src/handlers/saveBlockHashes"
 import scheduleClipboardClear from "@/src/handlers/scheduleClipboardClear"
 import {
   createStandaloneArchive,
@@ -142,6 +144,8 @@ const asyncHandlers = {
   print,
   cancelPrintJobs,
   save,
+  computeBlockHashes,
+  saveBlockHashes,
   chooseDirectory,
   chooseFiles,
   chooseBlockFile,
