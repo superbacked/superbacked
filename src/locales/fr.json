@@ -439,6 +439,7 @@
       "scale": "Échelle",
       "determineScale": "Déterminer l’échelle",
       "width": "Largeur",
+      "widthOutOfRange": "Largeur hors limites",
       "determineScalePrint": "Insérez du papier {{paper}} ordinaire dans {{printer}}, appuyez sur Imprimer et attendez la fin de l’impression du bloc d’étalonnage.",
       "determineScaleMeasure": "Mesurez la distance indiquée sur le bloc d’étalonnage en millimètres, saisissez-la et appuyez sur Déterminer.",
       "determine": "Déterminer",

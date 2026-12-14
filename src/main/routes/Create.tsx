@@ -123,6 +123,17 @@ const paperSizeOptions = [
 // used to compute the scale from a measured width.
 const trimMarkWidthMm = 101.6
 
+// The scales a printer can plausibly need — the built-in ones (see
+// defaultStatementScale below) are within a tenth of 1. A scale outside
+// is a slip (a zero, a width measured in centimeters), which prints a
+// blank or cropped page and would be saved for the printer
+const minScale = 0.5
+const maxScale = 2
+
+const clampScale = (scale: number): number => {
+  return Math.min(Math.max(scale, minScale), maxScale)
+}
+
 // The slot of the notification a print shows while it runs, hidden
 // once the print is through or left, and of the one that says a print
 // was cancelled (see src/main/utilities/notificationSlot.ts)
@@ -421,6 +432,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     "print" | "measure"
   >("print")
   const [measuredWidth, setMeasuredWidth] = useState<number | string>("")
+  const [measuredWidthOutOfRange, setMeasuredWidthOutOfRange] = useState(false)
   const selectedPaperOption = paperSizeOptions.find(
     (option) => option.value === paperSize
   )
@@ -1119,7 +1131,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
           : 1
       setHeavyweight(setting?.heavyweight ?? false)
       setCustomScale(setting?.customScale ?? window.api.platform === "darwin")
-      setScale(setting?.scale ?? defaultScale)
+      setScale(clampScale(setting?.scale ?? defaultScale))
     },
     []
   )
@@ -1264,7 +1276,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         t("common.cancel"),
         cancelPrint
       )
-      const numericScale = typeof scale === "number" ? scale : 1
+      // Bounded here too, as Enter prints before the field has lost the
+      // focus, which is when it bounds what was typed
+      const numericScale = typeof scale === "number" ? clampScale(scale) : 1
       savePrintSettings(printerName, selectedPaperSize, {
         heavyweight,
         customScale,
@@ -2220,11 +2234,15 @@ const Create: FunctionComponent<CreateProps> = (props) => {
       if (typeof measuredWidth !== "number" || measuredWidth <= 0) {
         return
       }
+      // scale = true width ÷ measured width, rounded to the
+      // precision of the scale field.
+      const computedScale =
+        Math.round((trimMarkWidthMm / measuredWidth) * 1e5) / 1e5
+      if (computedScale < minScale || computedScale > maxScale) {
+        setMeasuredWidthOutOfRange(true)
+        return
+      }
       if (selectedPrinter !== null && paperSize !== null) {
-        // scale = true width ÷ measured width, rounded to the
-        // precision of the scale field.
-        const computedScale =
-          Math.round((trimMarkWidthMm / measuredWidth) * 1e5) / 1e5
         setScale(computedScale)
         savePrintSettings(selectedPrinter, paperSize, {
           heavyweight,
@@ -2637,7 +2655,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                 decimalScale={5}
                 hideControls
                 label={t("routes.create.scale")}
-                min={0}
+                max={maxScale}
+                min={minScale}
                 onBlur={() => {
                   if (typeof scale !== "number") {
                     setScale(1)
@@ -2663,6 +2682,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
                   // The steps reset as the modal opens rather than as it
                   // closes, which would swap them while it fades out
                   setMeasuredWidth("")
+                  setMeasuredWidthOutOfRange(false)
                   setDetermineScaleStep("print")
                   setShowDetermineScaleModal(true)
                 }}
@@ -2745,10 +2765,18 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               <NumberInput
                 allowNegative={false}
                 decimalScale={2}
+                error={
+                  measuredWidthOutOfRange === true
+                    ? t("routes.create.widthOutOfRange")
+                    : null
+                }
                 hideControls
                 label={t("routes.create.width")}
                 min={0}
-                onChange={setMeasuredWidth}
+                onChange={(value) => {
+                  setMeasuredWidth(value)
+                  setMeasuredWidthOutOfRange(false)
+                }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
                     // Used up here, so it does not go on to press the
