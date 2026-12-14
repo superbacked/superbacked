@@ -37,6 +37,7 @@ import ProvisionYubiKey from "@/src/main/routes/ProvisionYubiKey"
 import Restore from "@/src/main/routes/Restore"
 import StartScreen from "@/src/main/routes/StartScreen"
 import VerifyBlockIntegrity from "@/src/main/routes/VerifyBlockIntegrity"
+import { watchCopies } from "@/src/main/utilities/clipboard"
 import { layers } from "@/src/main/utilities/layers"
 import {
   notificationAutoCloseMs,
@@ -68,6 +69,12 @@ const App = () => {
     return () => {
       removeListener()
     }
+  }, [])
+  // Copies and cuts made by hand anywhere in the window are handled
+  // like those of the copy buttons (see
+  // src/main/utilities/clipboard.ts)
+  useEffect(() => {
+    return watchCopies()
   }, [])
   return (
     <MantineEmotionProvider cache={emotionCache}>
