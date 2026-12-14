@@ -62,8 +62,13 @@ export const copyText = async (text: string): Promise<void> => {
 export const readText = async (): Promise<string> => {
   if (usesWayland() === true) {
     try {
-      // --no-newline strips the newline wl-paste otherwise appends
-      const { stdout } = await spawn("wl-paste", ["--no-newline"])
+      // --no-newline strips the newline wl-paste otherwise appends, and
+      // the text is taken as it is: one that ends in a line break of
+      // its own (a key in PEM form) would otherwise never compare equal
+      // to what was copied, and never be cleared
+      const { stdout } = await spawn("wl-paste", ["--no-newline"], {
+        keepFinalNewline: true,
+      })
       return stdout
     } catch (error) {
       // Empty clipboard (wl-paste exits non-zero) — nothing to compare.
@@ -77,7 +82,8 @@ export const readText = async (): Promise<string> => {
     }
   } else if (process.platform === "darwin") {
     try {
-      const { stdout } = await spawn("pbpaste")
+      // Taken as it is, like the wl-paste branch
+      const { stdout } = await spawn("pbpaste", [], { keepFinalNewline: true })
       return stdout
     } catch (error) {
       // Unreadable pasteboard — nothing to compare; same spawn-failure

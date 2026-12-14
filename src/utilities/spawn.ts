@@ -10,6 +10,11 @@ import { SpawnOptions, spawn } from "child_process"
 // (src/cli/utilities/readPassphrase.ts)
 interface ExtendedSpawnOptions extends SpawnOptions {
   input?: Buffer | string
+  // Returns what the command wrote as it wrote it. The final line break
+  // is otherwise taken off, as commands end what they print with one —
+  // which is wrong for a command that hands back text that is not its
+  // own, whose final line break is part of that text (the clipboard)
+  keepFinalNewline?: boolean
 }
 
 export interface SpawnError extends Error {
@@ -37,7 +42,7 @@ export default async (
   opts: ExtendedSpawnOptions = {}
 ): Promise<SpawnReturnValue> => {
   return new Promise((resolve, reject) => {
-    const { input, ...otherOptions } = opts
+    const { input, keepFinalNewline, ...otherOptions } = opts
     try {
       const spawned = spawn(command, args, otherOptions)
       // Failing to spawn (for example a missing binary) emits “error”, then
@@ -78,7 +83,8 @@ export default async (
           reject(error)
         } else {
           resolve({
-            stdout: stripFinalNewline(stdout),
+            stdout:
+              keepFinalNewline === true ? stdout : stripFinalNewline(stdout),
             stderr: stripFinalNewline(stderr),
           })
         }
