@@ -37,6 +37,7 @@
       "chooseLanguage": "Choisir la langue de l’application",
       "enableConcealedSecrets": "Activer les secrets dissimulés",
       "disableConcealedSecrets": "Désactiver les secrets dissimulés",
+      "showClipboardAsQrCode": "Afficher le presse-papiers en code QR",
       "reload": "Actualiser",
       "toggleDeveloperTools": "Activer/désactiver les outils de développement"
     }
@@ -57,6 +58,10 @@
       "dropOneFileAtATime": "Déposez un fichier à la fois",
       "dropOrChooseAnotherBlock": "Déposer ou <file>choisir</file> un autre bloc",
       "fileNotABlock": "Le fichier n’est pas un bloc"
+    },
+    "clipboardQrCode": {
+      "clipboardEmpty": "Le presse-papiers est vide",
+      "clipboardTooLong": "Le presse-papiers est trop long pour être affiché en code QR"
     },
     "settings": {
       "settings": "Réglages",

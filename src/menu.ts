@@ -18,6 +18,7 @@ import {
   startsGroup,
   verifyBlockIntegrityPath,
 } from "@/src/shared/routes"
+import { readText } from "@/src/utilities/clipboard"
 import { getSenderWebContents } from "@/src/utilities/ipc/handleContext"
 import { sendEvent } from "@/src/utilities/ipc/sendEvent"
 
@@ -315,6 +316,29 @@ export const setMenu = () => {
             if (focusedWindow !== null) {
               sendEvent(focusedWindow, "menuToggleConcealedSecrets")
             }
+          },
+        },
+        { type: "separator" },
+        // Shows what the clipboard holds as a QR code, which carries it
+        // to a phone or off a computer that is offline. The clipboard is
+        // read here, as the item is chosen, and handed to the window:
+        // a window that could ask for the clipboard could read it at
+        // any time. One that cannot be read shows as an empty one
+        {
+          label: t("menu.view.showClipboardAsQrCode"),
+          enabled: ready,
+          async click() {
+            const focusedWindow = getFocusedWindow()
+            if (focusedWindow === null) {
+              return
+            }
+            let text = ""
+            try {
+              text = await readText()
+            } catch {
+              // Nothing to show
+            }
+            sendEvent(focusedWindow, "menuShowClipboardAsQrCode", text)
           },
         },
         {

@@ -6,6 +6,7 @@ import QrCode from "@/src/block/components/QrCode"
 import ActionBadge from "@/src/main/components/ActionBadge"
 import EscapeHint from "@/src/main/components/EscapeHint"
 import Modal from "@/src/main/components/Modal"
+import { ModalLayer } from "@/src/main/utilities/layers"
 
 const size = 330
 
@@ -21,8 +22,16 @@ const ModalContainer = styled.div`
 `
 
 interface QrCodeModalProps {
+  // Where the modal stacks — over a view’s task modals unless said
+  // otherwise, as it shows something one of them holds. One opened from
+  // the menu takes the layer of what is opened from there (see
+  // src/main/utilities/layers.ts)
+  layer?: ModalLayer
   opened: boolean
   onClose: () => void
+  // Called once the modal has closed and faded out — where a host lets
+  // go of the value, which shows until then
+  onExitTransitionEnd?: () => void
   value: string
 }
 
@@ -30,8 +39,9 @@ const QrCodeModal: FunctionComponent<QrCodeModalProps> = (props) => {
   return (
     <Modal
       centered
-      layer="viewer"
+      layer={props.layer ?? "viewer"}
       onClose={props.onClose}
+      onExitTransitionEnd={props.onExitTransitionEnd}
       opened={props.opened}
       padding={0}
       size={`${size}px`}

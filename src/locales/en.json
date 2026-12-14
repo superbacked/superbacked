@@ -37,6 +37,7 @@
       "chooseLanguage": "Choose app language",
       "enableConcealedSecrets": "Enable concealed secrets",
       "disableConcealedSecrets": "Disable concealed secrets",
+      "showClipboardAsQrCode": "Show clipboard as QR code",
       "reload": "Reload",
       "toggleDeveloperTools": "Toggle developer tools"
     }
@@ -57,6 +58,10 @@
       "dropOneFileAtATime": "Drop one file at a time",
       "dropOrChooseAnotherBlock": "Drop or <file>choose</file> another block",
       "fileNotABlock": "File is not a block"
+    },
+    "clipboardQrCode": {
+      "clipboardEmpty": "Clipboard is empty",
+      "clipboardTooLong": "Clipboard is too long to show as QR code"
     },
     "settings": {
       "settings": "Settings",

@@ -34,6 +34,7 @@ const api: Api = {
     menuToggleConcealedSecrets: createEventListener(
       "menuToggleConcealedSecrets"
     ),
+    menuShowClipboardAsQrCode: createEventListener("menuShowClipboardAsQrCode"),
     windowEnteredFullScreen: createEventListener("windowEnteredFullScreen"),
     windowLeftFullScreen: createEventListener("windowLeftFullScreen"),
     windowFocusChange: createEventListener("windowFocusChange"),

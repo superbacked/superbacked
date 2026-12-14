@@ -19,6 +19,7 @@ import { MemoryRouter, Route, Routes } from "react-router"
 import { emotionCache } from "@/emotion-cache"
 import { setLocale } from "@/src/i18n"
 import About from "@/src/main/components/About"
+import ClipboardQrCode from "@/src/main/components/ClipboardQrCode"
 import ConcealedSecrets from "@/src/main/components/ConcealedSecrets"
 import Disclaimer from "@/src/main/components/Disclaimer"
 import MenuEvents, {
@@ -761,6 +762,7 @@ const App = () => {
                         <StartScreenButton />
                       </Views>
                       <About />
+                      <ClipboardQrCode />
                       <Settings />
                       <ConcealedSecrets />
                     </Fragment>

@@ -8,7 +8,7 @@ import React, {
 import { useLocation } from "react-router"
 
 // The modals opened from the menu over whatever shows — one at a time
-type UtilityModal = "about" | "settings"
+type UtilityModal = "about" | "clipboardQrCode" | "settings"
 
 // Which utility modal shows, held here rather than in each of them so
 // the rules that close one live in one place: another utility modal
