@@ -92,6 +92,7 @@
     "commander": "^14.0.3",
     "dotenv": "^17.4.2",
     "electron-store": "^8.2.0",
+    "i18next": "^27.2.10",
     "leven": "^4.1.0",
     "node-hid": "^3.4.0",
     "pdfjs-dist": "^4.10.38",
