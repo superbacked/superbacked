@@ -40,6 +40,7 @@
 
 - Avoid object property shorthand and prefer explicit `key: value` syntax (use `{ recoveryAllowedOn: recoveryAllowedOn }` instead of `{ recoveryAllowedOn }`)
 - Avoid using `!` operator for negation and prefer explicit comparisons (use `value === null` instead of `!value`, `value !== null` instead of `value`, `booleanValue === false` instead of `!booleanValue`, `booleanValue === true` instead of `booleanValue`)
+- Test a value that may be absent explicitly, not through an optional chain inside a comparison (use `entry !== undefined && entry.secret === ""` instead of `entry?.secret === ""`) — the chain hides which absence is tested for, and `!==` through it is true for a value that is missing. Optional chains stay for calls whose result is not compared (`scannerRef.current?.stop()`) and, with a comment saying so, for values handed over by Electron, Node.js or the browser, whose types say `null` where the run time can give `undefined` (the linter’s `prefer-optional-chain` rule is off for this reason)
 - Sort component props alphabetically — when moving a prop, move the comment above it too (the linter enforces the order but its auto-fix leaves comments behind, so sort by hand)
 - Sort src/locales components, handlers and common child translation keys alphabetically
 - Sort src/locales translation keys in order they appear in components

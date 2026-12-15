@@ -406,7 +406,7 @@ export const focusContent = (
     return
   }
   stopParkWatch()
-  if (options?.outlined === true) {
+  if (options !== undefined && options.outlined === true) {
     focusFieldToCorrect(target)
   } else {
     // A field that holds something — one returned to with what was
@@ -521,7 +521,10 @@ export const useFocusReturnTarget = (): FocusReturnTarget => {
       namedRef.current =
         control === null
           ? null
-          : { control: control, outlined: options?.outlined === true }
+          : {
+              control: control,
+              outlined: options !== undefined && options.outlined === true,
+            }
     },
     []
   )

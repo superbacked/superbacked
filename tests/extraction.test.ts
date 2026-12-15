@@ -62,7 +62,7 @@ suite("extraction", () => {
         const results = extract(secret)
         assert.strictEqual(results.length, 1)
         const result = results[0]
-        assert.ok(result?.type === "bip39Mnemonic")
+        assert.ok(result !== undefined && result.type === "bip39Mnemonic")
         assert.strictEqual(result.string, mnemonic)
         assert.strictEqual(secret.substring(result.start, result.end), mnemonic)
         assert.deepStrictEqual(result.properties.words, mnemonic.split(" "))
@@ -88,7 +88,7 @@ suite("extraction", () => {
     const results = extract(`token 👉 ${totpUri}`)
     assert.strictEqual(results.length, 1)
     const result = results[0]
-    assert.ok(result?.type === "totpUri")
+    assert.ok(result !== undefined && result.type === "totpUri")
     assert.strictEqual(result.string, totpUri)
     assert.strictEqual(
       result.properties.secret,
@@ -112,7 +112,7 @@ suite("extraction", () => {
       const results = extract(secret)
       assert.strictEqual(results.length, 1)
       const result = results[0]
-      assert.ok(result?.type === "bip39Passphrase")
+      assert.ok(result !== undefined && result.type === "bip39Passphrase")
       assert.strictEqual(result.properties.passphrase, candidate)
       assert.strictEqual(secret.substring(result.start, result.end), candidate)
     }
@@ -169,7 +169,10 @@ suite("extraction", () => {
       assert.strictEqual(results.length, 1)
       const result = results[0]
       assert.strictEqual(result?.type, "yubikeyChallengeResponseSecret")
-      if (result?.type === "yubikeyChallengeResponseSecret") {
+      if (
+        result !== undefined &&
+        result.type === "yubikeyChallengeResponseSecret"
+      ) {
         assert.strictEqual(result.string.toLowerCase(), secret)
         assert.strictEqual(result.properties.secret, result.string)
         assert.strictEqual(

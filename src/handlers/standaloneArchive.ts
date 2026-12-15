@@ -251,7 +251,7 @@ export async function restoreStandaloneArchive(
         // carries a syscall) are neither, and anything else is the
         // archive: the tar parser or the cipher refusing what it holds
         if (
-          signal?.aborted === true ||
+          (signal !== undefined && signal.aborted === true) ||
           (error instanceof Error && "syscall" in error)
         ) {
           throw error

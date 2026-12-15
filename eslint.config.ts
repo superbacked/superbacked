@@ -184,7 +184,6 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-non-null-assertion": "warn",
       "@typescript-eslint/prefer-nullish-coalescing": "warn",
-      "@typescript-eslint/prefer-optional-chain": "warn",
       // One way to import, for types and values alike — the build drops
       // an import whose names are only used as types, so `import type`
       // protects nothing (see CLAUDE.md)

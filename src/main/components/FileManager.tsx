@@ -354,7 +354,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
             passphrase,
             slot
           )
-          if (result?.success === false) {
+          if (result !== undefined && result.success === false) {
             throw new FileManagerError(
               result.yubikeyErrorCode !== undefined
                 ? yubikeyErrorMessage(result.yubikeyErrorCode)
@@ -406,7 +406,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
           passphrase,
           slot
         )
-        if (result?.success === false) {
+        if (result !== undefined && result.success === false) {
           throw new FileManagerError(
             result.yubikeyErrorCode !== undefined
               ? yubikeyErrorMessage(result.yubikeyErrorCode)
@@ -707,7 +707,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                     values.passphrase,
                     values.yubikey === true ? toSlot(values.slot) : undefined
                   )
-                  if (result?.success === true) {
+                  if (result !== undefined && result.success === true) {
                     showNotificationWithButton({
                       message: t("components.fileManager.archiveCreated"),
                       buttonLabel: t("common.show"),
@@ -753,7 +753,7 @@ const FileManager = forwardRef<FileManagerRef, FileManagerProps>(
                     passphrase,
                     options.yubikey === true ? toSlot(options.slot) : undefined
                   )
-                  if (result?.success === true) {
+                  if (result !== undefined && result.success === true) {
                     showNotificationWithButton({
                       message: t("components.fileManager.archiveRestored"),
                       buttonLabel: t("common.show"),

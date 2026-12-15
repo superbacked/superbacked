@@ -260,7 +260,7 @@ export const restoreStandaloneArchive = async (
     )
   } catch (error) {
     // A stopped extraction is neither of the failures told apart below
-    if (signal?.aborted === true) {
+    if (signal !== undefined && signal.aborted === true) {
       throw error
     }
     // GCM only checks the tag at end of stream, so a wrong passphrase streams

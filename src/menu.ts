@@ -406,7 +406,9 @@ const setSenderModes = (modes: Mode[], enabled: boolean) => {
     return
   }
   // A window that reports before its focus event arrives is served at
-  // once all the same
+  // once all the same. The window is Electron’s to give, typed `null`
+  // when there is none and not relied on to be — hence the optional
+  // chain, which takes `undefined` too (see CLAUDE.md)
   if (
     menuWindowId !== sender.id &&
     BrowserWindow.fromWebContents(sender)?.isFocused() === true

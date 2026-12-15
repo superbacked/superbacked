@@ -1152,7 +1152,8 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   const showNextBlockNotification = () => {
     showInNotificationSlot(blockNotificationSlot, {
       message:
-        scannerRef.current?.isUsingCamera() === true ? (
+        scannerRef.current !== null &&
+        scannerRef.current.isUsingCamera() === true ? (
           t("routes.restore.scanNextBlock")
         ) : (
           <ChooseHint i18nKey="routes.restore.scanDropOrChooseNextBlock" />
@@ -1306,7 +1307,10 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
     if (result.outcome === "nextBlockRequired") {
       showNextBlockNotification()
       scannerRef.current?.clear()
-      if (scannerRef.current?.isUsingCamera() === true) {
+      if (
+        scannerRef.current !== null &&
+        scannerRef.current.isUsingCamera() === true
+      ) {
         scannerRef.current?.start()
       }
       scannedCodesRef.current.add(code)
@@ -1420,7 +1424,10 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
   // block is asked for again
   const resumeScanning = () => {
     scannerRef.current?.clear()
-    if (scannerRef.current?.isUsingCamera() === true) {
+    if (
+      scannerRef.current !== null &&
+      scannerRef.current.isUsingCamera() === true
+    ) {
       scannerRef.current?.start()
     }
     if (showScanNextBlockBadge === true) {

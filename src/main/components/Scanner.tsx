@@ -506,7 +506,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       setIsLoading(false)
       if (videoRef.current !== null) {
         const metadataTimeout = setTimeout(() => {
-          if (currentSource?.type === "device") {
+          if (currentSource !== null && currentSource.type === "device") {
             setError({
               message: "components.scanner.pleaseAllowCameraAccess",
             })
@@ -545,19 +545,22 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       ) {
         setError({ message: "components.scanner.pleaseConnectCamera" })
       } else if (
-        sourceRef.current?.type === "device" &&
+        sourceRef.current !== null &&
+        sourceRef.current.type === "device" &&
         captureError instanceof Error &&
         captureError.name === "NotAllowedError"
       ) {
         setError({ message: "components.scanner.pleaseAllowCameraAccess" })
       } else if (
-        sourceRef.current?.type === "device" &&
+        sourceRef.current !== null &&
+        sourceRef.current.type === "device" &&
         captureError instanceof Error &&
         captureError.name === "NotReadableError"
       ) {
         setError({ message: "components.scanner.pleaseConnectCamera" })
       } else if (
-        sourceRef.current?.type === "device" &&
+        sourceRef.current !== null &&
+        sourceRef.current.type === "device" &&
         captureError instanceof Error &&
         captureError.name === "OverconstrainedError"
       ) {
@@ -566,7 +569,8 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
             "components.scanner.cameraDoesNotMeetMinimumRequirementOf720p",
         })
       } else if (
-        sourceRef.current?.type === "source" &&
+        sourceRef.current !== null &&
+        sourceRef.current.type === "source" &&
         captureError instanceof Error &&
         captureError.name === "NotReadableError"
       ) {
@@ -847,7 +851,9 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
               // start streaming
               onOptionSubmit={submitDevice}
               placeholder={`${t("components.scanner.selectDevice")}…`}
-              value={source?.type === "device" ? source.id : null}
+              value={
+                source !== null && source.type === "device" ? source.id : null
+              }
             />
             <Space h="lg" />
             <Select
@@ -879,7 +885,9 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
                   <Text>{option.label}</Text>
                 </Group>
               )}
-              value={source?.type === "source" ? source.id : null}
+              value={
+                source !== null && source.type === "source" ? source.id : null
+              }
             />
             <Space h="xl" />
             <Button
@@ -956,7 +964,7 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
                       so that it says whether a camera turns on. What
                       stops it is named the same way (see the host’s
                       streaming badge) */}
-                  {source?.type === "source"
+                  {source !== null && source.type === "source"
                     ? t("components.scanner.scanUsingScreenRecording")
                     : t("components.scanner.scanUsingCamera")}
                 </Button>

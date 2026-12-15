@@ -155,8 +155,9 @@ const SecretTextareaWithUsage: FunctionComponent<SecretTextareaProps> = (
     if (document.activeElement === textareaRef.current) {
       const newSelection = captureSelection()
       if (
-        previousSelectionRef.current?.start !== newSelection.start ||
-        previousSelectionRef.current?.end !== newSelection.end
+        previousSelectionRef.current === null ||
+        previousSelectionRef.current.start !== newSelection.start ||
+        previousSelectionRef.current.end !== newSelection.end
       ) {
         previousSelectionRef.current = newSelection
         setCurrentSelection(newSelection)

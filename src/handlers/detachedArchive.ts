@@ -309,7 +309,7 @@ export async function restoreDetachedArchive(
       // parser or the cipher refusing what it was given, or the HMAC
       // not matching
       if (
-        signal?.aborted === true ||
+        (signal !== undefined && signal.aborted === true) ||
         error instanceof UnsupportedVersionError ||
         (error instanceof Error && "syscall" in error)
       ) {

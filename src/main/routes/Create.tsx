@@ -601,7 +601,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             return t("common.passphraseRequired")
           } else if (
             result.strength < minimumPassphraseStrength &&
-            values.secrets[index]?.weakPassphraseAllowedFor !== value
+            (values.secrets[index] === undefined ||
+              values.secrets[index].weakPassphraseAllowedFor !== value)
           ) {
             return t("common.passphraseTooWeak")
           }
@@ -986,7 +987,7 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         const yubikeyEntry = secretsList.find(
           (entry) => entry.slot !== undefined
         )
-        if (yubikeyEntry?.slot !== undefined) {
+        if (yubikeyEntry !== undefined && yubikeyEntry.slot !== undefined) {
           setDefaultSlot(yubikeyEntry.slot === 1 ? "1" : "2")
         }
         // Detached archives are written after the blocks are created, so
@@ -1732,11 +1733,14 @@ const Create: FunctionComponent<CreateProps> = (props) => {
         {/* Hidden for blocksets (YubiKey protection is supported for single
             blocks only) and for a YubiKey secret (its backup must not depend
             on the YubiKey it provisions — see the entry flag) */}
-        {isBlockset === false && currentEntry?.yubikeySecret !== true ? (
+        {isBlockset === false &&
+        (currentEntry === undefined || currentEntry.yubikeySecret !== true) ? (
           <Fragment>
             <Space h="md" />
             <YubiKeyProtection
-              checked={currentEntry?.yubikey === true}
+              checked={
+                currentEntry !== undefined && currentEntry.yubikey === true
+              }
               disabled={isCreating}
               label={t("common.protectWithYubiKey")}
               onChange={handleYubikeyChange}
@@ -1773,8 +1777,9 @@ const Create: FunctionComponent<CreateProps> = (props) => {
     // on the segment that selects it, a slip away from switching
     const handleRemoveSecret = () => {
       if (
-        currentEntry?.secret !== "" ||
-        currentEntry?.passphrase !== "" ||
+        currentEntry === undefined ||
+        currentEntry.secret !== "" ||
+        currentEntry.passphrase !== "" ||
         hasDetachedArchive(currentSecret) === true
       ) {
         setShowRemoveSecretDisclaimer(true)
@@ -2138,7 +2143,8 @@ const Create: FunctionComponent<CreateProps> = (props) => {
               })
               // An empty secret is no longer an error with an archive
               // bound — one raised by an earlier attempt goes
-              if (form.values.secrets[secretIndex]?.secret === "") {
+              const entry = form.values.secrets[secretIndex]
+              if (entry !== undefined && entry.secret === "") {
                 form.clearFieldError(`secrets.${secretIndex}.secret`)
               }
             }

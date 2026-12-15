@@ -81,6 +81,9 @@ export const Dropzone: FunctionComponent<DropzoneProps> = (allProps) => {
           folderRefusedRef.current =
             filesOnly === true &&
             items.length === 1 &&
+            // What the browser hands over, typed `null` when it has no
+            // entry and not relied on to be — hence the optional chain
+            // (see CLAUDE.md)
             items[0]?.webkitGetAsEntry()?.isDirectory === true
         }
         return Array.from(event.dataTransfer.files)

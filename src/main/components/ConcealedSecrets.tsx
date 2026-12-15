@@ -26,14 +26,15 @@ const ConcealedSecrets: FunctionComponent = () => {
   const [showEnableDisclaimer, setShowEnableDisclaimer] = useState(false)
   const [showDisableDisclaimer, setShowDisableDisclaimer] = useState(false)
   const toggle = useCallback(() => {
+    const guard = getConcealedSecretsGuard()
     if (enabled === false) {
       setShowEnableDisclaimer(true)
-    } else if (getConcealedSecretsGuard()?.wouldLoseConcealedSecrets === true) {
+    } else if (guard !== null && guard.wouldLoseConcealedSecrets === true) {
       setShowDisableDisclaimer(true)
     } else {
       // Concealed secrets that hold nothing are removed all the same,
       // so none stays in the form once the selector is gone
-      getConcealedSecretsGuard()?.remove()
+      guard?.remove()
       setConcealedSecretsEnabled(false)
     }
   }, [enabled])
