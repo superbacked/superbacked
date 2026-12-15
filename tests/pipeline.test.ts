@@ -441,6 +441,33 @@ suite("blockPipeline", () => {
     assert.strictEqual(restoredBlock.message, "pipeline secret")
   })
 
+  test("reports a failure other than a wrong passphrase as a failure while a blockset is being restored", async () => {
+    const blockset = await encryptBlockset(
+      [{ message: "blockset secret", passphrase: passphrase }],
+      2,
+      2,
+      standardKdfProfile
+    )
+    assert.ok(blockset[0] !== undefined && blockset[1] !== undefined)
+    const session = createRestoreSession()
+    await restoreAndUnlockBlock(blockset[0], passphrase, session)
+    const [share] = sharesOf(session)
+    assert.ok(share !== undefined)
+    // A salt the key derivation tool refuses stands in for the tool not
+    // starting or being killed — the block is genuine, so it is not
+    // reported as not part of the blockset and the share collected stays
+    const failed = await restoreBlock(
+      { ...blockset[1], salt: "" },
+      false,
+      session
+    )
+    assert.strictEqual(failed.outcome, "failed")
+    assert.deepStrictEqual(sharesOf(session), [share])
+    const second = await restoreBlock(blockset[1], false, session)
+    assert.ok(second.outcome === "secret")
+    assert.strictEqual(second.message, "blockset secret")
+  })
+
   test("asks for the passphrase of blockset and legacy blocks", async () => {
     const [share] = await encryptBlockset(
       [{ message: "blockset secret", passphrase: passphrase }],

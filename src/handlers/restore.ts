@@ -316,6 +316,20 @@ const decryptMessageWithNoPassphrase = (
   }
 }
 
+// What decryption fails with when the passphrase gives access to
+// nothing. It has no error class, so the message tells — “Secret not
+// found” for the current scheme (see decryptBlock in
+// src/utilities/core/block.ts) and “Header not found” for legacy blocks
+// (see src/utilities/crypto/legacy/fixedSizeEncryption.ts)
+const wrongPassphraseMessages = ["Header not found", "Secret not found"]
+
+const isWrongPassphraseError = (error: unknown): boolean => {
+  return (
+    error instanceof Error &&
+    wrongPassphraseMessages.includes(error.message) === true
+  )
+}
+
 const fail = async (caughtError: unknown): Promise<RestoreResult> => {
   const error = await refineYubiKeyError(caughtError)
   return {
@@ -423,14 +437,16 @@ export const restoreBlock = async (
           paranoid
         )
       } catch (error) {
-        if (
-          error instanceof UnsupportedVersionError ||
-          error instanceof YubiKeyError
-        ) {
+        // Every block of a blockset decrypts using the same passphrase,
+        // so a block that does not is not part of the blockset. Any
+        // other failure is reported as itself — a newer version, a
+        // YubiKey, the key derivation tool not starting or being killed
+        // (a paranoid stretch short of memory): called “not part of
+        // blockset”, it would offer “Unlock” for a genuine block, which
+        // gives up the shares collected
+        if (isWrongPassphraseError(error) === false) {
           throw error
         }
-        // Every block of a blockset decrypts using the same passphrase,
-        // so a block that does not is not part of the blockset
         message = null
       }
     }
