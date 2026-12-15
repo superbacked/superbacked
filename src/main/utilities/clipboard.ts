@@ -107,10 +107,11 @@ const isTextField = (
 }
 
 // The text selected where the focus is: the part of a field that is
-// selected, else what is selected on the page. `null` where the browser
-// is left to it — a field that hides what it holds, which it lets
-// nothing be copied from, and one with no selection to read (a kind of
-// field that has none)
+// selected, else what is selected on the page — also where the focus is
+// on an input with no selection of its own (a switch, a checkbox), which
+// leaves what is selected on the page as it is. `null` where the browser
+// is left to it: a field that hides what it holds, which it lets nothing
+// be copied from
 const getSelectedText = (): null | string => {
   const activeElement = document.activeElement
   if (isTextField(activeElement) === true) {
@@ -121,10 +122,9 @@ const getSelectedText = (): null | string => {
       return null
     }
     const { selectionEnd, selectionStart, value } = activeElement
-    if (selectionStart === null || selectionEnd === null) {
-      return null
+    if (selectionStart !== null && selectionEnd !== null) {
+      return value.substring(selectionStart, selectionEnd)
     }
-    return value.substring(selectionStart, selectionEnd)
   }
   return document.getSelection()?.toString() ?? ""
 }
