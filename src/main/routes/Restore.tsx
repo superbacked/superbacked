@@ -1655,7 +1655,10 @@ const Restore: FunctionComponent<RestoreProps> = (props) => {
         <Fragment>
           {archiveElements}
           <Container ref={viewRef} style={archiveViewStyle}>
+            {/* A container, not the paragraph Text is by default: each
+                line is a paragraph of its own, with spacers between */}
             <Text
+              component="div"
               size="sm"
               sx={{
                 overflowWrap: "anywhere",
