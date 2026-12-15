@@ -9,7 +9,7 @@ terms.
 yubikey-manager (https://github.com/Yubico/yubikey-manager)
 
 The YubiKey OTP challenge-response protocol implementation in Superbacked
-(src/utilities/yubikey.ts) mirrors the reference implementation in
+(src/utilities/yubikey/otp.ts) mirrors the reference implementation in
 yubikey-manager (yubikit/core/otp.py and yubikit/yubiotp.py).
 
 Copyright (c) 2015 Yubico AB

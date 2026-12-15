@@ -26,7 +26,9 @@ SHA256SUMS.asc
 superbacked-arm64-2.0.0.dmg
 ```
 
-### Step 2 (optional): verify integrity of `SHA256SUMS` using GnuPG
+### Step 2: verify integrity of `SHA256SUMS` using GnuPG
+
+> Heads-up: `SHA256SUMS` is downloaded from the same page as the release, so without this step the checksums detect a corrupted download but not a replaced one.
 
 > Heads-up: the integrity of Sun’s PGP public key can be confirmed using the fingerprint published on [sunknudsen.com/contact](https://sunknudsen.com/contact), [GitHub](https://github.com/sunknudsen/pgp-public-key), [Twitter](https://twitter.com/sunknudsen) and [YouTube](https://www.youtube.com/sunknudsen/about).
 

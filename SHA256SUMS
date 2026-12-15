@@ -10,5 +10,8 @@ c9fe2e5b74d3d474d3a30901a618ef3cf50d9a43de3b503e2f2d56c34752cd7f  ./bin/darwin/x
 53bbe0023ae2a1e2a7be6d643103f05b523ccdda6a06cb8975942708414e87b0  ./bin/linux/x64/argon2
 61a45b2e6c881ab146ecfe13247a34aba19cdc10fcfdac7452da90df976eac0d  ./bin/linux/x64/secret-share-combine
 e2bbc1ba5739162523dd5618d14aaec21d8bc4b3579ede803222d6847b4c7913  ./bin/linux/x64/secret-share-split
+8e4c6d4f8007788ddef3c9dd7842333d13e09655d318ffdecd240d7c3b6dbd35  ./bin/posix/guard/clear-clipboard-darwin
+2cb039649152379bd50ce2ed3c762b6a91c363ae4c961d1842655efca76d3848  ./bin/posix/guard/clear-clipboard-wayland
+f464dc6c9020e99488231cfd406fdc38b65736a318ee560b6bb007768663390d  ./bin/posix/guard/restore-terminal-state
 4bbdf8ef006ae951c3c28650eb2a3bb9983865429299898534be70089c9d4dc7  ./superbacked-os-utilities/sedutil-cli
 5399a85d8dd96a41c8af2e51856951a8d6cf32273042035fabbdc9d5c834562f  ./superbacked-os/superbacked-os-amd64-24.04.4.img

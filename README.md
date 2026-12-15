@@ -55,12 +55,12 @@ $ echo 'export PATH=$PATH:/opt/homebrew/opt/node@22/bin' >> ~/.zshrc && source ~
 > Heads-up: using `--ignore-scripts` is recommended to prevent third-party `postinstall` scripts from executing arbitrary code on host.
 
 ```console
-$ npm install --ignore-scripts
+$ npm ci --ignore-scripts
 ```
 
 ### Step 6: install Electron binary
 
-> Heads-up: because `--ignore-scripts` was used in step 5, Electron’s `postinstall` script (which downloads and extracts the platform-specific binary to `node_modules/electron/dist/`) must be run manually. Without this step, `npm run code` fails with `Electron failed to install correctly`. Re-run this step whenever `node_modules/electron` is recreated (for example, after an Electron version bump).
+> Heads-up: Electron downloads and extracts its platform-specific binary to `node_modules/electron/dist/` the first time it runs. Running this step fetches it up front, so that `npm test` and `npm run code` do not reach the network when they first start. Re-run this step whenever `node_modules/electron` is recreated (for example, after an Electron version bump).
 
 ```console
 $ node node_modules/electron/install.js
