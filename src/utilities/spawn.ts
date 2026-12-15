@@ -13,7 +13,8 @@ interface ExtendedSpawnOptions extends SpawnOptions {
   // Returns what the command wrote as it wrote it. The final line break
   // is otherwise taken off, as commands end what they print with one —
   // which is wrong for a command that hands back text that is not its
-  // own, whose final line break is part of that text (the clipboard)
+  // own, whose final line break is part of that text (the clipboard, a
+  // secret put back together from its shares)
   keepFinalNewline?: boolean
 }
 

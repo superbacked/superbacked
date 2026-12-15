@@ -75,8 +75,11 @@ export const combineShares = async (shares: Buffer[]): Promise<string> => {
   for (const share of shares) {
     hexShares.push(share.toString("hex"))
   }
+  // The tool prints the secret as it was given and nothing after it, so
+  // a final line break is the secret’s own and is kept
   const { stdout } = await spawn(`${binDir}/secret-share-combine`, [], {
     input: hexShares.join("\n"),
+    keepFinalNewline: true,
   })
   return stdout
 }

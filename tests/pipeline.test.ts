@@ -203,6 +203,24 @@ suite("blockPipeline", () => {
     assert.strictEqual(session.blocksetRestore, null)
   })
 
+  test("restores a blockset secret with the line break it ends with", async () => {
+    const payloads = await encryptBlockset(
+      [{ message: "blockset secret\n", passphrase: passphrase }],
+      3,
+      2,
+      standardKdfProfile
+    )
+    const [firstPayload, secondPayload] = payloads
+    assert.ok(firstPayload !== undefined && secondPayload !== undefined)
+    const session = createRestoreSession()
+    await restoreAndUnlockBlock(firstPayload, passphrase, session)
+    // The secret comes back as it was entered — a single block keeps
+    // its final line break, and so does a blockset
+    const second = await restoreBlock(secondPayload, false, session)
+    assert.ok(second.outcome === "secret")
+    assert.strictEqual(second.message, "blockset secret\n")
+  })
+
   test("asks for the next block until a threshold above two is met", async () => {
     const payloads = await encryptBlockset(
       [{ message: "blockset secret", passphrase: passphrase }],
