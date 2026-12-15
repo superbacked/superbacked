@@ -4,8 +4,8 @@
 *.code-workspace
 dist/
 node_modules/
-release-changelog.md
 release-checklist.md
+release-notes.md
 review-findings-*.md
 review-instructions.md
 superbacked-os/.borgignore
