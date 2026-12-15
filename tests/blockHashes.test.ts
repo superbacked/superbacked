@@ -1,5 +1,7 @@
 import assert from "assert"
+import { readdirSync } from "fs"
 import { suite, test } from "node:test"
+import { basename, join } from "path"
 
 import {
   computeBlockHashes,
@@ -12,10 +14,46 @@ import {
   verifyBlockHashes,
 } from "@/src/shared/blockHashes"
 import { hash, shortHash } from "@/src/utilities/crypto/primitives"
+import { decodeBlockPayloadText } from "@/tests/helpers"
+
+// Every reference block JPG, current and legacy, wherever it sits (see
+// tests/fixtures/README.md) — each keeps the short hash the app named
+// it by
+const referenceBlockJpgs = (): string[] => {
+  return ["tests/fixtures/blocks", "tests/fixtures/legacy/blocks"].flatMap(
+    (directory) => {
+      return readdirSync(directory, { encoding: "utf8", recursive: true })
+        .filter((entry) => entry.endsWith(".jpg"))
+        .sort()
+        .map((entry) => join(directory, entry))
+    }
+  )
+}
 
 suite("blockHashes", () => {
   const firstHash = "a".repeat(64)
   const secondHash = "0123456789abcdef".repeat(4)
+
+  test("gives each reference block the short hash it is named by", async () => {
+    const paths = referenceBlockJpgs()
+    assert.ok(paths.length > 0)
+    for (const path of paths) {
+      const payloadText = decodeBlockPayloadText(path)
+      const [blockHash] = await computeBlockHashes([payloadText])
+      assert.strictEqual(
+        blockHash?.substring(0, 8),
+        basename(path, ".jpg"),
+        path
+      )
+      // A block made again from its payload (a reprint, a duplicate)
+      // holds the same text, so the same hash
+      assert.strictEqual(
+        JSON.stringify(JSON.parse(payloadText), null, 2),
+        payloadText,
+        path
+      )
+    }
+  })
 
   test("hashes a block from the text its QR code holds", async () => {
     const payloadText = JSON.stringify(
