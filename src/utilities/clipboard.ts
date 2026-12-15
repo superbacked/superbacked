@@ -135,6 +135,27 @@ export const clearText = async (): Promise<void> => {
 }
 
 /**
+ * Empty the primary selection — the second clipboard of Linux, which
+ * text fills by being selected, with no copy, and a middle click
+ * pastes. Chromium fills it for every selection made in a window, from
+ * this process and not from the page (OnTextSelectionChanged in its
+ * content/browser/renderer_host/render_widget_host_view_aura.cc),
+ * wherever the compositor offers one — no switch or setting stops it,
+ * the page’s included (--blink-settings was tried). So it is emptied
+ * right after (see src/main/utilities/primarySelection.ts). Through
+ * Electron’s clipboard on Wayland too, unlike the clipboard itself:
+ * emptying is Chromium withdrawing what it offered, which needs no
+ * focus, and wl-copy would blink a dock icon at every selection. On
+ * X11, emptying takes the primary selection, whoever held it
+ */
+export const clearPrimarySelection = (): void => {
+  // Electron has the selection on Linux only
+  if (process.platform === "linux") {
+    clipboard.selection.clear()
+  }
+}
+
+/**
  * Guard against dying before a scheduled clipboard clear — where the
  * clipboard outlives the process (the pasteboard on macOS, the wl-copy
  * daemon on Wayland), copied text would otherwise survive Ctrl-C. X11

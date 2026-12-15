@@ -45,6 +45,7 @@ import {
   notificationAutoCloseMs,
   notificationHeight,
 } from "@/src/main/utilities/notificationSlot"
+import { watchSelections } from "@/src/main/utilities/primarySelection"
 import { startScreenPath } from "@/src/main/utilities/routes"
 import { verifyBlockIntegrityPath } from "@/src/shared/routes"
 
@@ -82,6 +83,11 @@ const App = () => {
   // src/main/utilities/heldEnter.ts)
   useEffect(() => {
     return watchHeldEnter()
+  }, [])
+  // Text selected in the window does not stay in the primary selection
+  // (see src/main/utilities/primarySelection.ts)
+  useEffect(() => {
+    return watchSelections()
   }, [])
   return (
     <MantineEmotionProvider cache={emotionCache}>

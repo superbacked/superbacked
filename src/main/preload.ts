@@ -58,6 +58,7 @@ const api: Api = {
     computeBip32RootFingerprint: invoke("computeBip32RootFingerprint"),
     computeBip85Mnemonic: invoke("computeBip85Mnemonic"),
     scheduleClipboardClear: invoke("scheduleClipboardClear"),
+    clearPrimarySelection: invoke("clearPrimarySelection"),
     create: invoke("create"),
     createBlocksetWithNoPassphrase: invoke("createBlocksetWithNoPassphrase"),
     renderCarrierPdf: invoke("renderCarrierPdf"),

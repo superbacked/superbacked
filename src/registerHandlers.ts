@@ -8,6 +8,7 @@ import {
 import { computeBlockHashes } from "@/src/handlers/blockHashes"
 import chooseDirectory from "@/src/handlers/chooseDirectory"
 import { chooseBlockFile, chooseFiles } from "@/src/handlers/chooseFiles"
+import clearPrimarySelection from "@/src/handlers/clearPrimarySelection"
 import create, {
   LegacyPayload,
   Payload,
@@ -139,6 +140,7 @@ const asyncHandlers = {
   computeBip32RootFingerprint,
   computeBip85Mnemonic,
   scheduleClipboardClear,
+  clearPrimarySelection,
   renderCarrierPdf,
   renderCalibrationPdf,
   duplicate,

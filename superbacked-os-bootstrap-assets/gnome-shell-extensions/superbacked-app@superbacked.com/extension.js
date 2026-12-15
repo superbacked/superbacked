@@ -1,5 +1,7 @@
-// Grants the Superbacked app focus when Mutter refuses its activation
-// request. This header is the one account of why; the app handler
+// Does for the Superbacked app, and for it alone, two things only the
+// compositor can: grants it focus when Mutter refuses its activation
+// request and keeps text selected in it out of the primary selection.
+// This header is the one account of why; the app handler
 // (src/handlers/focusWindow.ts), the bootstrap and the security
 // document point here.
 //
@@ -42,6 +44,24 @@
 // through waypipe included. With no profile loaded the label is
 // unconfined and the extension refuses, failing closed like every other
 // layer. Every other app keeps GNOME’s focus-stealing prevention.
+//
+// The primary selection is the second clipboard, which text fills by
+// being selected, with no copy made, and which nothing clears. Chromium
+// fills it for every selection made in the app, from its main process,
+// wherever the compositor offers one (OnTextSelectionChanged in its
+// render_widget_host_view_aura.cc), and has no switch to stop. Mutter hands a selection to another client
+// only once that client holds the focus, so this extension takes the
+// primary selection back from the app as it is set, within the same
+// dispatch: the focus cannot change hands before it is empty, and no
+// other client is ever offered what was selected in the app. The app
+// empties it too, a moment after (src/main/utilities/primarySelection.ts
+// in the app) — all it can do where no compositor does this for it.
+// A Wayland client can set a selection only while it holds the focus,
+// so the focused window is the one that set it (an X11 client can set
+// one at any time and loses it while the app holds the focus). Here the
+// app id alone decides, not the label: refusing is what leaks, and a
+// client that claims the app id gives up nothing but its own primary
+// selection. Every other app keeps its primary selection.
 
 import Gio from "gi://Gio"
 import GLib from "gi://GLib"
@@ -125,11 +145,18 @@ const readCallerLabel = (invocation, callback) => {
   )
 }
 
-// The app id is not a credential (any client sets its own) — it only
-// spares the /proc read for the windows of every other app
-const isSuperbackedWindow = (tracker, window) => {
+// The app id is not a credential (any client sets its own) — it is
+// enough where being wrong costs a client its own primary selection
+// and nothing else
+const hasSuperbackedAppId = (tracker, window) => {
   const app = tracker.get_window_app(window)
-  if (app === null || app.get_id() !== SUPERBACKED_APP_ID) {
+  return app !== null && app.get_id() === SUPERBACKED_APP_ID
+}
+
+// For focus the label decides — the app id only spares the /proc read
+// for the windows of every other app
+const isSuperbackedWindow = (tracker, window) => {
+  if (hasSuperbackedAppId(tracker, window) === false) {
     return false
   }
   return isSuperbackedLabel(readProcessLabel(window.get_pid()))
@@ -146,13 +173,22 @@ const containsPointer = (window) => {
   )
 }
 
-export default class ActivationExtension extends Extension {
+export default class SuperbackedAppExtension extends Extension {
   _dbus = null
   _handlerId = null
+  _selection = null
+  _selectionHandlerId = null
   _tracker = null
 
   enable() {
     this._tracker = Shell.WindowTracker.get_default()
+    this._selection = global.display.get_selection()
+    this._selectionHandlerId = this._selection.connect(
+      "owner-changed",
+      (selection, type, owner) => {
+        this._onSelectionOwnerChanged(type, owner)
+      }
+    )
     this._handlerId = global.display.connect(
       "window-demands-attention",
       (display, window) => {
@@ -173,9 +209,30 @@ export default class ActivationExtension extends Extension {
     if (this._handlerId !== null) {
       global.display.disconnect(this._handlerId)
     }
+    if (this._selectionHandlerId !== null) {
+      this._selection.disconnect(this._selectionHandlerId)
+    }
     this._dbus = null
     this._handlerId = null
+    this._selection = null
+    this._selectionHandlerId = null
     this._tracker = null
+  }
+
+  // Taking the selection back emits this signal again with no owner,
+  // which ends it there
+  _onSelectionOwnerChanged(type, owner) {
+    if (type !== Meta.SelectionType.SELECTION_PRIMARY || owner === null) {
+      return
+    }
+    const window = global.display.get_focus_window()
+    if (
+      window === null ||
+      hasSuperbackedAppId(this._tracker, window) === false
+    ) {
+      return
+    }
+    this._selection.unset_owner(Meta.SelectionType.SELECTION_PRIMARY, owner)
   }
 
   _onWindowDemandsAttention(window) {

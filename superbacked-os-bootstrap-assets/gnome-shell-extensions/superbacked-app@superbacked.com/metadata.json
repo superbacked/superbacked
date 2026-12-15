@@ -1,0 +1,7 @@
+{
+  "description": "Grants Superbacked app focus when the compositor refuses its activation request and keeps text selected in it out of the primary selection",
+  "name": "Superbacked app",
+  "shell-version": ["46"],
+  "url": "https://github.com/superbacked/superbacked",
+  "uuid": "superbacked-app@superbacked.com"
+}
