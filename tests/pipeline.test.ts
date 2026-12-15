@@ -1,5 +1,6 @@
 import assert from "assert"
 import { randomBytes } from "crypto"
+import { readFileSync, readdirSync } from "fs"
 import { mkdtemp, readFile, writeFile } from "fs/promises"
 import { suite, test } from "node:test"
 import { tmpdir } from "os"
@@ -52,6 +53,7 @@ import {
   encodeSchemeHeader,
 } from "@/src/utilities/crypto/schemeHeader"
 import { Slot } from "@/src/utilities/yubikey/otp"
+import { decodeBlockPayload, readPassphrase } from "@/tests/helpers"
 
 // The create → payload → restore pipeline through the real handlers —
 // the orchestration the unit and reference suites sit beneath: profile
@@ -198,6 +200,36 @@ suite("blockPipeline", () => {
     const second = await restoreBlock(payloads[1], false, session)
     assert.ok(second.outcome === "secret")
     assert.strictEqual(second.message, "blockset secret")
+    assert.strictEqual(session.blocksetRestore, null)
+  })
+
+  test("asks for the next block until a threshold above two is met", async () => {
+    const payloads = await encryptBlockset(
+      [{ message: "blockset secret", passphrase: passphrase }],
+      5,
+      3,
+      standardKdfProfile
+    )
+    assert.strictEqual(payloads.length, 5)
+    const [firstPayload, secondPayload, thirdPayload] = payloads
+    assert.ok(
+      firstPayload !== undefined &&
+        secondPayload !== undefined &&
+        thirdPayload !== undefined
+    )
+    const session = createRestoreSession()
+    const first = await restoreAndUnlockBlock(firstPayload, passphrase, session)
+    assert.deepStrictEqual(first, { outcome: "nextBlockRequired" })
+    // Two shares of a 3-of-5 are combined and found short — told by the
+    // message the tool fails with, the only signal it gives (see
+    // restoreMessage in src/handlers/restore.ts) — and both stay
+    // collected
+    const second = await restoreBlock(secondPayload, false, session)
+    assert.deepStrictEqual(second, { outcome: "nextBlockRequired" })
+    assert.strictEqual(sharesOf(session).length, 2)
+    const third = await restoreBlock(thirdPayload, false, session)
+    assert.ok(third.outcome === "secret")
+    assert.strictEqual(third.message, "blockset secret")
     assert.strictEqual(session.blocksetRestore, null)
   })
 
@@ -531,6 +563,37 @@ suite("blockPipeline", () => {
     assert.deepStrictEqual(result, { outcome: "nextBlockRequired" })
     assert.strictEqual(sharesOf(session).length, 1)
     assert.deepStrictEqual(sharesOf(session)[0], share)
+  })
+
+  test("restores the legacy reference blockset through the handlers", async () => {
+    // The published legacy blockset (see tests/fixtures/README.md), a
+    // 2-of-3 whose blocks carry both reference secrets, each under its
+    // own passphrase — brought and unlocked as the app does, where the
+    // reference suite restores it with the scheme modules alone
+    const directory = "tests/fixtures/legacy/blocks/blockset"
+    const payloads = readdirSync(directory)
+      .filter((entry) => entry.endsWith(".jpg"))
+      .sort()
+      .map((entry) => decodeBlockPayload(join(directory, entry)))
+    assert.strictEqual(payloads.length, 3)
+    const [firstPayload, secondPayload] = payloads as LegacyPayload[]
+    assert.ok(firstPayload !== undefined && secondPayload !== undefined)
+    for (const name of ["1.txt", "2.txt"]) {
+      const session = createRestoreSession()
+      const first = await restoreAndUnlockBlock(
+        firstPayload,
+        readPassphrase(join("tests/fixtures/legacy/passphrases", name)),
+        session
+      )
+      assert.deepStrictEqual(first, { outcome: "nextBlockRequired" })
+      const second = await restoreBlock(secondPayload, false, session)
+      assert.ok(second.outcome === "secret")
+      assert.strictEqual(
+        second.message,
+        readFileSync(join("tests/fixtures/secrets", name), "utf8")
+      )
+      assert.strictEqual(session.blocksetRestore, null)
+    }
   })
 
   test("classifies future versions and headerless payloads", async () => {
