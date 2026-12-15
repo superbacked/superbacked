@@ -22,6 +22,14 @@ export const getPrinters = async (): Promise<Printer[]> => {
   }
   const printers = await window.webContents.getPrintersAsync()
 
+  // Known limit: lpstat answers with a sentence, in the system’s
+  // language, and has no other form — it is read here by its English
+  // wording. Where the sentence is translated (German is, French is
+  // not), and where the default is an instance of a printer
+  // (“NAME/instance”), no printer is taken for the default and none is
+  // preselected. Asking for English works on Linux alone, as on macOS
+  // the language comes from the system settings, and reading the name
+  // by its place in the sentence would be a guess
   const { stdout } = await spawn("lpstat", ["-d"])
   const defaultPrinterName =
     stdout !== "no system default destination"
