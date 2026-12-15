@@ -9,7 +9,9 @@ import { getMainWindow } from "@/src/windows"
 // system’s file dialog, answering in the shape a drop is handled in, so
 // what is chosen goes down the same path as what is dropped. The
 // renderer is told about what the user picked in the dialog and nothing
-// else — it names no path of its own
+// else — in this dialog it names no path of its own (the handlers that
+// create and restore archives take the paths the window gives them,
+// chosen or dropped)
 
 // What to pick: files or folders for an archive to be made from — in
 // one dialog where the system has one that takes both (macOS), apart
