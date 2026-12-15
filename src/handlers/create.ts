@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain } from "electron"
+import { BrowserWindow, app, ipcMain } from "electron"
 
 import { ErrorCorrection } from "qr"
 
@@ -111,6 +111,8 @@ const renderToPdf = async (
     useContentSize: true,
     webPreferences: {
       contextIsolation: true, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
+      // As for the main window (see src/windows.ts)
+      devTools: app.isPackaged === false,
       nodeIntegration: false, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
       nodeIntegrationInWorker: false, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
       offscreen: true,

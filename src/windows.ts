@@ -1,4 +1,4 @@
-import { BrowserWindow, WebFrameMain } from "electron"
+import { BrowserWindow, WebFrameMain, app } from "electron"
 import { URL } from "url"
 
 import { attachContextMenu, clearWindowModes, serveWindow } from "@/src/menu"
@@ -53,6 +53,9 @@ export const createWindow = async (): Promise<BrowserWindow> => {
       useContentSize: true,
       webPreferences: {
         contextIsolation: true, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
+        // A packaged app has no developer tools, whatever asks for them
+        // — the menu only offers them unpackaged (see src/menu.ts)
+        devTools: app.isPackaged === false,
         nodeIntegration: false, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
         nodeIntegrationInWorker: false, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
         preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
