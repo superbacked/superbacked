@@ -160,12 +160,20 @@ suite("zxcvbn", () => {
     assert.strictEqual(result.entropyDeterministic, true)
   })
 
-  test("gates repeated wordlist words by the cheaper zxcvbn estimate", () => {
+  test("gates and displays repeated wordlist words by the cheaper zxcvbn estimate", () => {
     const result = zxcvbn("abacus abacus abacus abacus abacus abacus abacus")
-    // Displayed entropy assumes uniform selection — the gate does not
-    assert.strictEqual(result.entropy, 90)
-    assert.strictEqual(result.entropyDeterministic, true)
+    // The wordlist bound (90 bits) assumes uniform selection, which a
+    // repeated word is not — zxcvbn’s lower estimate is what is judged
+    // and what is displayed, as an estimate
+    assert.strictEqual(
+      result.entropy,
+      Math.round(result.guessesLog10 * Math.log2(10))
+    )
+    assert.ok(result.entropy < 90)
+    assert.strictEqual(result.entropyDeterministic, false)
     assert.ok(result.strength < minimumPassphraseStrength)
+    // The time displayed is the one the gate judged — never the bound’s
+    assert.notStrictEqual(result.slowKey, "overTrillionYears")
   })
 
   test("prices product context as known", () => {

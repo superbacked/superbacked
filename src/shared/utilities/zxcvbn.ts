@@ -352,12 +352,20 @@ export default (
 ): Result => {
   const result = zxcvbn(passphrase, userInputs) as Result
   const wordlistMatch = wordlistEntropy(passphrase)
-  const entropy = wordlistMatch?.bits ?? result.guessesLog10 * Math.log2(10)
-  // The wordlist bound drives the displayed guess count, keeping displayed
-  // times consistent with the displayed bits — the gate reads the cheaper
-  // of the two attacks (see computeStrength)
-  const guesses =
-    wordlistMatch === null ? result.guesses : 2 ** wordlistMatch.bits
+  // One figure, the cheapest known attack, is both judged and shown
+  // (see computeStrength), so the bits and the times displayed are the
+  // ones the gate’s verdict rests on. That is the wordlist bound for
+  // words of a shipped wordlist — what the generator makes — unless
+  // zxcvbn prices the passphrase lower still, as it does repeated words,
+  // which the bound assumes away: its estimate is then what is shown
+  let guesses = result.guesses
+  let entropy = result.guessesLog10 * Math.log2(10)
+  let entropyDeterministic = false
+  if (wordlistMatch !== null && 2 ** wordlistMatch.bits <= result.guesses) {
+    guesses = 2 ** wordlistMatch.bits
+    entropy = wordlistMatch.bits
+    entropyDeterministic = wordlistMatch.exact
+  }
   const slow = computeBudgetDisplay(
     guesses,
     profileRate(millionDollarGuessesPerSecond, profile)
@@ -368,16 +376,13 @@ export default (
   )
   return {
     ...result,
-    easyToBruteForce: computeEasyToBruteForce(
-      Math.min(result.guesses, guesses),
-      profile
-    ),
+    easyToBruteForce: computeEasyToBruteForce(guesses, profile),
     entropy: Math.round(entropy),
-    entropyDeterministic: wordlistMatch?.exact ?? false,
+    entropyDeterministic: entropyDeterministic,
     fastBase: fast.base,
     fastKey: fast.key,
     slowBase: slow.base,
     slowKey: slow.key,
-    strength: computeStrength(Math.min(result.guesses, guesses), profile),
+    strength: computeStrength(guesses, profile),
   }
 }
