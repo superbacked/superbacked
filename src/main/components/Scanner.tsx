@@ -300,108 +300,110 @@ const Scanner = forwardRef<ScannerRef, ScannerProps>((props, ref) => {
       if (imageData === undefined && pausedRef.current === true) {
         return
       }
+      // Lowered however the frame ends — left up by a decoder that
+      // throws, no frame would be looked at again (see the camera loop)
       computingRef.current = true
-      let canvas: null | HTMLCanvasElement = null
-      if (imageData === undefined && videoRef.current !== null) {
-        if (
-          videoRef.current.videoWidth === 0 ||
-          videoRef.current.videoHeight === 0
-        ) {
-          // Wait for video to be ready
-          computingRef.current = false
-          return
-        }
-        canvas = document.createElement("canvas")
-        canvas.width = videoRef.current.videoWidth
-        canvas.height = videoRef.current.videoHeight
-        const canvas2d = canvas.getContext("2d")
-        if (canvas2d === null) {
-          throw new Error("Could not get canvas context")
-        }
-        const ratio = canvas.width / canvas.height
-        let height: number, width: number
-        if (ratio > 1) {
-          height = canvas.height
-          width = height * ratio
-          if (width > canvas.width) {
-            width = canvas.width
-            height = width / ratio
-          }
-        } else {
-          width = canvas.width
-          height = width / ratio
-          if (height > canvas.height) {
-            height = canvas.height
-            width = height * ratio
-          }
-        }
-        const x = -(width - canvas.width) / 2
-        const y = -(height - canvas.height) / 2
-        canvas2d.drawImage(videoRef.current, x, y, width, height)
-        imageData = canvas2d.getImageData(x, y, width, height)
-      } else if (imageData !== undefined) {
-        canvas = document.createElement("canvas")
-        canvas.width = imageData.width
-        canvas.height = imageData.height
-        const canvas2d = canvas.getContext("2d")
-        if (canvas2d === null) {
-          throw new Error("Could not get canvas context")
-        }
-        canvas2d.putImageData(imageData, 0, 0)
-      }
-      if (imageData === undefined) {
-        // Wait for image data
-        computingRef.current = false
-        return
-      }
-      // No QR code found: a camera goes on scanning
-      const code = await decodeQrCode(imageData)
-      if (isUsingDropzone === false) {
-        // A code still in sight is not handed over again (see
-        // lastSeenRef) — a file dropped or chosen is, every time
-        const now = Date.now()
-        const lastSeen = lastSeenRef.current
-        if (lastSeen !== null && readingResumedRef.current === true) {
-          lastSeen.at = now
-        }
-        readingResumedRef.current = false
-        if (code !== null && code !== "") {
-          const inSight =
-            lastSeen !== null &&
-            lastSeen.code === code &&
-            now - lastSeen.at < outOfSightMs
-          lastSeenRef.current = { at: now, code: code }
-          if (inSight === true) {
-            computingRef.current = false
+      try {
+        let canvas: null | HTMLCanvasElement = null
+        if (imageData === undefined && videoRef.current !== null) {
+          if (
+            videoRef.current.videoWidth === 0 ||
+            videoRef.current.videoHeight === 0
+          ) {
+            // Wait for video to be ready
             return
           }
+          canvas = document.createElement("canvas")
+          canvas.width = videoRef.current.videoWidth
+          canvas.height = videoRef.current.videoHeight
+          const canvas2d = canvas.getContext("2d")
+          if (canvas2d === null) {
+            throw new Error("Could not get canvas context")
+          }
+          const ratio = canvas.width / canvas.height
+          let height: number, width: number
+          if (ratio > 1) {
+            height = canvas.height
+            width = height * ratio
+            if (width > canvas.width) {
+              width = canvas.width
+              height = width / ratio
+            }
+          } else {
+            width = canvas.width
+            height = width / ratio
+            if (height > canvas.height) {
+              height = canvas.height
+              width = height * ratio
+            }
+          }
+          const x = -(width - canvas.width) / 2
+          const y = -(height - canvas.height) / 2
+          canvas2d.drawImage(videoRef.current, x, y, width, height)
+          imageData = canvas2d.getImageData(x, y, width, height)
+        } else if (imageData !== undefined) {
+          canvas = document.createElement("canvas")
+          canvas.width = imageData.width
+          canvas.height = imageData.height
+          const canvas2d = canvas.getContext("2d")
+          if (canvas2d === null) {
+            throw new Error("Could not get canvas context")
+          }
+          canvas2d.putImageData(imageData, 0, 0)
         }
-      }
-      if (
-        canvas !== null &&
-        code !== null &&
-        code !== "" &&
-        (isUsingDropzone === true ||
-          (videoRef.current !== null && mediaStreamRef.current !== null))
-      ) {
-        setImageDataUrl(canvas.toDataURL("image/jpeg", 100))
-        const handled = handleCodeRef.current(code)
-        if (handled === false && isUsingDropzone === true) {
+        if (imageData === undefined) {
+          // Wait for image data
+          return
+        }
+        // No QR code found: a camera goes on scanning
+        const code = await decodeQrCode(imageData)
+        if (isUsingDropzone === false) {
+          // A code still in sight is not handed over again (see
+          // lastSeenRef) — a file dropped or chosen is, every time
+          const now = Date.now()
+          const lastSeen = lastSeenRef.current
+          if (lastSeen !== null && readingResumedRef.current === true) {
+            lastSeen.at = now
+          }
+          readingResumedRef.current = false
+          if (code !== null && code !== "") {
+            const inSight =
+              lastSeen !== null &&
+              lastSeen.code === code &&
+              now - lastSeen.at < outOfSightMs
+            lastSeenRef.current = { at: now, code: code }
+            if (inSight === true) {
+              return
+            }
+          }
+        }
+        if (
+          canvas !== null &&
+          code !== null &&
+          code !== "" &&
+          (isUsingDropzone === true ||
+            (videoRef.current !== null && mediaStreamRef.current !== null))
+        ) {
+          setImageDataUrl(canvas.toDataURL("image/jpeg", 100))
+          const handled = handleCodeRef.current(code)
+          if (handled === false && isUsingDropzone === true) {
+            showRefusalNotification("components.scanner.fileNotABlock")
+          }
+          if (autoBeep === true) {
+            void playConfirmationSound()
+          }
+          if (autoStop === true) {
+            stop()
+          }
+        } else if (isUsingDropzone === true) {
+          // A camera goes on looking when a frame holds no code — a file
+          // dropped or chosen is all there is to look at, so it is
+          // refused like one whose code is passed over
           showRefusalNotification("components.scanner.fileNotABlock")
         }
-        if (autoBeep === true) {
-          void playConfirmationSound()
-        }
-        if (autoStop === true) {
-          stop()
-        }
-      } else if (isUsingDropzone === true) {
-        // A camera goes on looking when a frame holds no code — a file
-        // dropped or chosen is all there is to look at, so it is
-        // refused like one whose code is passed over
-        showRefusalNotification("components.scanner.fileNotABlock")
+      } finally {
+        computingRef.current = false
       }
-      computingRef.current = false
     },
     [autoBeep, autoStop, stop]
   )
