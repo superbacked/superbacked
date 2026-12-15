@@ -30,20 +30,24 @@
 // connection, through gdbus) and the extension activates the
 // Superbacked window under the pointer — the one the drop landed on.
 //
-// Focus is a boundary on this OS (keystrokes and the clipboard reach
-// the focused window only), so both channels are bound to an identity
-// no process can claim for itself: the AppArmor label, which the kernel
-// assigns — read from /proc for the client process behind a window,
-// which Mutter knows through the Wayland connection, and taken from the
-// bus daemon for a caller, which captured it when the caller connected
-// (no pid in the loop, so no pid reuse to race). Only the superbacked
-// profile in a mediating mode qualifies — enforce on release images,
-// complain on debug ones, never the unconfined mode the deb’s stock
-// profile of the same name would carry — and never the app id, which
-// any client of the session sets on its own toplevel, the browser
-// through waypipe included. With no profile loaded the label is
-// unconfined and the extension refuses, failing closed like every other
-// layer. Every other app keeps GNOME’s focus-stealing prevention.
+// Focus decides where keystrokes and the clipboard go, so both channels
+// are bound to an identity no process can claim for itself: the
+// AppArmor label, which the kernel assigns — read from /proc for the
+// client process behind a window, which Mutter knows through the
+// Wayland connection, and taken from the bus daemon for a caller, which
+// captured it when the caller connected (no pid in the loop, so no pid
+// reuse to race). Only the superbacked profile in a mediating mode
+// qualifies — enforce on release images, complain on debug ones, never
+// the unconfined mode the deb’s stock profile of the same name would
+// carry — and never the app id, which any client of the session sets on
+// its own toplevel, the browser through waypipe included. With no
+// profile loaded the label is unconfined and the extension refuses,
+// failing closed like every other layer. Every other app keeps GNOME’s
+// focus-stealing prevention. That prevention is narrower than its name:
+// Mutter refuses an existing window that asks to come forward, not a
+// window that is newly mapped, which is given the focus even while the
+// user types in another (measured on an image). The extension does
+// nothing about that.
 //
 // The primary selection is the second clipboard, which text fills by
 // being selected, with no copy made, and which nothing clears. Chromium
