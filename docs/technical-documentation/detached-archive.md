@@ -33,7 +33,7 @@ When you drag and drop or choose files and/or folders for a block or blockset, t
 
 Then, when you click “Create block and archive” or “Create blockset and archive”, the app creates the block or blockset.
 
-Finally, the app creates the detached archive and saves it using the `.superbacked` extension. Detached archives are created all or nothing: when one cannot be created or creation is interrupted, the app deletes the ones it saved (see `createDetachedArchives` in [src/handlers/detachedArchive.ts](../../src/handlers/detachedArchive.ts)).
+Finally, the app creates the detached archive and saves it using the `.superbacked` extension. Detached archives are created all or nothing: when one cannot be created or creation is interrupted, the app deletes the ones it saved (see `createDetachedArchives` in [src/handlers/detachedArchive.ts](../../src/handlers/detachedArchive.ts)). One gap remains: a cancellation that lands after the last archive is saved and before the app is told finds nothing left to stop, so the archives stay on disk while the blocks that open them are dropped. Nothing can open such archives.
 
 ## Master key generation
 
