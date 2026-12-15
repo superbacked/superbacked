@@ -16,6 +16,17 @@ export const computeBlockHashes = (
   return Promise.resolve(payloadTexts.map((payloadText) => hash(payloadText)))
 }
 
+// Whether text is the short hash of a block: the first eight characters
+// of its hash (see shortHash in src/utilities/crypto/primitives.ts).
+// Blocks are saved under it (see src/handlers/save.ts), and it comes
+// back from the window, so anything else — a path, for one — is refused
+// before it names a file
+const shortHashPattern = /^[0-9a-f]{8}$/
+
+export const isShortHash = (text: string): boolean => {
+  return shortHashPattern.test(text)
+}
+
 // A label as part of a filename: without what a filename cannot hold
 // (separators, control characters) or would hide the file (leading
 // dots)

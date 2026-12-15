@@ -4,6 +4,7 @@ import { suite, test } from "node:test"
 import {
   computeBlockHashes,
   getBlockHashesFilename,
+  isShortHash,
 } from "@/src/handlers/blockHashes"
 import {
   decodeBlockHashes,
@@ -197,6 +198,25 @@ suite("blockHashes", () => {
       verifyBlockHashes([sameShortHash], [firstSavedHash]),
       [{ hash: sameShortHash, label: null, verified: false }]
     )
+  })
+
+  test("tells a short hash from anything else a file could be named", () => {
+    assert.strictEqual(isShortHash(shortHash("superbacked")), true)
+    assert.strictEqual(isShortHash("0123abcd"), true)
+    for (const text of [
+      "",
+      "0123abc",
+      "0123abcde",
+      "0123ABCD",
+      "0123abcg",
+      "../abcd",
+      "../../Pictures/passport",
+      "0123abcd/",
+      "0123abcd\n",
+      " 0123abcd",
+    ]) {
+      assert.strictEqual(isShortHash(text), false)
+    }
   })
 
   test("refuses text that holds anything but hashes", () => {
