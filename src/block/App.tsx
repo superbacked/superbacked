@@ -152,6 +152,37 @@ const TrimMarks: FunctionComponent = () => {
   )
 }
 
+// The cut line: the block’s outline, dotted, drawn on the edge the trim
+// marks point at and with their stroke — for cutting the block out using
+// scissors, where the marks ask for a knife and a ruler. Each dot is a
+// dash of no length with round ends, as wide as the stroke. The dots
+// are 2pt apart, which divides the block’s sides (288pt and 432pt), so
+// one lands on every corner
+const cutLinePitch = 2 / 72
+
+const CutLine: FunctionComponent = () => {
+  return (
+    <svg
+      height="6in"
+      style={{ position: "absolute", top: 0, left: 0, overflow: "visible" }}
+      viewBox="0 0 4 6"
+      width="4in"
+    >
+      <rect
+        fill="none"
+        height={6}
+        stroke="black"
+        strokeDasharray={`0 ${cutLinePitch}`}
+        strokeLinecap="round"
+        strokeWidth={markStroke}
+        width={4}
+        x={0}
+        y={0}
+      />
+    </svg>
+  )
+}
+
 // What to measure on the calibration block is the distance between the
 // two vertical trim marks above it, which is the block’s width and what
 // the scale is computed from (see trimMarkWidthMm in
@@ -353,6 +384,7 @@ const App = () => {
           <Card>
             <BlockContent data={data} t={t} />
           </Card>
+          {data.cutLine === true ? <CutLine /> : null}
           <TrimMarks />
         </BlockFrame>
       </PrintPage>

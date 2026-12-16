@@ -75,6 +75,8 @@
       "disableBlockBranding": "Désactiver la marque Superbacked sur les blocs",
       "saved": "Enregistré",
       "disableBlockBrandingDescription": "Les blocs sont rendus sans la mention “{{notice}}”, sans superbacked.com/recover et sans le logo Superbacked.",
+      "blockCutLine": "Activer la ligne de coupe sur les blocs imprimés",
+      "blockCutLineDescription": "Les blocs sont imprimés avec un contour pointillé à découper aux ciseaux.",
       "paranoidMode": "Activer le mode paranoïaque",
       "paranoidModeDescription": "La restauration nécessite le mode paranoïaque, au moins 1 Go de mémoire libre et plusieurs secondes par tentative.",
       "resetSettings": "Réinitialiser les réglages",

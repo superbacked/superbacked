@@ -40,6 +40,9 @@ const Settings: FunctionComponent = () => {
   const [disableBlockBranding, setDisableBlockBranding] = useState(
     () => window.api.invokeSync.getConfig("disableBlockBranding") === true
   )
+  const [blockCutLine, setBlockCutLine] = useState(
+    () => window.api.invokeSync.getConfig("blockCutLine") === true
+  )
   // One slot, so rapid toggles share one toast instead of stacking —
   // each is said in the place of the one before, with a sign that this
   // change was saved too (see src/main/utilities/notificationSlot.ts)
@@ -69,6 +72,7 @@ const Settings: FunctionComponent = () => {
   }
   const reset = () => {
     window.api.invokeSync.resetConfig()
+    setBlockCutLine(false)
     setClipboardClearSeconds(String(defaultClipboardClearSeconds))
     setDisableBlockBranding(false)
     setParanoid(false)
@@ -146,6 +150,29 @@ const Settings: FunctionComponent = () => {
               // cannot drift from what is printed
               notice: t("block.importantDocumentDoNotDiscard"),
             })}
+          </Text>
+        </Fragment>
+      ) : null}
+      <Space h="lg" />
+      {/* Read by the block renderer at print time (see
+          src/handlers/create.ts), so the toggle applies to the next
+          block printed, the calibration block included */}
+      <Switch
+        checked={blockCutLine}
+        label={t("components.settings.blockCutLine")}
+        onChange={(event) => {
+          const checked = event.currentTarget.checked
+          setBlockCutLine(checked)
+          window.api.invokeSync.setConfig("blockCutLine", checked)
+          showSaved()
+        }}
+        withThumbIndicator={false}
+      />
+      {blockCutLine === true ? (
+        <Fragment>
+          <Space h="sm" />
+          <Text c="dimmed" size="xs">
+            {t("components.settings.blockCutLineDescription")}
           </Text>
         </Fragment>
       ) : null}

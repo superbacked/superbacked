@@ -25,6 +25,11 @@ export interface YubiKeySettings {
 }
 
 export interface Store {
+  // Outlines printed blocks with a dotted line to cut along using
+  // scissors, between the trim marks, when true (the blocks saved as
+  // JPG or PDF files are the size of their page and have neither); the
+  // command-line interface never renders blocks
+  blockCutLine?: boolean
   // Seconds before app-copied secrets are cleared from the clipboard,
   // defaulting to defaultClipboardClearSeconds when unset (see
   // src/shared/clipboardClearSeconds.ts); the command-line interface
@@ -52,6 +57,9 @@ export interface Store {
 }
 
 const schema: Schema<Store> = {
+  blockCutLine: {
+    type: "boolean",
+  },
   clipboardClearSeconds: {
     type: "integer",
     minimum: minimumClipboardClearSeconds,

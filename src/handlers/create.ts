@@ -56,6 +56,8 @@ export interface Data {
   printScale?: number
   /** When set, pad the print page to this media size (inches) and center the block. */
   printMedia?: { width: number; height: number }
+  /** When true, outline the block of the print layout with a dotted line to cut along. */
+  cutLine?: boolean
   /** When true, render the calibration block: labeled as what it is in place of a label, with a word across its QR code and what to measure pointed out. */
   calibration?: boolean
 }
@@ -179,6 +181,7 @@ export const renderCarrierPdf = async (
     disableBranding: getConfig("disableBlockBranding") === true,
     printScale: scale,
     printMedia: mediaSize,
+    cutLine: getConfig("blockCutLine") === true,
   }
   // The page is the sheet; the block is centered on it with a white margin.
   const size = {
@@ -191,8 +194,8 @@ export const renderCarrierPdf = async (
 }
 
 // Render the calibration block as a print-only PDF: a block as the
-// printer sees one (same size, same place on the sheet, same trim marks,
-// same QR code density, true scale), printed to measure what the driver
+// printer sees one (same size, same place on the sheet, same trim marks
+// and cut line, same QR code density, true scale), printed to measure what the driver
 // makes of it. It holds nothing of a backup — the page it is printed on
 // is regular paper, kept or thrown away without a thought.
 //
@@ -217,6 +220,7 @@ export const renderCalibrationPdf = async (mediaSize: {
     calibration: true,
     printScale: 1,
     printMedia: mediaSize,
+    cutLine: getConfig("blockCutLine") === true,
   }
   const size = {
     width: Math.round(mediaSize.width * 96), // px at 96dpi

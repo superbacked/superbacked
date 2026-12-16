@@ -31,6 +31,8 @@ When you create a block, the app:
 3. Serializes the fixed-size encryption output as a JSON payload.
 4. Encodes the payload as a QR code and renders the block — a 4×6-inch card carrying the QR code alongside a label and a short hash, and Superbacked branding (the “Important document, do not discard” notice, superbacked.com/recover and the logo) unless the “Disable Superbacked branding on blocks” setting is enabled — printed or saved as a JPG or PDF file.
 
+Printed blocks are centered on the sheet with trim marks at their corners. When the “Enable cut line on printed blocks” setting is enabled, a dotted outline joins the trim marks, to cut along using scissors (see `CutLine` in [src/block/App.tsx](../../src/block/App.tsx)).
+
 To determine the scale a printer needs, the app prints a calibration block: one block shipped with the app ([src/handlers/calibrationBlock.json](../../src/handlers/calibrationBlock.json)), of the same fixed size as any other and sealed under a key drawn at random and kept nowhere, so it holds nothing to restore and no passphrase unlocks it (see `renderCalibrationPdf` in [src/handlers/create.ts](../../src/handlers/create.ts)). It is drawn like any block, labeled “Calibration block”, with “Sample” across its QR code (which no longer scans) and the two trim marks to measure between pointed out.
 
 ## Encryption
