@@ -301,7 +301,17 @@ const CreateArchiveModal: FunctionComponent<CreateArchiveModalProps> = (
               <Space h="md" />
             </Fragment>
           ) : null}
+          {/* Ends like every action modal: cancel then the action, at
+              the right. Cancel does what the close button does, and like
+              it is off while the archive is created */}
           <Group justify="flex-end">
+            <Button
+              disabled={props.isLoading}
+              onClick={handleClose}
+              variant="default"
+            >
+              {t("common.cancel")}
+            </Button>
             <Button
               disabled={props.isLoading}
               loading={props.isLoading}

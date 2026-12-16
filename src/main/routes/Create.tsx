@@ -2698,9 +2698,18 @@ const Create: FunctionComponent<CreateProps> = (props) => {
             </Fragment>
           ) : null}
           <Space h="xl" />
-          {/* At the right like every action modal’s, and like those of
-              the determine scale modal that opens over this one */}
+          {/* Ends like every action modal, and like the determine scale
+              modal that opens over this one: cancel then the action, at
+              the right. Cancel does what the close button does */}
           <Group justify="flex-end">
+            <Button
+              onClick={() => {
+                setShowPrintModal(false)
+              }}
+              variant="default"
+            >
+              {t("common.cancel")}
+            </Button>
             <Button
               data-autofocus={printReady === true ? true : undefined}
               disabled={printReady === false}
