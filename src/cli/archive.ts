@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "fs"
-import { dirname, resolve } from "path"
+import { basename, dirname, resolve } from "path"
 
 import { program as cli } from "commander"
 
@@ -12,6 +12,9 @@ import {
   createStandaloneArchive,
   restoreStandaloneArchive,
 } from "@/src/handlers/standaloneArchive"
+import { isDetachedArchiveFilename } from "@/src/shared/utilities/detachedArchiveFilename"
+import { SlotOption, toSlot } from "@/src/shared/yubikeySlot"
+import { findUnsupportedLink } from "@/src/utilities/core/archive"
 import { Slot, YubiKeyError } from "@/src/utilities/yubikey/otp"
 
 // Command actions (the CLI surface is declared in index.ts). Both call the
@@ -20,35 +23,101 @@ import { Slot, YubiKeyError } from "@/src/utilities/yubikey/otp"
 // touch notice prints to stderr here, where the app notifies its window.
 
 const parseSlot = (options: {
-  slot: "1" | "2"
+  slot: SlotOption
   yubikey?: boolean
 }): Slot | undefined => {
-  return options.yubikey === true ? (options.slot === "1" ? 1 : 2) : undefined
+  return options.yubikey === true ? toSlot(options.slot) : undefined
+}
+
+/**
+ * Resolve path archive is created at — detached archive filenames are
+ * rejected, as the app would mistake the archive for one (see
+ * src/shared/utilities/detachedArchiveFilename.ts)
+ * @param output archive path, with or without the `.superbacked` extension
+ * @returns archive path ending with the `.superbacked` extension
+ */
+export const resolveArchivePath = (output: string): string => {
+  const archivePath = output.endsWith(".superbacked")
+    ? output
+    : `${output}.superbacked`
+  if (isDetachedArchiveFilename(basename(archivePath)) === true) {
+    throw new Error(
+      localeText("components.createArchiveModal.filenameReserved")
+    )
+  }
+  return archivePath
+}
+
+/**
+ * Reject detached archive before prompting for a passphrase, as no
+ * passphrase restores it — recognized by filename, as on the app’s start
+ * screen (see src/shared/utilities/detachedArchiveFilename.ts)
+ * @param archivePath path of archive to restore
+ */
+export const rejectDetachedArchive = (archivePath: string): void => {
+  if (isDetachedArchiveFilename(basename(archivePath)) === true) {
+    throw new Error(
+      localeText("components.fileManager.archiveBoundToBlockOrBlockset")
+    )
+  }
 }
 
 const printTouchNotice = (): void => {
   console.error(localeText("common.touchYubiKey"))
 }
 
-// YubiKey failures travel through handler results as codes — rethrown as
-// YubiKeyError so errorText resolves them like directly-thrown ones
-const resultError = (result: {
-  error: string
-  yubikeyErrorCode?: YubiKeyError["code"]
-}): Error => {
-  if (result.yubikeyErrorCode === undefined) {
-    return new Error(result.error)
+// Handler results say what failed in a form each surface words for
+// itself — the app from its locale, and so here, from the same strings
+// (see src/cli/utilities/localeText.ts), so the two cannot drift.
+// YubiKey failures travel as codes, rethrown as YubiKeyError so
+// errorText resolves them like directly-thrown ones; an archive from a
+// newer version, a failed authentication and an archive that failed
+// once its key was proven travel as flags, worded as the start screen
+// words them (see restoreArchive in
+// src/main/components/FileManager.tsx). Anything else keeps the
+// handler’s own message, which names what went wrong
+const resultError = (
+  result: {
+    authenticationFailed?: boolean
+    error: string
+    unsupportedVersion?: boolean
+    verificationFailed?: boolean
+    yubikeyErrorCode?: YubiKeyError["code"]
+  },
+  yubikey = false
+): Error => {
+  if (result.yubikeyErrorCode !== undefined) {
+    return new YubiKeyError(result.yubikeyErrorCode, result.error)
   }
-  return new YubiKeyError(result.yubikeyErrorCode, result.error)
+  if (result.unsupportedVersion === true) {
+    return new Error(
+      localeText("components.fileManager.restoringArchiveRequiresNewerVersion")
+    )
+  }
+  if (result.authenticationFailed === true) {
+    return new Error(
+      localeText(
+        yubikey === true
+          ? "components.fileManager.wrongPassphraseYubiKeyOrCorruptedArchive"
+          : "components.fileManager.wrongPassphraseOrCorruptedArchive"
+      )
+    )
+  }
+  if (result.verificationFailed === true) {
+    return new Error(
+      localeText("components.fileManager.archiveFailedVerification")
+    )
+  }
+  return new Error(result.error)
 }
 
-export const createStandaloneArchiveAction = async (
+export const createArchiveAction = async (
   paths: string[],
   options: {
     allowWeakPassphrase?: boolean
     force?: boolean
     output: string
-    slot: "1" | "2"
+    slot: SlotOption
     yubikey?: boolean
   }
 ): Promise<void> => {
@@ -59,6 +128,18 @@ export const createStandaloneArchiveAction = async (
         throw new Error(`No such file or directory: ${filePath}`)
       }
     }
+    // Refused before anything is asked — an archive holds only links it
+    // can restore (see UnsupportedLinkError in
+    // src/utilities/core/archive.ts)
+    const unsupportedLink = await findUnsupportedLink(filePaths)
+    if (unsupportedLink !== null) {
+      throw new Error(
+        localeText(
+          "components.fileManager.linkDoesNotPointToFileOrFolderInArchive",
+          { path: unsupportedLink }
+        )
+      )
+    }
     const output = resolve(options.output)
     const destination = dirname(output)
     if (existsSync(destination) === false) {
@@ -67,9 +148,7 @@ export const createStandaloneArchiveAction = async (
     if (statSync(destination).isDirectory() === false) {
       throw new Error(`Not a directory: ${destination}`)
     }
-    const archivePath = output.endsWith(".superbacked")
-      ? output
-      : `${output}.superbacked`
+    const archivePath = resolveArchivePath(output)
     if (existsSync(archivePath) === true && options.force !== true) {
       throw new Error(`Archive already exists: ${archivePath}`)
     }
@@ -111,7 +190,7 @@ export const createStandaloneArchiveAction = async (
         red(
           errorText(
             error,
-            localeText("components.fileManager.couldNotCreateStandaloneArchive")
+            localeText("components.fileManager.couldNotCreateArchive")
           )
         )
       )
@@ -120,9 +199,9 @@ export const createStandaloneArchiveAction = async (
   }
 }
 
-export const restoreStandaloneArchiveAction = async (
+export const restoreArchiveAction = async (
   archive: string,
-  options: { output: string; slot: "1" | "2"; yubikey?: boolean }
+  options: { output: string; slot: SlotOption; yubikey?: boolean }
 ): Promise<void> => {
   try {
     const archivePath = resolve(archive)
@@ -132,6 +211,7 @@ export const restoreStandaloneArchiveAction = async (
     if (statSync(archivePath).isFile() === false) {
       throw new Error(`Not a file: ${archivePath}`)
     }
+    rejectDetachedArchive(archivePath)
     const destination = resolve(options.output)
     if (existsSync(destination) === false) {
       throw new Error(`No such directory: ${destination}`)
@@ -152,7 +232,7 @@ export const restoreStandaloneArchiveAction = async (
       printTouchNotice
     )
     if (result.success === false) {
-      throw resultError(result)
+      throw resultError(result, options.yubikey === true)
     }
     process.stdout.write(`${destination}\n`)
     process.exit(0)
@@ -161,7 +241,7 @@ export const restoreStandaloneArchiveAction = async (
       red(
         errorText(
           error,
-          localeText("components.fileManager.couldNotRestoreStandaloneArchive")
+          localeText("components.fileManager.couldNotRestoreArchive")
         )
       )
     )

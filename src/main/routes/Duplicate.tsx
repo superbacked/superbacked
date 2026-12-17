@@ -20,7 +20,7 @@ const Duplicate = () => {
     return true
   }, [])
 
-  if (qr) {
+  if (qr !== null) {
     return <Create exportMode qrs={[qr]} />
   }
 

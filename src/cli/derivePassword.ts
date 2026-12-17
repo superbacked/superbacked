@@ -8,6 +8,7 @@ import readPassphrase, {
   waitForEnter,
 } from "@/src/cli/utilities/readPassphrase"
 import { red } from "@/src/cli/utilities/style"
+import { SlotOption, toSlot } from "@/src/shared/yubikeySlot"
 import {
   clearText,
   copyText,
@@ -22,7 +23,6 @@ import {
 } from "@/src/utilities/crypto/derivedPassword"
 import { timingSafeEqualStrings } from "@/src/utilities/crypto/primitives"
 import { refineYubiKeyError } from "@/src/utilities/yubikey/management"
-import { Slot } from "@/src/utilities/yubikey/otp"
 
 // Command action (the CLI surface is declared in index.ts). The password is
 // copied to the clipboard by default, keeping it out of terminal scrollback.
@@ -64,7 +64,7 @@ export const derivePasswordAction = async (
     derivationVersion: string
     length: number
     print?: boolean
-    slot: "1" | "2"
+    slot: SlotOption
   }
 ): Promise<void> => {
   try {
@@ -84,7 +84,7 @@ export const derivePasswordAction = async (
     if (resolvedLabel === undefined || resolvedLabel === "") {
       throw new Error("Label required")
     }
-    const slot: Slot = options.slot === "1" ? 1 : 2
+    const slot = toSlot(options.slot)
     // Confirmation catches typos when creating a password — a mistyped
     // passphrase silently derives a different password
     const masterPassphrase = await readPassphrase(

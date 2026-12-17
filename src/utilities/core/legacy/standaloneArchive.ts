@@ -5,7 +5,7 @@ import { pipeline } from "stream/promises"
 import {
   RestoredFilePath,
   createDecryptionStream,
-  createTarExtractStream,
+  createTarExtractor,
 } from "@/src/utilities/core/archive"
 import { AuthenticationError } from "@/src/utilities/core/standaloneArchive"
 
@@ -35,13 +35,17 @@ const tagLength = 16
  * @param filePath path to encrypted archive
  * @param outputDir directory where files will be extracted
  * @param key 32-byte AES-256 decryption key (the raw stretched key)
+ * @param signal stops the extraction when aborted — the promise rejects
+ * and what was extracted stays
  * @returns array of restored file paths
  */
 export const restoreLegacyStandaloneArchive = async (
   filePath: string,
   outputDir: string,
-  key: Buffer
+  key: Buffer,
+  signal?: AbortSignal
 ): Promise<RestoredFilePath[]> => {
+  signal?.throwIfAborted()
   const stats = await stat(filePath)
   const fileSize = stats.size
 
@@ -63,8 +67,7 @@ export const restoreLegacyStandaloneArchive = async (
     authenticationTagBuffer
   )
 
-  const { extractor, getExtractedFiles } =
-    await createTarExtractStream(outputDir)
+  const { extractor, getExtractedFiles } = await createTarExtractor(outputDir)
 
   // Stream: read file (excluding prefix and tag) → decrypt → extract tar
   try {
@@ -74,15 +77,19 @@ export const restoreLegacyStandaloneArchive = async (
         end: fileSize - tagLength - 1,
       }),
       decipher,
-      extractor
+      extractor,
+      { signal: signal }
     )
   } catch (error) {
+    // A stopped extraction is neither of the failures told apart below
+    if (signal?.aborted === true) {
+      throw error
+    }
     // GCM only checks the tag at end of stream, so a wrong passphrase streams
     // garbage plaintext into the tar extractor, which rejects it at the first
-    // 512-byte header with a parser internal (“invalid base256 encoding”) —
-    // long before the tag check. Genuine I/O failures (ENOSPC, EACCES) carry
-    // a syscall; anything else is the parser or decipher rejecting
-    // garbage.
+    // 512-byte header (its checksum fails) — long before the tag check.
+    // Genuine I/O failures (ENOSPC, EACCES) carry a syscall; anything else
+    // is the parser or decipher rejecting garbage.
     if (error instanceof Error && "syscall" in error) {
       throw error
     }

@@ -15,6 +15,8 @@ This guide walks through downloading and running Superbacked on Tails. Superback
 
 > Heads-up: Tails has limited printing support. Printing blocks may not work as expected depending on printer configuration. Consider saving blocks and printing from another computer or, preferably, use [Superbacked OS](https://superbacked.com/superbacked-os) which has better printer support.
 
+> Heads-up: Tails does not ship wl-clipboard — the app asks before every copy as it cannot clear the clipboard and commands that copy to the clipboard need `--print` (install wl-clipboard using `sudo apt install wl-clipboard` to avoid both).
+
 > Heads-up: for high-stakes secrets, use [Superbacked OS](https://superbacked.com/superbacked-os) — a hardened operating system that runs offline and persists nothing to disk.
 
 ## Setup guide
@@ -38,8 +40,6 @@ EOF
 ### Step 3 (optional): make `superbacked` command available in terminal
 
 > Heads-up: when reading this guide on GitHub, replace the version placeholder in the following command with the [latest release](https://github.com/superbacked/superbacked/releases/latest) version.
-
-> Heads-up: Tails does not ship wl-clipboard, so commands that copy to the clipboard need `--print` (or install wl-clipboard using `sudo apt install wl-clipboard`).
 
 Install the AppImage as `superbacked` in `~/.local/bin` (created if missing) and reload the profile so `~/.local/bin` is on the path by running following commands — `superbacked --help` then lists commands.
 

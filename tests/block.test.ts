@@ -2,27 +2,40 @@ import assert from "assert"
 import { createHmac } from "crypto"
 import { suite, test } from "node:test"
 
+import calibrationBlock from "@/src/handlers/calibrationBlock.json"
 import { legacyKdfProfile } from "@/src/shared/kdfProfiles"
 import {
+  archiveOnlySecret,
   blockSize,
   computeBlockKdfKey,
   decodeBlockContent,
   decodeBlockMessage,
+  decryptBlock,
+  decryptBlocksetBlockWithNoPassphrase,
   deriveBlockKey,
   deriveBlocksetKey,
+  deriveBlocksetWithNoPassphraseKey,
   encodeBlockContent,
   encodeBlockMessage,
+  encryptBlocksetBlockWithNoPassphrase,
   getBlockUsage,
   passphraseKeyInfo,
   qrCodeEcc,
   schemeVersion,
 } from "@/src/utilities/core/block"
-import { getDataLength } from "@/src/utilities/crypto/fixedSizeEncryption"
+import {
+  encrypt,
+  getDataLength,
+} from "@/src/utilities/crypto/fixedSizeEncryption"
 import {
   computeChallenge,
   computeResponseBoundKey,
 } from "@/src/utilities/crypto/passphraseKey"
-import { schemeHeaderLength } from "@/src/utilities/crypto/schemeHeader"
+import {
+  UnsupportedVersionError,
+  encodeSchemeHeader,
+  schemeHeaderLength,
+} from "@/src/utilities/crypto/schemeHeader"
 
 // Overhead a blockset adds to each message — the per-share overhead added
 // by secret-share-split plus the blockset scheme version byte (see
@@ -63,6 +76,88 @@ suite("block", () => {
   test("derives distinct block and blockset keys", () => {
     const key = Buffer.alloc(32, 1)
     assert.notDeepStrictEqual(deriveBlockKey(key), deriveBlocksetKey(key))
+  })
+
+  test("derives blockset with no passphrase key", () => {
+    // Derived from the block salt alone — a reference vector like the
+    // two above, computed the same way
+    assert.strictEqual(
+      deriveBlocksetWithNoPassphraseKey(Buffer.alloc(16, 2)).toString("hex"),
+      "f8dca4fc388d531b889b60005e9472a9ff59766bf89b958369e1a210e0faadcb"
+    )
+    // Never the key of a passphrase-protected share, should a stretched
+    // key and a salt ever hold the same bytes
+    const key = Buffer.alloc(32, 1)
+    assert.notDeepStrictEqual(
+      deriveBlocksetWithNoPassphraseKey(key),
+      deriveBlocksetKey(key)
+    )
+    assert.notDeepStrictEqual(
+      deriveBlocksetWithNoPassphraseKey(key),
+      deriveBlockKey(key)
+    )
+  })
+
+  test("seals a share with no passphrase beside concealed shares, each decrypted its own way", async () => {
+    // Blockset shares are binary messages
+    const share = Buffer.from([2, 0, 1, 2, 255, 254, 253])
+    const concealedShare = Buffer.from([2, 9, 8, 7, 0, 1, 2])
+    const payload = await encryptBlocksetBlockWithNoPassphrase(
+      share,
+      [{ message: concealedShare, passphrase: "lip gift name net sixth" }],
+      legacyKdfProfile,
+      "label"
+    )
+    const salt = Buffer.from(payload.salt, "base64")
+    const data = Buffer.from(payload.data, "base64")
+    assert.strictEqual(data.length, blockSize)
+    assert.strictEqual(payload.metadata.label, "label")
+    // Without a passphrase, the first secret’s share
+    assert.deepStrictEqual(
+      decryptBlocksetBlockWithNoPassphrase(salt, data),
+      share
+    )
+    // With its passphrase, the concealed secret’s share — a share like
+    // any blockset’s, under the blockset domain key
+    assert.deepStrictEqual(
+      await decryptBlock("lip gift name net sixth", salt, data, [
+        legacyKdfProfile,
+      ]),
+      { message: concealedShare, share: true }
+    )
+    // A passphrase never tries the key derived from the salt — a wrong
+    // one fails as a wrong passphrase
+    await assert.rejects(
+      decryptBlock("passphrase", salt, data, [legacyKdfProfile]),
+      { message: "Secret not found" }
+    )
+    // Bound to the block’s own salt — under another, the block is one
+    // that needs a passphrase
+    assert.strictEqual(
+      decryptBlocksetBlockWithNoPassphrase(Buffer.alloc(16, 2), data),
+      null
+    )
+  })
+
+  test("fails to decrypt shares of blocksets with no passphrase from a newer version", () => {
+    // The key authenticated, so an unknown version must report as such —
+    // never as a block that needs a passphrase
+    const salt = Buffer.alloc(16, 2)
+    const data = encrypt(
+      [
+        {
+          key: deriveBlocksetWithNoPassphraseKey(salt),
+          message: Buffer.concat([
+            encodeSchemeHeader(schemeVersion + 1),
+            Buffer.from([2, 0, 1]),
+          ]),
+        },
+      ],
+      blockSize
+    )
+    assert.throws(() => {
+      decryptBlocksetBlockWithNoPassphrase(salt, data)
+    }, UnsupportedVersionError)
   })
 
   // Reference vectors freeze both key derivation function key paths — the
@@ -163,6 +258,24 @@ suite("block", () => {
     assert.strictEqual(blockUsage.remainingSpace, -30 - schemeHeaderLength)
   })
 
+  test("ships calibration block of the size of any block", () => {
+    // A block to whoever looks at it — the fixed size is what gives
+    // every block the same QR code — and the same one every time (see
+    // renderCalibrationPdf in src/handlers/create.ts)
+    assert.deepStrictEqual(Object.keys(calibrationBlock), [
+      "salt",
+      "data",
+      "metadata",
+    ])
+    assert.strictEqual(Buffer.from(calibrationBlock.salt, "base64").length, 16)
+    assert.strictEqual(
+      Buffer.from(calibrationBlock.data, "base64").length,
+      blockSize
+    )
+    // No label of its own — the page labels it in the app’s language
+    assert.deepStrictEqual(calibrationBlock.metadata, {})
+  })
+
   test("round-trips block message", () => {
     const plaintext = encodeBlockMessage("secret message")
     const decoded = decodeBlockMessage(plaintext)
@@ -199,6 +312,7 @@ suite("block", () => {
     const masterKey = Buffer.alloc(32, 5).toString("base64")
     const bound = encodeBlockContent("bound secret", masterKey)
     assert.deepStrictEqual(decodeBlockContent(bound), {
+      archiveOnly: false,
       masterKey: masterKey,
       secret: "bound secret",
     })
@@ -207,9 +321,86 @@ suite("block", () => {
     const plain = encodeBlockContent("plain secret")
     assert.strictEqual(plain, "plain secret")
     assert.deepStrictEqual(decodeBlockContent(plain), {
+      archiveOnly: false,
       masterKey: null,
       secret: "plain secret",
     })
+  })
+
+  test("encodes empty secret with master key as archive-only", () => {
+    const masterKey = Buffer.alloc(32, 5).toString("base64")
+    const archiveOnly = encodeBlockContent("", masterKey)
+    // The stand-in and the declaration are both frozen — builds that
+    // predate the declaration show the stand-in as the secret
+    assert.strictEqual(
+      archiveOnly,
+      JSON.stringify(
+        {
+          secret: "No secret — archive only",
+          masterKey: masterKey,
+          archiveOnly: true,
+        },
+        null,
+        2
+      )
+    )
+    assert.deepStrictEqual(decodeBlockContent(archiveOnly), {
+      archiveOnly: true,
+      masterKey: masterKey,
+      secret: archiveOnlySecret,
+    })
+    // Without a master key an empty secret stays empty — nothing to be
+    // archive-only for
+    assert.strictEqual(encodeBlockContent(""), "")
+  })
+
+  test("decodes archive-only declaration only alongside master key", () => {
+    const masterKey = Buffer.alloc(32, 5).toString("base64")
+    // The stand-in typed as a secret is a secret like any other
+    assert.deepStrictEqual(
+      decodeBlockContent(encodeBlockContent(archiveOnlySecret, masterKey)),
+      {
+        archiveOnly: false,
+        masterKey: masterKey,
+        secret: archiveOnlySecret,
+      }
+    )
+    // Nor does the declaration hide a secret it is set over
+    assert.deepStrictEqual(
+      decodeBlockContent(
+        JSON.stringify({
+          secret: "text",
+          masterKey: masterKey,
+          archiveOnly: true,
+        })
+      ),
+      { archiveOnly: false, masterKey: masterKey, secret: "text" }
+    )
+    // An empty secret under the declaration is archive-only too — what
+    // a build that drops the stand-in would write
+    assert.deepStrictEqual(
+      decodeBlockContent(
+        JSON.stringify({ secret: "", masterKey: masterKey, archiveOnly: true })
+      ),
+      { archiveOnly: true, masterKey: masterKey, secret: "" }
+    )
+    // The declaration means nothing without a master key, or unless true
+    assert.strictEqual(
+      decodeBlockContent(
+        JSON.stringify({ secret: archiveOnlySecret, archiveOnly: true })
+      ).archiveOnly,
+      false
+    )
+    assert.strictEqual(
+      decodeBlockContent(
+        JSON.stringify({
+          secret: archiveOnlySecret,
+          masterKey: masterKey,
+          archiveOnly: "true",
+        })
+      ).archiveOnly,
+      false
+    )
   })
 
   test("decodes JSON-shaped secrets as themselves", () => {
@@ -217,8 +408,45 @@ suite("block", () => {
     // secret itself — never partially unwrapped
     const jsonSecret = '{"note":"not block content"}'
     assert.deepStrictEqual(decodeBlockContent(jsonSecret), {
+      archiveOnly: false,
       masterKey: null,
       secret: jsonSecret,
     })
+    // Nor is one with a field named like the content’s — the encoder
+    // never writes a secret without a master key, so this is a secret
+    // someone typed (an API key pair, say)
+    for (const typedSecret of [
+      '{"key":"AKIA","secret":"abc"}',
+      '{"secret":"abc","masterKey":123}',
+      '{"secret":"abc","archiveOnly":true}',
+      // A master key is 32 bytes in canonical base64 — a field of that
+      // name holding anything else is part of a typed secret
+      '{"secret":"abc","masterKey":"xyz"}',
+      '{"secret":"abc","masterKey":""}',
+      `{"secret":"abc","masterKey":"${Buffer.alloc(31, 5).toString("base64")}"}`,
+      `{"secret":"abc","masterKey":"${Buffer.alloc(32, 5).toString("base64")} "}`,
+      '{"secret":{"nested":"abc"},"masterKey":"xyz"}',
+      // JSON that is no object at all
+      "123",
+      "null",
+      "[]",
+      '"abc"',
+    ]) {
+      assert.deepStrictEqual(decodeBlockContent(typedSecret), {
+        archiveOnly: false,
+        masterKey: null,
+        secret: typedSecret,
+      })
+    }
+  })
+
+  test("decodes empty secret bound to master key without declaration", () => {
+    // Not something the app writes, but not archive-only either — the
+    // declaration is what says so
+    const masterKey = Buffer.alloc(32, 5).toString("base64")
+    assert.deepStrictEqual(
+      decodeBlockContent(JSON.stringify({ secret: "", masterKey: masterKey })),
+      { archiveOnly: false, masterKey: masterKey, secret: "" }
+    )
   })
 })

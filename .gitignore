@@ -1,7 +1,12 @@
 .DS_Store
+.claude/settings.local.json
 .webpack/
 *.code-workspace
 dist/
 node_modules/
+release-checklist.md
+release-notes.md
+review-findings-*.md
+review-instructions.md
 superbacked-os/.borgignore
 superbacked-os/*.img

@@ -72,7 +72,9 @@ export const getRandomInt = async (
 ): Promise<number> => {
   return new Promise((resolve, reject) => {
     randomInt(min, max, (error, integer) => {
-      if (error) {
+      // Node.js hands the callback `undefined` when there is no error,
+      // though its types say `null` — both mean none
+      if (error !== null && error !== undefined) {
         reject(error)
       } else {
         resolve(integer)

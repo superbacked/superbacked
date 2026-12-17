@@ -1,9 +1,9 @@
 import { BrowserWindow } from "electron"
 
-import { getMainWindow } from "@/src/index"
 import { getSenderWindow } from "@/src/utilities/ipc/handleContext"
 import spawn from "@/src/utilities/spawn"
 import { isSuperbackedOs } from "@/src/utilities/superbackedOs"
+import { getMainWindow } from "@/src/windows"
 
 // A drop hands the window files, not keyboard focus — the source window
 // (a file manager) keeps it, so a field the renderer focuses afterwards
@@ -12,8 +12,8 @@ import { isSuperbackedOs } from "@/src/utilities/superbackedOs"
 // request carries a fresh server timestamp) and is refused on Wayland,
 // where Electron runs in every Wayland session since Electron 38 — the
 // reasons, verified against Mutter, are in the header of the Superbacked
-// OS activation extension (superbacked-os-bootstrap-assets/
-// gnome-shell-extensions/activation@superbacked.com/extension.js),
+// OS extension for the app (superbacked-os-bootstrap-assets/
+// gnome-shell-extensions/superbacked-app@superbacked.com/extension.js),
 // which grants focus from the compositor side when asked over the
 // session bus. Elsewhere on native Wayland the user clicks the window.
 // Nothing awaits the outcome: the renderer follows the window’s focus

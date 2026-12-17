@@ -72,6 +72,28 @@ export const buildContentSecurityPolicy = (
 
 export const contentSecurityPolicy = buildContentSecurityPolicy()
 
+// Everything a page or worker may connect to: where it came from, and
+// nothing else. The policy above says what may be loaded, which leaves
+// out what is not a load — WebRTC reaching a STUN or TURN server, a
+// DNS prefetch — and the request filter (see src/index.ts) does not see
+// those either. Chromium refuses them under this header, WebRTC unless
+// allowed by name (measured on Electron 45.6.0 with a peer connection
+// given a STUN and a TURN server: packets with “webrtc=allow”, none
+// without, from this origin as from the dev server — and with
+// dns-prefetch and preconnect hints from the dev server: a lookup for
+// a name the list allows, none for another). Served on every response, as each page and each worker
+// holds a policy of its own; development adds what its dev server needs
+// (see webpack.renderer.development.config.ts).
+// See https://developer.chrome.com/blog/connection-allowlist-announcement
+export const buildConnectionAllowlist = (additions: string[] = []): string => {
+  const patterns = additions.map((addition) => {
+    return `"${addition}"`
+  })
+  return `(${["response-origin", ...patterns].join(" ")})`
+}
+
+export const connectionAllowlist = buildConnectionAllowlist()
+
 // Everything the renderer bundle ships — a request for any other
 // extension is refused before the filesystem is consulted.
 const contentTypes: Record<string, string> = {
@@ -134,7 +156,10 @@ export const resolveRendererFile = (
   ) {
     return null
   }
-  const headers: Record<string, string> = { "Content-Type": contentType }
+  const headers: Record<string, string> = {
+    "Connection-Allowlist": connectionAllowlist,
+    "Content-Type": contentType,
+  }
   if (contentType.startsWith("text/html") === true) {
     headers["Content-Security-Policy"] = contentSecurityPolicy
   }

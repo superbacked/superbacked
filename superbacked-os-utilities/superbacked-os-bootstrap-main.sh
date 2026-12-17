@@ -98,7 +98,7 @@ send-software-usage-stats=false
 center-new-windows=true
 
 [org/gnome/shell]
-enabled-extensions=['activation@superbacked.com']
+enabled-extensions=['superbacked-app@superbacked.com']
 favorite-apps=['superbacked.desktop', 'com.yubico.yubioath.desktop', 'firefox.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Nautilus.desktop']
 
 [org/gnome/shell/extensions/dash-to-dock]
@@ -176,8 +176,12 @@ printf "%s\n" "Patching ubuntu-dock…"
 # ~/Desktop). Pre-adoption the shell tracks the helper as a fallback
 # window-backed app (id “window:N”), and every legitimate app on this
 # image resolves to a real id (volumes included) — so window-backed
-# apps are dropped from the running section. The assertions fail the
-# build if ubuntu-dock drifts.
+# apps are dropped from the running section. The same filter keeps
+# wl-clipboard out of the dock: Mutter gives wl-copy and wl-paste the
+# clipboard only through a surface of their own, which has no desktop
+# entry and would otherwise flash an icon at every copy the Superbacked
+# app makes (checked on an image with “printf test | wl-copy”). The
+# assertions fail the build if ubuntu-dock drifts.
 dock_dash=/usr/share/gnome-shell/extensions/ubuntu-dock@ubuntu.com/dash.js
 
 if [ "$(grep --count "this\._appSystem\.get_running()" "${dock_dash}")" != "1" ]; then
@@ -199,7 +203,7 @@ if [ "$(grep --count 'startsWith("window:")' "${dock_dash}")" != "1" ]; then
   exit 1
 fi
 
-printf "%s\n" "Installing activation extension…"
+printf "%s\n" "Installing Superbacked app extension…"
 
 # Dropping a block onto the Superbacked app hands it the file, not
 # keyboard focus — Files keeps it, so keystrokes meant for the
@@ -209,14 +213,17 @@ printf "%s\n" "Installing activation extension…"
 # refused window as demanding attention (“Superbacked is ready”, only
 # when the window is obscured) and when the app asks over the session
 # bus through gdbus (the profile grants it) — both bound to the
-# caller’s AppArmor label; its header is the full account. Shipped as a
-# system extension and enabled through dconf (see “Configuring GNOME”
-# above) — the stock extensions are enabled by the Ubuntu session mode,
-# not by that key, which the first assertions check so a rebase moving
-# them cannot silently drop the dock or the desktop icons. The Shell
-# loads an extension only for the versions its metadata lists, which
-# the last assertion checks against the installed Shell.
-extension_uuid=activation@superbacked.com
+# caller’s AppArmor label. It also takes the primary selection back
+# from the app as text is selected in it, so nothing selected there
+# waits for the next window that takes the focus. Its
+# header is the full account of both. Shipped as a system extension and
+# enabled through dconf (see “Configuring GNOME” above) — the stock
+# extensions are enabled by the Ubuntu session mode, not by that key,
+# which the first assertions check so a rebase moving them cannot
+# silently drop the dock or the desktop icons. The Shell loads an
+# extension only for the versions its metadata lists, which the last
+# assertion checks against the installed Shell.
+extension_uuid=superbacked-app@superbacked.com
 extension_source="/run/superbacked-os-bootstrap-assets/gnome-shell-extensions/${extension_uuid}"
 extension_target="/usr/share/gnome-shell/extensions/${extension_uuid}"
 
@@ -228,7 +235,7 @@ for stock_extension in ubuntu-dock@ubuntu.com ding@rastersoft.com; do
 done
 
 if [ ! -x /usr/bin/gdbus ]; then
-  printf "%s\n" "Error: /usr/bin/gdbus not found — the app asks the activation extension through it" >&2
+  printf "%s\n" "Error: /usr/bin/gdbus not found — the app asks the Superbacked app extension through it" >&2
   exit 1
 fi
 

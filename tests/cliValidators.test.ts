@@ -1,6 +1,7 @@
 import assert from "assert"
 import { suite, test } from "node:test"
 
+import { rejectDetachedArchive, resolveArchivePath } from "@/src/cli/archive"
 import { parseAddresses } from "@/src/cli/deriveBitcoinWallet"
 import { parseClear, parseLength } from "@/src/cli/derivePassword"
 
@@ -46,5 +47,56 @@ suite("cliValidators", () => {
         message: "Addresses must be an integer between 1 and 100.",
       })
     }
+  })
+
+  test("resolves archive paths", () => {
+    assert.strictEqual(resolveArchivePath("backup"), "backup.superbacked")
+    assert.strictEqual(
+      resolveArchivePath("/tmp/backup"),
+      "/tmp/backup.superbacked"
+    )
+    assert.strictEqual(
+      resolveArchivePath("/tmp/backup.superbacked"),
+      "/tmp/backup.superbacked"
+    )
+    // Only the filename is checked — parent directories are not
+    assert.strictEqual(
+      resolveArchivePath("/tmp/0123456789abcdef0123456789abcdef/backup"),
+      "/tmp/0123456789abcdef0123456789abcdef/backup.superbacked"
+    )
+  })
+
+  test("fails to resolve archive paths named like detached archives", () => {
+    for (const value of [
+      "0123456789abcdef0123456789abcdef",
+      "/tmp/0123456789abcdef0123456789abcdef",
+      "/tmp/0123456789abcdef0123456789abcdef.superbacked",
+    ]) {
+      assert.throws(() => resolveArchivePath(value), {
+        message: "Filename reserved for archives bound to blocks or blocksets",
+      })
+    }
+  })
+
+  test("accepts archives to restore", () => {
+    for (const value of [
+      "/tmp/backup.superbacked",
+      "/tmp/0123456789abcdef0123456789abcdef/backup.superbacked",
+      "/tmp/0123456789ABCDEF0123456789ABCDEF.superbacked",
+      "/tmp/0123456789abcdef0123456789abcdef",
+      "backup.superbacked",
+    ]) {
+      assert.doesNotThrow(() => rejectDetachedArchive(value))
+    }
+  })
+
+  test("fails to accept detached archives to restore", () => {
+    assert.throws(
+      () =>
+        rejectDetachedArchive(
+          "/tmp/0123456789abcdef0123456789abcdef.superbacked"
+        ),
+      { message: "Archive is bound to block or blockset" }
+    )
   })
 })

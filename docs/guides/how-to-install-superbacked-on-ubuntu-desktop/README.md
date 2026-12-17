@@ -25,6 +25,8 @@ Download latest release (`.deb`) from [superbacked.com/download](https://superba
 
 > Heads-up: on ARM computers (such as Raspberry Pis), replace `x64` with `arm64` in the following command. When reading this guide on GitHub, also replace the version placeholder with the [latest release](https://github.com/superbacked/superbacked/releases/latest) version.
 
+> Heads-up: installing Superbacked also downloads wl-clipboard, which clears clipboard on Wayland — when installing offline, add `--no-install-recommends` to the following command.
+
 Run following command.
 
 ```console

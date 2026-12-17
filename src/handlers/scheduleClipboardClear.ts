@@ -1,5 +1,10 @@
 import { defaultClipboardClearSeconds } from "@/src/shared/clipboardClearSeconds"
-import { clearText, readText, spawnClearGuard } from "@/src/utilities/clipboard"
+import {
+  canClearText,
+  clearText,
+  readText,
+  spawnClearGuard,
+} from "@/src/utilities/clipboard"
 import { get as getConfig } from "@/src/utilities/config"
 import { timingSafeEqualStrings } from "@/src/utilities/crypto/primitives"
 
@@ -14,11 +19,19 @@ import { timingSafeEqualStrings } from "@/src/utilities/crypto/primitives"
 // the clipboard anyway), and the guard spans until no clear is pending.
 // A guard that cannot spawn rejects here, propagating over IPC before
 // anything is copied — see src/main/utilities/clipboard.ts.
+//
+// Where the clipboard cannot be cleared at all (see canClearText in
+// src/utilities/clipboard.ts), nothing is scheduled and the answer is
+// `false`: the window asks before copying what will then stay on the
+// clipboard, in place of saying it will be cleared.
 
 let timer: NodeJS.Timeout | undefined
 let clearGuard: Promise<() => void> | undefined
 
-export default async (text: string): Promise<void> => {
+export default async (text: string): Promise<boolean> => {
+  if ((await canClearText()) === false) {
+    return false
+  }
   clearTimeout(timer)
   // The promise (not its release function) is what is cached — two
   // copies in quick succession must share one guard, or the loser’s
@@ -55,4 +68,5 @@ export default async (text: string): Promise<void> => {
       }
     })()
   }, seconds * 1000)
+  return true
 }

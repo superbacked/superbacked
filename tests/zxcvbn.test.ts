@@ -1,8 +1,13 @@
 import assert from "assert"
 import { suite, test } from "node:test"
 
-import { legacyKdfProfile, paranoidKdfProfile } from "@/src/shared/kdfProfiles"
+import {
+  legacyKdfProfile,
+  paranoidKdfProfile,
+  standardKdfProfile,
+} from "@/src/shared/kdfProfiles"
 import zxcvbn, {
+  computeEasyToBruteForce,
   minimumPassphraseStrength,
 } from "@/src/shared/utilities/zxcvbn"
 
@@ -88,6 +93,29 @@ suite("zxcvbn", () => {
     assert.ok(paranoid.strength >= minimumPassphraseStrength)
   })
 
+  test("words the disclaimer by a month at a million-dollar budget", () => {
+    // A month at the standard profile’s 12,500 guesses per second is
+    // about 3.3 × 10¹⁰ guesses, and a tenth of that at the paranoid
+    // profile — the guess counts sit well clear of the line on each side
+    assert.strictEqual(computeEasyToBruteForce(1e10, standardKdfProfile), true)
+    assert.strictEqual(computeEasyToBruteForce(1e11, standardKdfProfile), false)
+    assert.strictEqual(computeEasyToBruteForce(1e9, paranoidKdfProfile), true)
+    assert.strictEqual(computeEasyToBruteForce(1e10, paranoidKdfProfile), false)
+    // Both kinds are weak — the gate does not tell them apart
+    const easy = zxcvbn("password")
+    assert.strictEqual(easy.easyToBruteForce, true)
+    assert.ok(easy.strength < minimumPassphraseStrength)
+    const easier = zxcvbn("blast dance visor jog")
+    assert.strictEqual(easier.easyToBruteForce, false)
+    assert.ok(easier.strength < minimumPassphraseStrength)
+    // A passphrase that passes the gate is neither
+    assert.strictEqual(
+      zxcvbn("trace synopsis retake enlarging liftoff snazzy chastity")
+        .easyToBruteForce,
+      false
+    )
+  })
+
   test("prices near matches like wordlist words (one edit per word)", () => {
     // liftoff truncated to liftof — an attacker runs the wordlist through
     // mangling rules, so the wordlist bound still applies, now as an
@@ -132,12 +160,20 @@ suite("zxcvbn", () => {
     assert.strictEqual(result.entropyDeterministic, true)
   })
 
-  test("gates repeated wordlist words by the cheaper zxcvbn estimate", () => {
+  test("gates and displays repeated wordlist words by the cheaper zxcvbn estimate", () => {
     const result = zxcvbn("abacus abacus abacus abacus abacus abacus abacus")
-    // Displayed entropy assumes uniform selection — the gate does not
-    assert.strictEqual(result.entropy, 90)
-    assert.strictEqual(result.entropyDeterministic, true)
+    // The wordlist bound (90 bits) assumes uniform selection, which a
+    // repeated word is not — zxcvbn’s lower estimate is what is judged
+    // and what is displayed, as an estimate
+    assert.strictEqual(
+      result.entropy,
+      Math.round(result.guessesLog10 * Math.log2(10))
+    )
+    assert.ok(result.entropy < 90)
+    assert.strictEqual(result.entropyDeterministic, false)
     assert.ok(result.strength < minimumPassphraseStrength)
+    // The time displayed is the one the gate judged — never the bound’s
+    assert.notStrictEqual(result.slowKey, "overTrillionYears")
   })
 
   test("prices product context as known", () => {

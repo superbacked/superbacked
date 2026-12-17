@@ -4,6 +4,7 @@ export type {
   Bip39MnemonicResult,
   Bip39PassphraseResult,
   ExtractionType,
+  Result,
   TotpUriResult,
   YubiKeyChallengeResponseSecretResult,
 } from "@/src/main/utilities/extraction"

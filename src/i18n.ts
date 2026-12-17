@@ -10,7 +10,7 @@ import {
 } from "@/src/shared/i18n"
 
 // The app’s i18next instance — follows the chosen language (see setLocale
-// in src/index.ts) and re-renders React on change. Resources and options
+// in src/locale.ts) and re-renders React on change. Resources and options
 // live in src/shared/i18n.ts so the command-line interface builds its
 // English-only instance from the same definition
 

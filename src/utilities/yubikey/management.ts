@@ -301,7 +301,7 @@ export const parseDeviceInfo = (response: Buffer): DeviceInfo => {
     offset += 2 + length
   }
   const version = values.get(versionTag)
-  if (version?.length !== 3) {
+  if (version === undefined || version.length !== 3) {
     throw new Error("Malformed device info")
   }
   const formFactor = values.get(formFactorTag)
@@ -323,7 +323,9 @@ export const parseDeviceInfo = (response: Buffer): DeviceInfo => {
       (readCapabilityFlags(values.get(usbSupportedTag)) & otpCapabilityFlag) !==
       0,
     serialNumber:
-      serialNumber?.length !== 4 ? null : serialNumber.readUInt32BE(0),
+      serialNumber === undefined || serialNumber.length !== 4
+        ? null
+        : serialNumber.readUInt32BE(0),
     usbConfigurable: version.readUInt8(0) >= usbConfigurableMajor,
     usbEnabledFlags: readCapabilityFlags(values.get(usbEnabledTag)),
   }

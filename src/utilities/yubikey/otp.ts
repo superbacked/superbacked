@@ -298,7 +298,7 @@ const readFrame = async (
       if ((statusByte & responseTimeoutWaitFlag) !== 0) {
         if (touchRequired === false) {
           touchRequired = true
-          if (onTouchRequired) {
+          if (onTouchRequired !== undefined) {
             onTouchRequired()
           }
         }

@@ -71,6 +71,10 @@ export type ZxcvbnTranslationKey =
   | "overTrillionYears"
 
 export interface Result extends ZxcvbnResult {
+  // Whether the passphrase holds less than a month against a
+  // million-dollar budget (see computeEasyToBruteForce) — the disclaimer
+  // then says “easy” where it otherwise says “easier”
+  easyToBruteForce: boolean
   entropy: number
   entropyDeterministic: boolean
   fastBase: number
@@ -270,6 +274,25 @@ export const computeStrength = (guesses: number, profile: KdfProfile) => {
   )
 }
 
+// Weak passphrases come in two kinds, for the wording of the disclaimer
+// only — the gate does not tell them apart. On the gate’s own scale (a
+// million-dollar standing budget, priced at the profile the passphrase
+// will stretch under), the gate asks for fifty years: a passphrase that
+// holds at least a month is easier to brute-force than that, and one
+// that holds less than a month is easy. Fed the cheapest known attack,
+// like the gate (see computeStrength)
+export const computeEasyToBruteForce = (
+  guesses: number,
+  profile: KdfProfile
+) => {
+  return (
+    budgetSeconds(
+      guesses,
+      profileRate(millionDollarGuessesPerSecond, profile)
+    ) < month
+  )
+}
+
 const computeBudgetDisplay = (
   guesses: number,
   guessesPerSecond: number
@@ -329,12 +352,20 @@ export default (
 ): Result => {
   const result = zxcvbn(passphrase, userInputs) as Result
   const wordlistMatch = wordlistEntropy(passphrase)
-  const entropy = wordlistMatch?.bits ?? result.guessesLog10 * Math.log2(10)
-  // The wordlist bound drives the displayed guess count, keeping displayed
-  // times consistent with the displayed bits — the gate reads the cheaper
-  // of the two attacks (see computeStrength)
-  const guesses =
-    wordlistMatch === null ? result.guesses : 2 ** wordlistMatch.bits
+  // One figure, the cheapest known attack, is both judged and shown
+  // (see computeStrength), so the bits and the times displayed are the
+  // ones the gate’s verdict rests on. That is the wordlist bound for
+  // words of a shipped wordlist — what the generator makes — unless
+  // zxcvbn prices the passphrase lower still, as it does repeated words,
+  // which the bound assumes away: its estimate is then what is shown
+  let guesses = result.guesses
+  let entropy = result.guessesLog10 * Math.log2(10)
+  let entropyDeterministic = false
+  if (wordlistMatch !== null && 2 ** wordlistMatch.bits <= result.guesses) {
+    guesses = 2 ** wordlistMatch.bits
+    entropy = wordlistMatch.bits
+    entropyDeterministic = wordlistMatch.exact
+  }
   const slow = computeBudgetDisplay(
     guesses,
     profileRate(millionDollarGuessesPerSecond, profile)
@@ -345,12 +376,13 @@ export default (
   )
   return {
     ...result,
+    easyToBruteForce: computeEasyToBruteForce(guesses, profile),
     entropy: Math.round(entropy),
-    entropyDeterministic: wordlistMatch?.exact ?? false,
+    entropyDeterministic: entropyDeterministic,
     fastBase: fast.base,
     fastKey: fast.key,
     slowBase: slow.base,
     slowKey: slow.key,
-    strength: computeStrength(Math.min(result.guesses, guesses), profile),
+    strength: computeStrength(guesses, profile),
   }
 }

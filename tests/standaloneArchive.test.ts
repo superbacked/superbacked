@@ -1,12 +1,18 @@
 import assert from "assert"
-import { createHmac, hkdfSync } from "crypto"
+import { createHmac, hkdfSync, randomBytes } from "crypto"
+import { chmod, mkdtemp, readFile, writeFile } from "fs/promises"
 import { suite, test } from "node:test"
+import { tmpdir } from "os"
+import { join } from "path"
 
 import { legacyKdfProfile } from "@/src/shared/kdfProfiles"
 import {
+  AuthenticationError,
   computeArchiveKeys,
+  createStandaloneArchive,
   passphraseKeyInfo,
   probeKeyInfo,
+  restoreStandaloneArchive,
   schemeVersion,
 } from "@/src/utilities/core/standaloneArchive"
 import {
@@ -105,4 +111,83 @@ suite("standaloneArchive", () => {
       computeResponseBoundKey(stretchedKey, response, passphraseKeyInfo)
     )
   })
+
+  // Restoration below runs on random keys, skipping the stretch — the
+  // module takes keys, and what is pinned here is how restoration ends
+  const createArchive = async (): Promise<{
+    archivePath: string
+    key: Buffer
+    outputDir: string
+  }> => {
+    const directory = await mkdtemp(join(tmpdir(), "superbacked-test-"))
+    const filePath = join(directory, "secret.txt")
+    await writeFile(filePath, "standalone archive content")
+    const archivePath = join(directory, "backup.superbacked")
+    const key = randomBytes(32)
+    await createStandaloneArchive([filePath], archivePath, randomBytes(16), {
+      key: key,
+      probeKey: randomBytes(32),
+    })
+    return {
+      archivePath: archivePath,
+      key: key,
+      outputDir: await mkdtemp(join(tmpdir(), "superbacked-test-restored-")),
+    }
+  }
+
+  test("fails to restore archives tampered past the last entry", async () => {
+    const archive = await createArchive()
+    // Restores as created, so the rejection below is the flip’s doing
+    const files = await restoreStandaloneArchive(
+      archive.archivePath,
+      archive.outputDir,
+      archive.key
+    )
+    assert.strictEqual(files.length, 1)
+    // The flip lands in the last encrypted byte — the second null block
+    // closing the tar stream, past everything tar extracts. Extraction
+    // itself succeeds, so the authentication tag check is the only thing
+    // standing between this archive and a successful restore
+    const file = await readFile(archive.archivePath)
+    const offset = file.length - 16 - 1
+    file.writeUInt8(file.readUInt8(offset) ^ 1, offset)
+    await writeFile(archive.archivePath, file)
+    await assert.rejects(
+      restoreStandaloneArchive(
+        archive.archivePath,
+        archive.outputDir,
+        archive.key
+      ),
+      AuthenticationError
+    )
+  })
+
+  test(
+    "reports output directory failures as such, not as authentication failures",
+    // Permissions do not bind the superuser, so nothing would fail
+    { skip: process.getuid?.() === 0 },
+    async () => {
+      const archive = await createArchive()
+      // A read-only output directory — extraction cannot create the
+      // first directory of the entry path
+      await chmod(archive.outputDir, 0o500)
+      try {
+        await assert.rejects(
+          restoreStandaloneArchive(
+            archive.archivePath,
+            archive.outputDir,
+            archive.key
+          ),
+          (error: unknown) => {
+            assert.ok(error instanceof Error)
+            assert.strictEqual(error instanceof AuthenticationError, false)
+            assert.ok("syscall" in error)
+            return true
+          }
+        )
+      } finally {
+        await chmod(archive.outputDir, 0o700)
+      }
+    }
+  )
 })

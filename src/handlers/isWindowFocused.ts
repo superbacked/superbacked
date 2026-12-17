@@ -1,5 +1,5 @@
-import { getMainWindow } from "@/src/index"
 import { getSenderWindow } from "@/src/utilities/ipc/handleContext"
+import { getMainWindow } from "@/src/windows"
 
 // Seeds the renderer’s view of keyboard focus (see
 // src/main/utilities/windowFocus.ts), which then follows the window’s

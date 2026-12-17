@@ -69,8 +69,20 @@ export const gatePassphrase = async (
     // The disclaimer reads from the controlling terminal like the wallet
     // warning — without one the gate refuses, so scripts cannot hang and
     // must state the override explicitly
+    // The warning is worded by how weak the passphrase is, like the
+    // app’s (see computeEasyToBruteForce in
+    // src/shared/utilities/zxcvbn.ts)
+    const easyToBruteForce = zxcvbn(
+      passphrase,
+      options.paranoid === true ? paranoidKdfProfile : standardKdfProfile
+    ).easyToBruteForce
+    const warning = localeText(
+      easyToBruteForce === true
+        ? "components.weakPassphraseDisclaimerModal.easyToBruteForceWarning"
+        : "components.weakPassphraseDisclaimerModal.easierToBruteForceWarning"
+    )
     await confirmYes(
-      `${red(localeText("components.weakPassphraseDisclaimerModal.weakPassphraseWarning"))}\n${localeText("components.weakPassphraseDisclaimerModal.useWeakPassphrase")} (yes or no)? `,
+      `${red(warning)}\n${localeText("components.weakPassphraseDisclaimerModal.useWeakPassphrase")} (yes or no)? `,
       passphraseTooWeakError(options.subject)
     )
   }

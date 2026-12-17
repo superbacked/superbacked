@@ -60,22 +60,22 @@ export const decrypt = async (
           headersDecipher.final(),
         ])
         const string = headerDecipheredFinal.toString()
-        if (string.match(/^[0-9]+:[0-9]+$/)) {
+        if (/^[0-9]+:[0-9]+$/.test(string) === true) {
           header = string
         }
-        if (header) {
+        if (header !== null) {
           break
         }
       } catch {
         // Not a decryptable header at this byte range — keep scanning
       }
     }
-    if (header) {
+    if (header !== null) {
       break
     }
     headerStart++
   }
-  if (!header) {
+  if (header === null) {
     throw new Error("Header not found")
   }
   const [dataEncipheredFinalStart, dataEncipheredFinalLength] = header.split(

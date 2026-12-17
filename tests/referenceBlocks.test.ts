@@ -18,10 +18,14 @@ import {
   decodeBlockMessage,
   deriveBlockKey,
   deriveBlocksetKey,
+  deriveBlocksetWithNoPassphraseKey,
   passphraseKeyInfo,
   schemeVersion,
 } from "@/src/utilities/core/block"
-import { decodeBlocksetShare } from "@/src/utilities/core/blockset"
+import {
+  blocksetSharesBelongTogether,
+  decodeBlocksetShare,
+} from "@/src/utilities/core/blockset"
 import { deriveDetachedArchiveKeys } from "@/src/utilities/core/detachedArchive"
 import { decryptLegacyBlock } from "@/src/utilities/core/legacy/block"
 import { deriveLegacyDetachedArchiveKeys } from "@/src/utilities/core/legacy/detachedArchive"
@@ -51,7 +55,8 @@ import {
 // one at the paranoid profile).
 //
 // Every reference artifact carries both reference secrets, each under
-// its own passphrase.
+// its own passphrase — but for the blockset with no passphrase, whose
+// first secret takes none.
 
 const secret1 = readFileSync("tests/fixtures/secrets/1.txt")
 const secret2 = readFileSync("tests/fixtures/secrets/2.txt")
@@ -291,6 +296,14 @@ suite("referenceBlocks", () => {
           )
         )
       )
+      // Every member carries the same encrypted secret beside its share
+      // — what restoration tells a member from a block of another
+      // blockset by (see blocksetSharesBelongTogether in
+      // src/utilities/core/blockset.ts)
+      for (const share of shares) {
+        assert.ok(shares[0] !== undefined)
+        assert.strictEqual(blocksetSharesBelongTogether(shares[0], share), true)
+      }
       // 2-of-3 — every pair of members must combine to the secret
       for (const pair of [
         [shares[0], shares[1]],
@@ -305,6 +318,87 @@ suite("referenceBlocks", () => {
         )
       }
     }
+  })
+
+  test("restores both secrets of the reference blockset with no passphrase from any two members", async () => {
+    const members = blockJpgs("tests/fixtures/blocks/blockset/no-passphrase")
+    assert.strictEqual(members.length, 3)
+    const payloads = members.map((member) => decodeBlockPayload(member))
+    // The first secret takes no passphrase — its share is sealed under
+    // the key derived from the block salt alone, so nothing is stretched
+    // (see deriveBlocksetWithNoPassphraseKey in
+    // src/utilities/core/block.ts)
+    const firstShares = payloads.map((payload) =>
+      decodeBlocksetShare(
+        decryptVersionedMessage(
+          deriveBlocksetWithNoPassphraseKey(
+            Buffer.from(payload.salt, "base64")
+          ),
+          payload
+        )
+      )
+    )
+    // The concealed secret keeps its passphrase — its share is sealed
+    // like that of any blockset
+    const concealedPassphrase = currentPassphrases[1]
+    assert.ok(concealedPassphrase !== undefined)
+    const concealedShares = await Promise.all(
+      payloads.map(async (payload) =>
+        decodeBlocksetShare(
+          decryptVersionedMessage(
+            deriveBlocksetKey(
+              await stretch(concealedPassphrase, payload, standardKdfProfile)
+            ),
+            payload
+          )
+        )
+      )
+    )
+    const secrets: [Buffer[], Buffer][] = [
+      [firstShares, secret1],
+      [concealedShares, secret2],
+    ]
+    for (const [shares, expected] of secrets) {
+      // Every member carries the same encrypted secret beside its share
+      for (const share of shares) {
+        assert.ok(shares[0] !== undefined)
+        assert.strictEqual(blocksetSharesBelongTogether(shares[0], share), true)
+      }
+      // 2-of-3 — every pair of members must combine to the secret
+      for (const pair of [
+        [shares[0], shares[1]],
+        [shares[1], shares[2]],
+        [shares[0], shares[2]],
+      ]) {
+        const [firstShare, secondShare] = pair
+        assert.ok(firstShare !== undefined && secondShare !== undefined)
+        assert.strictEqual(
+          await combineShares([firstShare, secondShare]),
+          expected.toString("utf8")
+        )
+      }
+    }
+    // The two secrets are two restorations — a share of one does not
+    // belong with those of the other
+    assert.ok(firstShares[0] !== undefined && concealedShares[0] !== undefined)
+    assert.strictEqual(
+      blocksetSharesBelongTogether(firstShares[0], concealedShares[0]),
+      false
+    )
+    // The key that takes no passphrase is each block’s own — another
+    // block’s salt opens nothing
+    const [firstPayload, secondPayload] = payloads
+    assert.ok(firstPayload !== undefined && secondPayload !== undefined)
+    assert.throws(
+      () =>
+        fixedSizeDecrypt(
+          deriveBlocksetWithNoPassphraseKey(
+            Buffer.from(secondPayload.salt, "base64")
+          ),
+          Buffer.from(firstPayload.data, "base64")
+        ),
+      { message: "Secret not found" }
+    )
   })
 
   test("fails to decrypt the standard reference block using a wrong passphrase", async () => {
@@ -386,6 +480,14 @@ suite("referenceBlocks", () => {
       )
       const [firstShare, secondShare] = shares
       assert.ok(firstShare !== undefined && secondShare !== undefined)
+      // Legacy members carry the same encrypted secret beside their
+      // shares too — the splitting scheme did not change
+      for (const share of shares) {
+        assert.strictEqual(
+          blocksetSharesBelongTogether(firstShare, share),
+          true
+        )
+      }
       assert.strictEqual(
         await combineShares([firstShare, secondShare]),
         expected.toString("utf8")

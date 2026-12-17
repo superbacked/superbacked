@@ -25,7 +25,7 @@ export const fileToImageData = async (file: File): Promise<ImageData> => {
     canvas.width = image.width
     canvas.height = image.height
     const canvasContext = canvas.getContext("2d")
-    if (!canvasContext) {
+    if (canvasContext === null) {
       throw new Error("Could not get canvas context")
     }
     canvasContext.drawImage(image, 0, 0)

@@ -1,4 +1,5 @@
 {
+  "eslint.codeActionsOnSave.rules": ["!react/jsx-sort-props", "*"],
   "eslint.workingDirectories": ["."],
   "files.watcherExclude": {
     ".webpack/**": true,

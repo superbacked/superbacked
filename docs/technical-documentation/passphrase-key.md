@@ -118,7 +118,7 @@ export const computeProbeKey = (
 }
 ```
 
-Only standalone archives consume the probe key — a block declares its version inside its encrypted payload, where the trial decryption that opens the secret already reads it (see the [block technical documentation](block.md#version-declaration)).
+Only standalone archives consume the probe key — a block declares its version inside its encrypted payload, where the trial decryption that reveals the secret already reads it (see the [block technical documentation](block.md#version-declaration)).
 
 ### Security characteristics
 

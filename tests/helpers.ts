@@ -15,11 +15,19 @@ export interface ReferencePayload {
   salt: string
 }
 
-export const decodeBlockPayload = (path: string): ReferencePayload => {
+// The text the QR code of a block JPG holds, as scanned — what the
+// block’s hash is computed from (see src/handlers/blockHashes.ts)
+export const decodeBlockPayloadText = (path: string): string => {
   const image = decodeJpeg(readFileSync(path))
-  return JSON.parse(
-    decodeQR({ data: image.data, height: image.height, width: image.width })
-  ) as ReferencePayload
+  return decodeQR({
+    data: image.data,
+    height: image.height,
+    width: image.width,
+  })
+}
+
+export const decodeBlockPayload = (path: string): ReferencePayload => {
+  return JSON.parse(decodeBlockPayloadText(path)) as ReferencePayload
 }
 
 export const readPassphrase = (path: string): string =>

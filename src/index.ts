@@ -1,17 +1,10 @@
-import {
-  BrowserWindow,
-  WebFrameMain,
-  app,
-  ipcMain,
-  protocol,
-  session,
-} from "electron"
+import { BrowserWindow, app, powerMonitor, protocol, session } from "electron"
 import { readFile } from "fs/promises"
 import { join } from "path"
-import { URL } from "url"
 
 import { Option as CommanderOption, program as cli } from "commander"
 
+import { createArchiveAction, restoreArchiveAction } from "@/src/cli/archive"
 import {
   deriveBitcoinWalletAction,
   parseAddresses,
@@ -22,17 +15,13 @@ import {
   parseLength,
 } from "@/src/cli/derivePassword"
 import { provisionYubikeyAction } from "@/src/cli/provisionYubikey"
-import {
-  createStandaloneArchiveAction,
-  restoreStandaloneArchiveAction,
-} from "@/src/cli/standaloneArchive"
-import { setLocale as setLocaleI18n } from "@/src/i18n"
-import { attachContextMenu, disableModes, setMenu } from "@/src/menu"
+import { bold } from "@/src/cli/utilities/style"
+import { initLocale } from "@/src/locale"
+import { setMenu, setNewWindowAction } from "@/src/menu"
 import { registerHandlers, registerSyncHandlers } from "@/src/registerHandlers"
 import { defaultClipboardClearSeconds } from "@/src/shared/clipboardClearSeconds"
-import { Locale, defaultLocale, locales } from "@/src/shared/i18n"
-import { get as getConfig, set as setConfig } from "@/src/utilities/config"
-import { sendEvent } from "@/src/utilities/ipc/sendEvent"
+import { holdQuit, noteSessionEnding } from "@/src/utilities/ipc/leaveGuard"
+import { stopSenderRuns } from "@/src/utilities/ipc/senderRun"
 import { matchesUrlOrigin } from "@/src/utilities/matchesUrlOrigin"
 import { isPermissionAllowed } from "@/src/utilities/permissions"
 import {
@@ -40,10 +29,13 @@ import {
   rendererScheme,
   resolveRendererFile,
 } from "@/src/utilities/rendererProtocol"
+import sleep from "@/src/utilities/sleep"
 import { isSuperbackedOs } from "@/src/utilities/superbackedOs"
+import { askBeforeClosing, createWindow, validateSender } from "@/src/windows"
 
-declare const MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY: string
-declare const MAIN_WINDOW_WEBPACK_ENTRY: string
+// How long quitting waits for archive work to stop and clean up after
+// itself, in milliseconds
+const quitWaitDuration = 5000
 
 // #if process.env.ENV === "production"
 // The renderer’s scheme (see src/utilities/rendererProtocol.ts) must be
@@ -123,45 +115,85 @@ cli.option(
   "harden key derivation (requires at least 1 GiB of memory and --paranoid to restore or derive again)"
 )
 
-cli
-  .command("create-standalone-archive")
-  .description("create standalone archive")
-  .argument("<path...>", "one or more files or directories to encrypt")
-  .requiredOption(
-    "-o, --output <archive>",
-    "archive path (.superbacked appended if absent)"
-  )
-  .option(
-    "--allow-weak-passphrase",
-    "allow weak passphrase without confirmation (dangerous)"
-  )
-  .option("-f, --force", "overwrite archive if it already exists")
-  .addOption(
-    new CommanderOption("-s, --slot <slot>", "challenge-response slot")
-      .choices(["1", "2"])
-      .default("2")
-  )
-  .option(
-    "--yubikey",
-    "protect archive with YubiKey (restoring requires a YubiKey provisioned with the same challenge-response secret)"
-  )
-  .action(createStandaloneArchiveAction)
+// Shipped as create-standalone-archive and restore-standalone-archive —
+// both names stay declared, hidden from help, so existing scripts keep
+// working. A deprecated name prints a warning first — to stderr, so the
+// path scripts read from stdout is unchanged
+const archiveCommands: {
+  create: string
+  restore: string
+  deprecated: boolean
+}[] = [
+  { create: "create-archive", restore: "restore-archive", deprecated: false },
+  {
+    create: "create-standalone-archive",
+    restore: "restore-standalone-archive",
+    deprecated: true,
+  },
+]
 
-cli
-  .command("restore-standalone-archive")
-  .description("restore standalone archive")
-  .argument("<archive>", "archive path")
-  .requiredOption(
-    "-o, --output <directory>",
-    "directory archive is extracted to"
-  )
-  .addOption(
-    new CommanderOption("-s, --slot <slot>", "challenge-response slot")
-      .choices(["1", "2"])
-      .default("2")
-  )
-  .option("--yubikey", "restore archive protected with YubiKey")
-  .action(restoreStandaloneArchiveAction)
+const warnDeprecated = (name: string, replacement: string) => {
+  return () => {
+    // A blank line separates the warning from the prompt that follows
+    console.error(
+      `${bold(`Warning: ${name} is deprecated — use ${replacement} instead`)}\n`
+    )
+  }
+}
+
+for (const command of archiveCommands) {
+  const createArchive = cli
+    .command(command.create, { hidden: command.deprecated })
+    .description("create archive")
+    .argument("<path...>", "one or more files or directories to encrypt")
+    .requiredOption(
+      "-o, --output <archive>",
+      "archive path (.superbacked appended if absent)"
+    )
+    .option(
+      "--allow-weak-passphrase",
+      "allow weak passphrase without confirmation (dangerous)"
+    )
+    .option("-f, --force", "overwrite archive if it already exists")
+    .addOption(
+      new CommanderOption("-s, --slot <slot>", "challenge-response slot")
+        .choices(["1", "2"])
+        .default("2")
+    )
+    .option(
+      "--yubikey",
+      "protect archive with YubiKey (restoring requires a YubiKey provisioned with the same challenge-response secret)"
+    )
+    .action(createArchiveAction)
+  if (command.deprecated === true) {
+    createArchive.hook(
+      "preAction",
+      warnDeprecated(command.create, "create-archive")
+    )
+  }
+
+  const restoreArchive = cli
+    .command(command.restore, { hidden: command.deprecated })
+    .description("restore archive")
+    .argument("<archive>", "archive path")
+    .requiredOption(
+      "-o, --output <directory>",
+      "directory archive is extracted to"
+    )
+    .addOption(
+      new CommanderOption("-s, --slot <slot>", "challenge-response slot")
+        .choices(["1", "2"])
+        .default("2")
+    )
+    .option("--yubikey", "restore archive protected with YubiKey")
+    .action(restoreArchiveAction)
+  if (command.deprecated === true) {
+    restoreArchive.hook(
+      "preAction",
+      warnDeprecated(command.restore, "restore-archive")
+    )
+  }
+}
 
 cli
   .command("provision-yubikey")
@@ -285,104 +317,7 @@ app.on("web-contents-created", (_event, contents) => {
   })
 })
 
-export let locale: Locale = defaultLocale
-
-const preferredSystemLanguages = app.getPreferredSystemLanguages()
-const preferredLanguage = preferredSystemLanguages[0]
-if (preferredLanguage) {
-  const systemLocale = preferredLanguage.split("-")[0] as Locale
-  if (locales.includes(systemLocale)) {
-    locale = systemLocale
-  }
-}
-
-await setLocaleI18n(locale)
-
-export const setLocale = async (updatedLocale: Locale) => {
-  locale = updatedLocale
-  await setLocaleI18n(updatedLocale)
-  const windows = BrowserWindow.getAllWindows()
-  for (const window of windows) {
-    sendEvent(window, "systemLocaleChange", updatedLocale)
-  }
-}
-
-let mainWindowId: null | number = null
-
-export const createWindow = async (): Promise<BrowserWindow> => {
-  return new Promise((resolve, reject) => {
-    const savedGeometry = getConfig("windowGeometry")
-    const windowWidth = 800
-    const windowHeight = 600
-    const mainWindow = new BrowserWindow({
-      backgroundColor: "#0f0e19",
-      width: savedGeometry?.width ?? windowWidth,
-      height: savedGeometry?.height ?? windowHeight,
-      x: savedGeometry?.x,
-      y: savedGeometry?.y,
-      minWidth: windowWidth,
-      minHeight: windowHeight,
-      show: false,
-      titleBarStyle: process.platform === "darwin" ? "hidden" : "default",
-      useContentSize: true,
-      webPreferences: {
-        contextIsolation: true, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
-        nodeIntegration: false, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
-        nodeIntegrationInWorker: false, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
-        preload: MAIN_WINDOW_PRELOAD_WEBPACK_ENTRY,
-        sandbox: true, // default, see https://www.electronjs.org/docs/latest/tutorial/security#4-enable-process-sandboxing
-      },
-    })
-    mainWindowId = mainWindow.id
-    attachContextMenu(mainWindow)
-    mainWindow.loadURL(MAIN_WINDOW_WEBPACK_ENTRY).catch((error) => {
-      reject(error)
-    })
-    mainWindow.webContents.once("did-finish-load", () => {
-      mainWindow.show()
-      resolve(mainWindow)
-    })
-    mainWindow.on("enter-full-screen", () => {
-      sendEvent(mainWindow, "windowEnteredFullScreen")
-    })
-    mainWindow.on("leave-full-screen", () => {
-      sendEvent(mainWindow, "windowLeftFullScreen")
-    })
-    // The compositor’s view of keyboard focus, which the renderer cannot
-    // read for itself (see src/main/utilities/windowFocus.ts)
-    mainWindow.on("focus", () => {
-      sendEvent(mainWindow, "windowFocusChange", true)
-    })
-    mainWindow.on("blur", () => {
-      sendEvent(mainWindow, "windowFocusChange", false)
-    })
-    mainWindow.on("close", () => {
-      disableModes(["insert", "select"])
-      const { width, height } = mainWindow.getContentBounds()
-      const { x, y } = mainWindow.getBounds()
-      setConfig("windowGeometry", { width, height, x, y })
-    })
-  })
-}
-
-export const getMainWindow = (): null | BrowserWindow => {
-  if (mainWindowId === null) {
-    return null
-  }
-  return BrowserWindow.fromId(mainWindowId)
-}
-
-// The packaged renderer has a real host to compare (see
-// src/utilities/rendererProtocol.ts) — a file:// frame has none
-// See https://www.electronjs.org/docs/latest/tutorial/security#17-validate-the-sender-of-all-ipc-messages
-export const validateSender = (frame: WebFrameMain) => {
-  const frameHost = new URL(frame.url).host
-  const mainHost = new URL(MAIN_WINDOW_WEBPACK_ENTRY).host
-  if (frameHost === mainHost) {
-    return true
-  }
-  return false
-}
+await initLocale()
 
 // Run Electron app
 cli.option("--no-sandbox", "disable sandbox").action(() => {
@@ -394,6 +329,11 @@ cli.option("--no-sandbox", "disable sandbox").action(() => {
     process.exit(1)
   }
 
+  // The menu is handed what File → New Window does — windows report to
+  // the menu, so it cannot import them (see src/windows.ts)
+  setNewWindowAction(() => {
+    void createWindow()
+  })
   setMenu()
 
   app.on("activate", async () => {
@@ -403,6 +343,10 @@ cli.option("--no-sandbox", "disable sandbox").action(() => {
   })
 
   app.on("ready", async () => {
+    // A system that shuts down is never kept waiting for a window to
+    // ask before closing (see src/utilities/ipc/leaveGuard.ts) —
+    // listened for here, as the power monitor needs the app ready
+    powerMonitor.on("shutdown", noteSessionEnding)
     // Disable DNS-over-HTTPS (disables extraneous bootstrap requests that trigger Little Snitch warnings)
     app.configureHostResolver({
       secureDnsMode: "off",
@@ -481,8 +425,37 @@ cli.option("--no-sandbox", "disable sandbox").action(() => {
     }
   })
 
-  ipcMain.on("newWindow", async () => {
-    await createWindow()
+  // Quitting closes every window, so it is held before any closes while
+  // a window that would lose something asks — its answer resumes the
+  // quit or calls it off with every window still open (see
+  // src/utilities/ipc/leaveGuard.ts)
+  let waitedForRuns = false
+  app.on("before-quit", (event) => {
+    const window = holdQuit()
+    if (window !== null) {
+      event.preventDefault()
+      // A quit that is held may be called off, and the next one waits
+      // for archive work like any other (see below)
+      waitedForRuns = false
+      askBeforeClosing(window)
+    }
+  })
+
+  // An archive being written is stopped and removed before the app is
+  // gone — quitting waits for that, then goes on (see
+  // src/utilities/ipc/senderRun.ts). Not for long, and once for each
+  // quit: work that cannot be stopped where it stands (a passphrase
+  // being stretched, a YubiKey awaiting touch) must not keep an app
+  // without windows alive
+  app.on("will-quit", (event) => {
+    const stopped = waitedForRuns === true ? null : stopSenderRuns()
+    if (stopped !== null) {
+      waitedForRuns = true
+      event.preventDefault()
+      void Promise.race([stopped, sleep(quitWaitDuration)]).then(() => {
+        app.quit()
+      })
+    }
   })
 
   registerSyncHandlers()

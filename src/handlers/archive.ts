@@ -1,3 +1,4 @@
+import { findUnsupportedLink as findUnsupportedLinkUtility } from "@/src/utilities/core/archive"
 import { deriveDetachedArchiveKeys } from "@/src/utilities/core/detachedArchive"
 import { generateEncryptionKey } from "@/src/utilities/crypto/primitives"
 
@@ -20,4 +21,22 @@ export const generateMasterKey = (): string => {
  */
 export const deriveDetachedArchiveFilename = (masterKey: string): string => {
   return deriveDetachedArchiveKeys(Buffer.from(masterKey, "base64")).filename
+}
+
+/**
+ * Find a symbolic link an archive of the paths cannot hold — asked as
+ * files are dropped or chosen, so they are refused then rather than
+ * when the archive is created, which checks again (see
+ * UnsupportedLinkError in src/utilities/core/archive.ts). Paths that
+ * cannot be read are left for creation to report
+ * @param filePaths array of file paths to archive
+ * @returns the link, named from the folder that holds the path it was
+ * found under, or `null` when there is none
+ */
+export const findUnsupportedLink = async (
+  filePaths: string[]
+): Promise<null | string> => {
+  return findUnsupportedLinkUtility(filePaths).catch(() => {
+    return null
+  })
 }

@@ -109,9 +109,8 @@ const config: Configuration = {
     // references none of them (a dlopen name would show up as well),
     // and libxss1 is absent from Ubuntu Desktop’s live session, which
     // made an offline install impossible. gbm and ALSA are linked by
-    // Chromium itself, present on every desktop. The default
-    // recommendation, libappindicator3-1, left Ubuntu’s archive with
-    // 22.04 — an empty list keeps apt from ever reaching for it.
+    // Chromium itself, present on every desktop. Everything listed is
+    // on a stock Ubuntu Desktop, so the app installs with no network.
     depends: [
       "libasound2",
       "libatspi2.0-0",
@@ -131,7 +130,15 @@ const config: Configuration = {
     fpm: [
       "build/70-superbacked-yubikey.rules=/usr/lib/udev/rules.d/70-superbacked-yubikey.rules",
     ],
-    recommends: [],
+    // Recommended, not required: wl-clipboard reads and clears the
+    // clipboard on Wayland (see src/utilities/clipboard.ts) and is not
+    // on a stock Ubuntu Desktop. apt installs it with the app when
+    // there is a network, and --no-install-recommends installs the app
+    // without it when there is none — the app then copies without
+    // clearing. The list is given, as electron-builder’s default
+    // recommends libappindicator3-1, which left Ubuntu’s archive with
+    // 22.04.
+    recommends: ["wl-clipboard"],
   },
   dmg: {
     title: "${productName}",

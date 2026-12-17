@@ -26,7 +26,7 @@ function cleanup() {
 }
 
 function startElectron() {
-  if (electronProcess) {
+  if (electronProcess !== null) {
     manualRestart = true
     electronProcess.kill()
     return
@@ -44,7 +44,7 @@ function startElectron() {
   electronProcess.on("close", (code) => {
     electronProcess = null
 
-    if (manualRestart) {
+    if (manualRestart === true) {
       manualRestart = false
       startElectron()
       return
@@ -75,7 +75,7 @@ function setupStdinListener() {
 
     // Handle Enter (ASCII 10 or 13)
     if (keyCode === 10 || keyCode === 13) {
-      if (input === "rs" && isElectronStarted) {
+      if (input === "rs" && isElectronStarted === true) {
         console.log("\nManually restarting Electron…")
         startElectron()
       } else if (input === "ar") {
@@ -110,21 +110,23 @@ function setupStdinListener() {
 }
 
 function handleCompilationComplete(error: Error | null, stats?: MultiStats) {
-  if (error) {
+  // webpack hands over `null` when there is no error — `undefined` is
+  // taken for none too, as a callback’s types are not relied on
+  if (error !== null && error !== undefined) {
     console.error(error)
     return
   }
 
-  if (stats?.hasErrors()) {
+  if (stats?.hasErrors() === true) {
     console.error(stats.toString({ colors: true }))
     return
   }
 
-  if (stats) {
+  if (stats !== undefined) {
     console.log(stats.toString({ colors: true, chunks: false }))
   }
 
-  if (!isElectronStarted) {
+  if (isElectronStarted === false) {
     isElectronStarted = true
     console.log("Starting Electron…")
     startElectron()
@@ -152,7 +154,7 @@ async function start() {
   const rendererCompiler = webpack(rendererConfig)
   const devServerOptions = rendererConfig.devServer
 
-  if (!devServerOptions) {
+  if (devServerOptions === undefined) {
     throw new Error("devServer configuration is missing")
   }
 

@@ -10,6 +10,12 @@ import { SpawnOptions, spawn } from "child_process"
 // (src/cli/utilities/readPassphrase.ts)
 interface ExtendedSpawnOptions extends SpawnOptions {
   input?: Buffer | string
+  // Returns what the command wrote as it wrote it. The final line break
+  // is otherwise taken off, as commands end what they print with one —
+  // which is wrong for a command that hands back text that is not its
+  // own, whose final line break is part of that text (the clipboard, a
+  // secret put back together from its shares)
+  keepFinalNewline?: boolean
 }
 
 export interface SpawnError extends Error {
@@ -37,7 +43,7 @@ export default async (
   opts: ExtendedSpawnOptions = {}
 ): Promise<SpawnReturnValue> => {
   return new Promise((resolve, reject) => {
-    const { input, ...otherOptions } = opts
+    const { input, keepFinalNewline, ...otherOptions } = opts
     try {
       const spawned = spawn(command, args, otherOptions)
       // Failing to spawn (for example a missing binary) emits “error”, then
@@ -46,12 +52,15 @@ export default async (
       spawned.on("error", reject)
       let stdout = ""
       let stderr = ""
-      if (spawned.stdout) {
+      // A stream is `null` when it is not piped and `undefined` when
+      // the command could not be spawned (see the listener above),
+      // though the types only say `null` — neither is there to use
+      if (spawned.stdout !== null && spawned.stdout !== undefined) {
         spawned.stdout.on("data", (data) => {
           stdout += data.toString()
         })
       }
-      if (spawned.stderr) {
+      if (spawned.stderr !== null && spawned.stderr !== undefined) {
         spawned.stderr.on("data", (data) => {
           stderr += data.toString()
         })
@@ -75,12 +84,13 @@ export default async (
           reject(error)
         } else {
           resolve({
-            stdout: stripFinalNewline(stdout),
+            stdout:
+              keepFinalNewline === true ? stdout : stripFinalNewline(stdout),
             stderr: stripFinalNewline(stderr),
           })
         }
       })
-      if (spawned.stdin) {
+      if (spawned.stdin !== null && spawned.stdin !== undefined) {
         spawned.stdin.end(input)
       }
     } catch (error) {

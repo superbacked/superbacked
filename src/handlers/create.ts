@@ -1,7 +1,8 @@
-import { BrowserWindow, ipcMain } from "electron"
+import { BrowserWindow, app, ipcMain } from "electron"
 
 import { ErrorCorrection } from "qr"
 
+import calibrationBlock from "@/src/handlers/calibrationBlock.json"
 import {
   paranoidKdfProfile,
   standardKdfProfile,
@@ -15,7 +16,10 @@ import {
   encryptBlock,
   qrCodeEcc,
 } from "@/src/utilities/core/block"
-import { encryptBlockset } from "@/src/utilities/core/blockset"
+import {
+  encryptBlockset,
+  encryptBlocksetWithNoPassphrase,
+} from "@/src/utilities/core/blockset"
 import { LegacyPayload } from "@/src/utilities/core/legacy/block"
 import { hash, shortHash } from "@/src/utilities/crypto/primitives"
 import { refineYubiKeyError } from "@/src/utilities/yubikey/management"
@@ -52,6 +56,10 @@ export interface Data {
   printScale?: number
   /** When set, pad the print page to this media size (inches) and center the block. */
   printMedia?: { width: number; height: number }
+  /** When true, outline the block of the print layout with a dotted line to cut along. */
+  cutLine?: boolean
+  /** When true, render the calibration block: labeled as what it is in place of a label, with a word across its QR code and what to measure pointed out. */
+  calibration?: boolean
 }
 
 export type Result =
@@ -105,6 +113,8 @@ const renderToPdf = async (
     useContentSize: true,
     webPreferences: {
       contextIsolation: true, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
+      // As for the main window (see src/windows.ts)
+      devTools: app.isPackaged === false,
       nodeIntegration: false, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
       nodeIntegrationInWorker: false, // default, see https://www.electronjs.org/docs/latest/tutorial/security#3-enable-context-isolation
       offscreen: true,
@@ -171,8 +181,47 @@ export const renderCarrierPdf = async (
     disableBranding: getConfig("disableBlockBranding") === true,
     printScale: scale,
     printMedia: mediaSize,
+    cutLine: getConfig("blockCutLine") === true,
   }
   // The page is the sheet; the block is centered on it with a white margin.
+  const size = {
+    width: Math.round(mediaSize.width * 96), // px at 96dpi
+    height: Math.round(mediaSize.height * 96),
+  }
+  const { blockWindow, pdfBuffer } = await renderToPdf(data, size)
+  blockWindow.close()
+  return pdfBuffer.toString("base64")
+}
+
+// Render the calibration block as a print-only PDF: a block as the
+// printer sees one (same size, same place on the sheet, same trim marks
+// and cut line, same QR code density, true scale), printed to measure what the driver
+// makes of it. It holds nothing of a backup — the page it is printed on
+// is regular paper, kept or thrown away without a thought.
+//
+// The block is the same every time: src/handlers/calibrationBlock.json,
+// made once as any block is (an empty secret, in a block of the fixed
+// size) but sealed under a key drawn at random and kept nowhere in
+// place of one derived from a passphrase, so none opens it and nothing
+// is in it. It carries no label of its own, as one would be in
+// one language for everyone — the block page labels it as what it is in
+// the app’s language, sets a word across its QR code and points out
+// what to measure (see src/block/App.tsx)
+export const renderCalibrationPdf = async (mediaSize: {
+  width: number
+  height: number
+}): Promise<string> => {
+  const payloadText = JSON.stringify(calibrationBlock, null, 2)
+  const data: Data = {
+    payloadText: payloadText,
+    ecc: qrCodeEcc,
+    shortHash: shortHash(payloadText),
+    disableBranding: getConfig("disableBlockBranding") === true,
+    calibration: true,
+    printScale: 1,
+    printMedia: mediaSize,
+    cutLine: getConfig("blockCutLine") === true,
+  }
   const size = {
     width: Math.round(mediaSize.width * 96), // px at 96dpi
     height: Math.round(mediaSize.height * 96),
@@ -239,6 +288,44 @@ export default async function create(
       error: error instanceof Error ? error.message : "Could not create block",
       success: false,
       yubikeyErrorCode: error instanceof YubiKeyError ? error.code : undefined,
+    }
+  }
+}
+
+// Create a blockset with no passphrase — a first secret that takes
+// none, and the concealed secrets, which take theirs and stretch under
+// the profile Paranoid mode sets (see encryptBlocksetWithNoPassphrase in
+// src/utilities/core/blockset.ts)
+export const createBlocksetWithNoPassphrase = async (
+  message: string,
+  concealedSecrets: Secret[],
+  label: string | undefined,
+  paranoid: boolean,
+  numberOfShares: number,
+  threshold: number
+): Promise<Result> => {
+  try {
+    const payloads = await encryptBlocksetWithNoPassphrase(
+      message,
+      concealedSecrets,
+      numberOfShares,
+      threshold,
+      paranoid === true ? paranoidKdfProfile : standardKdfProfile,
+      label
+    )
+    const qrs = []
+    for (const payload of payloads) {
+      qrs.push(await compute(payload, label))
+    }
+    return {
+      qrs: qrs,
+      success: true,
+    }
+  } catch (error) {
+    return {
+      error:
+        error instanceof Error ? error.message : "Could not create blockset",
+      success: false,
     }
   }
 }

@@ -10,7 +10,7 @@ The scheme specified here — AES-256-GCM only, headerless, caller-supplied 256-
 
 Superbacked protects secrets too important to lose and too sensitive to share — critical credentials, signing keys and digital assets. Secrets are backed up — encrypted, offline, with succession planning built in — or never stored at all: derived on demand from a master passphrase and YubiKey.
 
-Fixed-size encryption is the scheme every block is built on. A block encrypted using it reveals only its size. Every byte — entries and padding — is either ciphertext or random, so the number of secrets, their sizes and their boundaries cannot be determined. Only the first secret is ever known to exist — every block holds at least one — so plausible deniability covers the secrets beyond it: additional secrets are concealed in the padding, and without their passphrases, no one can tell whether they exist at all. Decrypting the first secret reveals nothing about the others; decrypting a later secret reveals that one or more secrets precede it in the block — though nothing more, nor whether more secrets exist.
+Fixed-size encryption is the scheme every block is built on. A block encrypted using it reveals only its size. Every byte — entries and padding — is either ciphertext or random, so the number of secrets, their sizes and their boundaries cannot be determined. Only the first secret is ever known to exist — every block holds at least one — so plausible deniability covers the secrets beyond it: concealed secrets are indistinguishable from the padding, and without their passphrases, no one can tell whether they exist at all. Decrypting the first secret reveals nothing about the others; decrypting a later secret reveals that one or more secrets precede it in the block — though nothing more, nor whether more secrets exist.
 
 ## Terminology
 
@@ -82,11 +82,12 @@ Decryption takes a single key, derives its subkeys once and slides over every by
 - Plausible deniability has a floor and a direction: every block provably holds at least one secret, so only the secrets beyond the first are deniable — and disclosing a later secret’s passphrase reveals, through its entry’s position (recoverable with its key), that one or more secrets precede it. Deniability is strongest when only the first secret is ever disclosed.
 - Deniability covers the block, not its handling: passphrase management and the decision of what to disclose remain with the user.
 - Keys are caller-supplied, so the cost of brute-forcing passphrases is set by the caller’s key derivation, not by fixed-size encryption.
+- Indistinguishability from random data holds for an entry only as far as its key is secret: a caller that derives a key from public data gives it up for that entry, which anyone can then find. A [blockset with no passphrase](blockset.md#blocksets-with-no-passphrase) does so for its first secret.
 
 ## Consumers
 
 - **[Blocks](block.md)**: the only direct consumer — `encrypt` and `decrypt` are called from [src/utilities/core/block.ts](../../src/utilities/core/block.ts), with 768-byte blocks bounded by QR code capacity and keys derived from passphrases under the `block-key` HKDF domain key
-- **[Blocksets](blockset.md)**: consume the scheme through the block layer — each block of a blockset is encrypted exactly like a single block, using the `blockset-key` HKDF domain key
+- **[Blocksets](blockset.md)**: consume the scheme through the block layer — each block of a blockset is encrypted exactly like a single block, using the `blockset-key` HKDF domain key or, for the first secret of a [blockset with no passphrase](blockset.md#blocksets-with-no-passphrase), a key derived from the block salt
 
 [Standalone](standalone-archive.md) and [detached](detached-archive.md) archives do not consume this scheme — their content is variable-size, so each uses its own AES-256-GCM layout instead of a fixed-size block.
 

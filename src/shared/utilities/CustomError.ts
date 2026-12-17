@@ -8,7 +8,7 @@ export default class CustomError<
     this.message = message
     this.name = "CustomError"
 
-    if (Error.captureStackTrace) {
+    if (typeof Error.captureStackTrace === "function") {
       Error.captureStackTrace(this, CustomError)
     }
   }

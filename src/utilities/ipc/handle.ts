@@ -1,8 +1,8 @@
 import { IpcMainInvokeEvent, ipcMain } from "electron"
 
-import { validateSender } from "@/src/index"
 import { IpcHandlers } from "@/src/registerHandlers"
 import { runWithHandleContext } from "@/src/utilities/ipc/handleContext"
+import { validateSender } from "@/src/windows"
 
 // Extract channel names from IpcHandlers
 type HandleChannel = keyof IpcHandlers
@@ -39,7 +39,13 @@ export function handle<Channel extends HandleChannel>(
   ipcMain.handle(
     channel as string,
     (event: IpcMainInvokeEvent, ...args: unknown[]) => {
-      if (event.senderFrame && validateSender(event.senderFrame) !== true) {
+      // A frame that has navigated or gone since it sent the message
+      // cannot be told from any other, so it is refused like one that
+      // is not the app’s — what it asked has nowhere to be answered
+      if (
+        event.senderFrame === null ||
+        validateSender(event.senderFrame) !== true
+      ) {
         throw new Error("Wrong sender")
       }
       return runWithHandleContext({ event }, async () =>

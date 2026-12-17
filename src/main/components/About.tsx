@@ -1,29 +1,22 @@
-import { Center, Modal, Space, Text, Title } from "@mantine/core"
-import { FunctionComponent, useEffect, useState } from "react"
+import { Center, Space, Text, Title } from "@mantine/core"
+import { FunctionComponent, useEffect } from "react"
 import { useTranslation } from "react-i18next"
 
+import Modal from "@/src/main/components/Modal"
+import { useUtilityModal } from "@/src/main/components/ModalLayers"
 import SuperbackedIcon from "@/src/main/superbacked.svg"
 
 const About: FunctionComponent = () => {
   const { t } = useTranslation()
-  const [opened, setOpened] = useState(false)
+  const { close, open, opened } = useUtilityModal("about")
   useEffect(() => {
-    const removeListener = window.api.events.menuAbout(() => {
-      setOpened(true)
-    })
+    const removeListener = window.api.events.menuAbout(open)
     return () => {
       removeListener()
     }
-  }, [])
+  }, [open])
   return (
-    <Modal
-      centered
-      opened={opened}
-      onClose={() => {
-        setOpened(false)
-      }}
-      zIndex={1000}
-    >
+    <Modal centered layer="utility" onClose={close} opened={opened}>
       <Center>
         <SuperbackedIcon style={{ width: "25%" }} />
       </Center>

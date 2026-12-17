@@ -1,7 +1,11 @@
-import { getMainWindow } from "@/src/index"
 import { PaperSize } from "@/src/shared/types/print"
-import { getSenderWindow } from "@/src/utilities/ipc/handleContext"
+import { parsePrintJobId } from "@/src/shared/utilities/printJobId"
+import {
+  getSenderWebContents,
+  getSenderWindow,
+} from "@/src/utilities/ipc/handleContext"
 import spawn from "@/src/utilities/spawn"
+import { getMainWindow } from "@/src/windows"
 
 export interface Printer {
   name: string
@@ -13,11 +17,19 @@ export type PrinterStatus = "printing" | "standby"
 
 export const getPrinters = async (): Promise<Printer[]> => {
   const window = getSenderWindow() ?? getMainWindow()
-  if (!window) {
+  if (window === null) {
     throw new Error("Could not get sender window")
   }
   const printers = await window.webContents.getPrintersAsync()
 
+  // Known limit: lpstat answers with a sentence, in the system’s
+  // language, and has no other form — it is read here by its English
+  // wording. Where the sentence is translated (German is, French is
+  // not), and where the default is an instance of a printer
+  // (“NAME/instance”), no printer is taken for the default and none is
+  // preselected. Asking for English works on Linux alone, as on macOS
+  // the language comes from the system settings, and reading the name
+  // by its place in the sentence would be a guess
   const { stdout } = await spawn("lpstat", ["-d"])
   const defaultPrinterName =
     stdout !== "no system default destination"
@@ -64,7 +76,7 @@ export const getPrinterPageSizes = async (
   const pageSizeLine = lines.find((line) =>
     line.startsWith("PageSize/Media Size:")
   )
-  if (!pageSizeLine) {
+  if (pageSizeLine === undefined) {
     throw new Error("Could not determine printer page sizes")
   }
   return pageSizeLine.replace("PageSize/Media Size:", "").trim()
@@ -99,6 +111,14 @@ export const getSupportedPaperSizes = async (
       pageSizes.includes(paperSizeMedia[paperSize].named)
   )
 }
+
+// The jobs each window has queued and not yet seen through, by the id
+// of its web contents — what the window can cancel (see cancelPrintJobs
+// below). Kept here rather than handed to the window, so a window can
+// only ever cancel what it queued itself, never another job on the
+// printer
+const queuedJobs = new Map<number, { jobId: string; printer: string }[]>()
+const watchedSenders = new Set<number>()
 
 /**
  * Print base64-encoded JPEG or PDF
@@ -140,9 +160,28 @@ export const print = async (
     // Heavy / synthetic stock (cardstock, TerraSlate, index cards)
     execaArguments.push(...["-o", "MediaType=stationery-heavyweight"])
   }
+  // Read before the job is queued — the window may be gone by the time
+  // it is
+  const sender = getSenderWebContents()
   const { stdout } = await spawn("lp", execaArguments, {
     input: Buffer.from(data, "base64"),
   })
+  const jobId = parsePrintJobId(printer, stdout)
+  if (sender !== null && jobId !== null) {
+    const jobs = queuedJobs.get(sender.id) ?? []
+    jobs.push({ jobId: jobId, printer: printer })
+    queuedJobs.set(sender.id, jobs)
+    // Nothing is left to cancel once the window is gone — watched for
+    // once per window, however many jobs it queues
+    if (watchedSenders.has(sender.id) === false) {
+      const senderId = sender.id
+      watchedSenders.add(senderId)
+      sender.once("destroyed", () => {
+        queuedJobs.delete(senderId)
+        watchedSenders.delete(senderId)
+      })
+    }
+  }
   return stdout
 }
 
@@ -151,8 +190,43 @@ export const getPrinterStatus = async (
 ): Promise<PrinterStatus> => {
   const { stdout } = await spawn("lpstat", ["-o", printer])
   if (stdout === "") {
+    // The printer’s queue is empty, so the jobs the window queued on it
+    // are through — none is left to cancel
+    const sender = getSenderWebContents()
+    if (sender !== null) {
+      const jobs = (queuedJobs.get(sender.id) ?? []).filter((job) => {
+        return job.printer !== printer
+      })
+      if (jobs.length === 0) {
+        queuedJobs.delete(sender.id)
+      } else {
+        queuedJobs.set(sender.id, jobs)
+      }
+    }
     return "standby"
   } else {
     return "printing"
+  }
+}
+
+/**
+ * Cancel the jobs the window that invoked the handler has queued and
+ * not yet seen through. A page the printer already holds still prints,
+ * and one under way may come out in part — the queue is all that can be
+ * called back
+ */
+export const cancelPrintJobs = async (): Promise<void> => {
+  const sender = getSenderWebContents()
+  if (sender === null) {
+    return
+  }
+  const jobs = queuedJobs.get(sender.id) ?? []
+  queuedJobs.delete(sender.id)
+  for (const job of jobs) {
+    // One at a time, as a job that is through by now fails the command
+    // — which is no reason to leave the others queued
+    await spawn("cancel", [job.jobId]).catch(() => {
+      // Already printed, or already cancelled
+    })
   }
 }

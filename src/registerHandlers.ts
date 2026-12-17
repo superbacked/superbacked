@@ -2,12 +2,24 @@ import { app } from "electron"
 
 import {
   deriveDetachedArchiveFilename,
+  findUnsupportedLink,
   generateMasterKey,
 } from "@/src/handlers/archive"
+import { computeBlockHashes } from "@/src/handlers/blockHashes"
 import chooseDirectory from "@/src/handlers/chooseDirectory"
-import create, { Secret, renderCarrierPdf } from "@/src/handlers/create"
+import { chooseBlockFile, chooseFiles } from "@/src/handlers/chooseFiles"
+import clearPrimarySelection from "@/src/handlers/clearPrimarySelection"
+import create, {
+  LegacyPayload,
+  Payload,
+  Secret,
+  createBlocksetWithNoPassphrase,
+  renderCalibrationPdf,
+  renderCarrierPdf,
+} from "@/src/handlers/create"
 import {
-  createDetachedArchive,
+  DetachedArchiveSource,
+  createDetachedArchives,
   restoreDetachedArchive,
 } from "@/src/handlers/detachedArchive"
 import duplicate from "@/src/handlers/duplicate"
@@ -19,18 +31,26 @@ import isWindowFocused from "@/src/handlers/isWindowFocused"
 import openExternalUrl from "@/src/handlers/openExternalUrl"
 import openPath from "@/src/handlers/openPath"
 import {
+  cancelPrintJobs,
   getDefaultPrinter,
   getPrinterStatus,
   getPrinters,
   getSupportedPaperSizes,
   print,
 } from "@/src/handlers/print"
-import restore, { restoreReset } from "@/src/handlers/restore"
+import {
+  resetRestoreSession,
+  restoreBlock,
+  restoreBlocksetBlockWithNoPassphrase,
+  unlockBlock,
+} from "@/src/handlers/restore"
 import save from "@/src/handlers/save"
+import saveBlockHashes from "@/src/handlers/saveBlockHashes"
 import scheduleClipboardClear from "@/src/handlers/scheduleClipboardClear"
 import {
   createStandaloneArchive,
   restoreStandaloneArchive,
+  standaloneArchiveExists,
 } from "@/src/handlers/standaloneArchive"
 import toggleMaximize from "@/src/handlers/toggleMaximize"
 import { verifyYubiKeyChallengeResponseSecret } from "@/src/handlers/yubikeyChallengeResponseSecret"
@@ -42,12 +62,13 @@ import {
   provisionYubiKey,
   readYubiKeyModel,
 } from "@/src/handlers/yubikeyProvisioning"
-import { locale } from "@/src/index"
+import { getLocale } from "@/src/locale"
 import { disableModes, enableModes } from "@/src/menu"
 import { Locale } from "@/src/shared/i18n"
 import { TranslationKey } from "@/src/shared/types/i18n"
 import {
   get as getConfig,
+  reset as resetConfig,
   set as setConfig,
   unset as unsetConfig,
 } from "@/src/utilities/config"
@@ -63,6 +84,12 @@ import { characterClasses } from "@/src/utilities/crypto/derivedPassword"
 import { generateToken } from "@/src/utilities/crypto/totp"
 import { handle } from "@/src/utilities/ipc/handle"
 import { handleSync } from "@/src/utilities/ipc/handleSync"
+import {
+  cancelWindowClose,
+  confirmWindowClose,
+  setLeaveGuard,
+} from "@/src/utilities/ipc/leaveGuard"
+import { cancelSenderRun, runForSender } from "@/src/utilities/ipc/senderRun"
 import { isSuperbackedOs } from "@/src/utilities/superbackedOs"
 import notifyYubiKeyTouchRequired from "@/src/utilities/yubikey/notifyTouchRequired"
 import { Slot } from "@/src/utilities/yubikey/otp"
@@ -82,10 +109,16 @@ export interface IpcEvents {
   menuSettings: EventListener<() => void>
   menuTriggeredRoute: EventListener<(to: string) => void>
   menuInsert: EventListener<(type: InsertType) => void>
-  menuShowSelectionAsQrCode: EventListener<() => void>
+  menuToggleConcealedSecrets: EventListener<() => void>
+  // The text the clipboard holds as the menu item is chosen, read by
+  // the main process and pushed with the event — the window has no way
+  // of its own to read the clipboard. `null` when the clipboard could
+  // not be read
+  menuShowClipboardAsQrCode: EventListener<(text: null | string) => void>
   windowEnteredFullScreen: EventListener<() => void>
   windowLeftFullScreen: EventListener<() => void>
   windowFocusChange: EventListener<(focused: boolean) => void>
+  windowCloseRequested: EventListener<() => void>
   appLoading: EventListener<(visible: boolean, dialog?: TranslationKey) => void>
   yubikeyTouchRequired: EventListener<() => void>
 }
@@ -97,6 +130,9 @@ const asyncHandlers = {
   openPath,
   enableModes,
   disableModes,
+  setLeaveGuard,
+  confirmWindowClose,
+  cancelWindowClose,
   toggleMaximize,
   focusWindow,
   generatePassphrase,
@@ -104,18 +140,43 @@ const asyncHandlers = {
   computeBip32RootFingerprint,
   computeBip85Mnemonic,
   scheduleClipboardClear,
+  clearPrimarySelection,
   renderCarrierPdf,
+  renderCalibrationPdf,
   duplicate,
   getDefaultPrinter,
   getPrinters,
   getPrinterStatus,
   getSupportedPaperSizes,
   print,
+  cancelPrintJobs,
   save,
-  restoreReset,
+  computeBlockHashes,
+  saveBlockHashes,
   chooseDirectory,
-  createDetachedArchive,
-  restoreDetachedArchive,
+  chooseFiles,
+  chooseBlockFile,
+  // Creating and restoring archives can take a while, so the window
+  // that asked can stop the run — and closing it does (see
+  // src/utilities/ipc/senderRun.ts). A stopped run fails like any
+  // other: creation removes what it wrote, while restoration leaves
+  // what it extracted in the folder the user chose
+  createDetachedArchives: (
+    archives: DetachedArchiveSource[],
+    outputDir: string
+  ) =>
+    runForSender((signal) =>
+      createDetachedArchives(archives, outputDir, signal)
+    ),
+  restoreDetachedArchive: (
+    filePath: string,
+    outputDir: string,
+    blockContent: string
+  ) =>
+    runForSender((signal) =>
+      restoreDetachedArchive(filePath, outputDir, blockContent, signal)
+    ),
+  cancelArchiveRun: cancelSenderRun,
   // Wrapped so the renderer-facing surface stays serializable — the touch
   // notice is injected here (windows), while the command-line interface
   // calls the handlers directly with its own (stderr). Paranoid mode is
@@ -138,39 +199,74 @@ const asyncHandlers = {
           threshold
         )
       : create(secrets, label, getConfig("kdfProfile") === "paranoid", false),
-  restore: (
+  createBlocksetWithNoPassphrase: (
+    message: string,
+    concealedSecrets: Secret[],
+    label: string | undefined,
+    numberOfShares: number,
+    threshold: number
+  ) =>
+    createBlocksetWithNoPassphrase(
+      message,
+      concealedSecrets,
+      label,
+      getConfig("kdfProfile") === "paranoid",
+      numberOfShares,
+      threshold
+    ),
+  // The session each call belongs to is the sender window’s — never
+  // one the renderer names
+  restoreBlock: (payload: Payload | LegacyPayload) =>
+    restoreBlock(payload, getConfig("kdfProfile") === "paranoid"),
+  unlockBlock: (
+    payload: Payload | LegacyPayload,
     passphrase: string,
-    payload: Parameters<typeof restore>[1],
     slot?: Slot
   ) =>
-    restore(passphrase, payload, getConfig("kdfProfile") === "paranoid", slot),
+    unlockBlock(
+      payload,
+      passphrase,
+      getConfig("kdfProfile") === "paranoid",
+      slot
+    ),
+  restoreBlocksetBlockWithNoPassphrase: (payload: Payload | LegacyPayload) =>
+    restoreBlocksetBlockWithNoPassphrase(payload),
+  resetRestoreSession: () => resetRestoreSession(),
   createStandaloneArchive: (
     filePaths: string[],
     archivePath: string,
     passphrase: string,
     slot?: Slot
   ) =>
-    createStandaloneArchive(
-      filePaths,
-      archivePath,
-      passphrase,
-      getConfig("kdfProfile") === "paranoid",
-      slot,
-      notifyYubiKeyTouchRequired
+    runForSender((signal) =>
+      createStandaloneArchive(
+        filePaths,
+        archivePath,
+        passphrase,
+        getConfig("kdfProfile") === "paranoid",
+        slot,
+        notifyYubiKeyTouchRequired,
+        signal
+      )
     ),
+  standaloneArchiveExists,
+  findUnsupportedLink,
   restoreStandaloneArchive: (
     filePath: string,
     outputDir: string,
     passphrase: string,
     slot?: Slot
   ) =>
-    restoreStandaloneArchive(
-      filePath,
-      outputDir,
-      passphrase,
-      getConfig("kdfProfile") === "paranoid",
-      slot,
-      notifyYubiKeyTouchRequired
+    runForSender((signal) =>
+      restoreStandaloneArchive(
+        filePath,
+        outputDir,
+        passphrase,
+        getConfig("kdfProfile") === "paranoid",
+        slot,
+        notifyYubiKeyTouchRequired,
+        signal
+      )
     ),
   verifyYubiKeyChallengeResponseSecret: (secret: string) =>
     verifyYubiKeyChallengeResponseSecret(secret, notifyYubiKeyTouchRequired),
@@ -178,10 +274,10 @@ const asyncHandlers = {
   canEnableYubiKeyOtp,
   enableYubiKeyOtpInterface,
   readYubiKeyModel,
-  // The app programs only a secret it displayed and always requires touch
-  // — generating in the handler and the weaker no-touch configuration
-  // are the command line’s (see src/cli/provisionYubikey.ts), so neither
-  // is reachable over IPC
+  // Touch is always required here: provisioning without it is offered by
+  // the command line alone (see src/cli/provisionYubikey.ts). The app
+  // sends the secret it displayed. A window that sends none gets one
+  // generated by the handler, which it could as well have sent itself
   provisionYubiKey: (slot: Slot, secret: string) =>
     provisionYubiKey(slot, secret, true, notifyYubiKeyTouchRequired),
 } as const
@@ -206,11 +302,12 @@ export const registerHandlers = () => {
 
 // Sync handler map
 const syncHandlers = {
-  getLocale: () => locale,
+  getLocale: getLocale,
   getVersion: () => app.getVersion(),
   getConfig,
   setConfig,
   unsetConfig,
+  resetConfig,
   generateMnemonic,
   validateMnemonic,
   getWordlist: () => wordlist,

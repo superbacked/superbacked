@@ -210,13 +210,14 @@ profile superbacked /opt/Superbacked/superbacked flags=(attach_disconnected) {
   # socket does not let the app read what else was printed. Beyond the
   # socket, the app shells out to the CUPS utilities (see
   # src/handlers/print.ts): lp submits jobs, lpstat reads queue state,
-  # lpoptions reads supported page sizes.
+  # lpoptions reads supported page sizes, cancel calls queued jobs
+  # back.
   /{run,var/run}/cups/cups.sock rw,
   /etc/cups/client.conf r,
   # Permanent queues keep their PPD here — lpoptions reads it to list
   # supported paper sizes.
   /etc/cups/ppd/*.ppd r,
-  /usr/bin/lp{,stat,options} mrix,
+  /usr/bin/{cancel,lp,lpoptions,lpstat} mrix,
   # Printer discovery: libcups inside those tools finds ipp-usb
   # printers over mDNS — the system bus socket and its driver handshake
   # (Hello, AddMatch), Avahi method calls out, service-browser signals
@@ -243,8 +244,8 @@ profile superbacked /opt/Superbacked/superbacked flags=(attach_disconnected) {
   /usr/bin/wl-paste mrix,
 
   # Focus after a drop (see src/handlers/focusWindow.ts): gdbus asks the
-  # Shell’s activation extension over the session bus, inheriting the
-  # profile — the label the extension checks on the caller.
+  # Shell’s Superbacked app extension over the session bus, inheriting
+  # the profile — the label the extension checks on the caller.
   /usr/bin/gdbus mrix,
 
   # Terminal-launched command-line flows: stty hides passphrase echo,

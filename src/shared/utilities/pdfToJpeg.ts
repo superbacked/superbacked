@@ -20,7 +20,7 @@ export default async (pdfBuffer: ArrayBuffer): Promise<PdfToJpegResult> => {
   const viewport = page.getViewport({ scale: scale })
   const canvas = document.createElement("canvas")
   const canvasContext = canvas.getContext("2d")
-  if (!canvasContext) {
+  if (canvasContext === null) {
     throw new Error("Could not get canvas context")
   }
   canvas.height = viewport.height
